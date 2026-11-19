@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/infra"
@@ -150,25 +152,44 @@ func TestInviteMember(t *testing.T) {
 		}
 	})
 
-	t.Run("mail failure keeps member saved", func(t *testing.T) {
-		now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
-		repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+	// A mail failure must roll the invite back, not leave a member whose email
+	// a retry can't reuse. Needs a TxRunner that really rolls back, so SQLite.
+	t.Run("mail failure rolls back invite", func(t *testing.T) {
+		ctx := context.Background()
+		conn, err := db.Open(ctx, ":memory:")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		if err := db.Setup(ctx, conn, db.Dev, oam.Schema); err != nil {
+			t.Fatal(err)
+		}
+		repo := infra.NewSQLiteMemberRepository(conn)
+		audit := infra.NewSQLiteAuditLog(conn)
 		sendErr := errors.New("smtp down")
 		svc := app.NewMemberService(app.Deps{
-			Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
-			Tx: app.NoTx{}, Mailer: failingMailer{err: sendErr}, Clock: &fakeClock{now: now},
+			Members: repo, Permissions: infra.NewSQLitePermissionRepository(conn), Audit: audit,
+			Tx: infra.SQLiteTx{DB: conn}, Mailer: failingMailer{err: sendErr},
+			Clock: &fakeClock{now: time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)},
 			NewID: func() domain.MemberID { return "m-new" },
 		})
-		owner := principalFor(t, repo, "m-1")
+		owner := app.Principal{MemberID: "m-1", OrgID: infra.DemoOrg, Role: domain.RoleOwner, Email: "riley@example.com", Name: "Riley Chen"}
 
-		_, err := svc.InviteMember(ctx, owner, app.InviteInput{
+		_, err = svc.InviteMember(ctx, owner, app.InviteInput{
 			Name: "New Hire", Email: "new.hire@example.com", Role: "Employee",
 		})
 		if !errors.Is(err, sendErr) {
 			t.Fatalf("got %v, want wrapped mail error", err)
 		}
-		if _, err := repo.GetByID(ctx, infra.DemoOrg, "m-new"); err != nil {
-			t.Fatalf("member was not saved: %v", err)
+		if _, err := repo.GetByEmail(ctx, infra.DemoOrg, "new.hire@example.com"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("GetByEmail = %v, want ErrNotFound (invite rolled back)", err)
+		}
+		entries, err := audit.List(ctx, infra.DemoOrg, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 0 {
+			t.Errorf("audit entries = %d, want 0", len(entries))
 		}
 	})
 }

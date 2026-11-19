@@ -108,9 +108,9 @@ func (s *MemberService) ListMembers(ctx context.Context, p Principal) ([]domain.
 	return visible, nil
 }
 
-// InviteMember invites a new member to the caller's organization. The member is
-// saved before the invitation email is sent; a mail failure is returned wrapped
-// and leaves the saved member in place.
+// InviteMember invites a new member to the caller's organization. Saving the
+// member, its audit entry and sending the invitation email commit together: a
+// mail failure rolls the whole invite back (UC-OAM-05).
 func (s *MemberService) InviteMember(ctx context.Context, p Principal, in InviteInput) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionInviteMember); err != nil {
 		return domain.Member{}, err
@@ -132,11 +132,20 @@ func (s *MemberService) InviteMember(ctx context.Context, p Principal, in Invite
 	if err != nil {
 		return domain.Member{}, err
 	}
-	if err := s.saveAndRecord(ctx, p, m, domain.AuditMemberInvited, fmt.Sprintf("Invited %s as %s", m.Email, m.Role)); err != nil {
+	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, m); err != nil {
+			return err
+		}
+		if err := s.record(ctx, p, domain.AuditMemberInvited, fmt.Sprintf("Invited %s as %s", m.Email, m.Role)); err != nil {
+			return err
+		}
+		if err := s.mailer.SendInvite(ctx, m); err != nil {
+			return fmt.Errorf("send invitation email: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
 		return domain.Member{}, err
-	}
-	if err := s.mailer.SendInvite(ctx, m); err != nil {
-		return domain.Member{}, fmt.Errorf("send invitation email: %w", err)
 	}
 	return m, nil
 }
