@@ -2,13 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { colors } from "@orbit/design-tokens";
-import type { Problem } from "@orbit/api-client";
+import type { Member, MemberRole, MemberStatus, Problem } from "@orbit/api-client";
 import { Alert, Button, Dialog, Input, Panel, Select, Shape, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
-import { memberRoles, type Member, type MemberRole, type MemberStatus } from "../mock-data";
 import { ChangeRoleDialog } from "./change-role-dialog";
 import { DeactivateDialog } from "./deactivate-dialog";
+
+// The roles the API accepts, in display order. The keys follow the MemberRole
+// enum in the API schema, so a role added there has to be added here too.
+const memberRoles = Object.keys({
+  Owner: true,
+  Supervisor: true,
+  Employee: true,
+  "HR Admin": true,
+} satisfies Record<MemberRole, true>) as MemberRole[];
 
 const statusStyle: Record<MemberStatus, string> = {
   Active: "text-blue",
