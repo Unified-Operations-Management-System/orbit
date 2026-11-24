@@ -15,6 +15,9 @@ const (
 	AuditMemberDeactivated  AuditAction = "member.deactivated"
 	AuditRoleChanged        AuditAction = "role.changed"
 	AuditPermissionsUpdated AuditAction = "permissions.updated"
+	AuditSignedIn           AuditAction = "auth.signed_in"
+	AuditSignInFailed       AuditAction = "auth.sign_in_failed"
+	AuditAuthPolicyUpdated  AuditAction = "auth.policy_updated"
 )
 
 // AuditEntry is one change: who did what, when.
