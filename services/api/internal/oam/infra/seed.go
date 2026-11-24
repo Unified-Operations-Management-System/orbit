@@ -12,6 +12,9 @@ import (
 // DemoOrg is the organization seeded for the demo.
 const DemoOrg domain.OrgID = "org-invex"
 
+// DemoPassword is the password every seeded member signs in with.
+const DemoPassword = "orbit-dev-123"
+
 // Demo teams: Jordan Lee supervises line 1 (Sam, Casey); Taylor was on line 2.
 const (
 	DemoTeamLine1 domain.TeamID = "team-line-1"

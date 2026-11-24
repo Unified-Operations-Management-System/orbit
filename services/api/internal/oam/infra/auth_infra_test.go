@@ -1,0 +1,210 @@
+package infra_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/app"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/infra"
+)
+
+func sessionFor(member domain.MemberID, token string, now time.Time) domain.Session {
+	return domain.Session{
+		ID: domain.SessionID("s-" + token), TokenHash: domain.HashToken(token), MemberID: member,
+		Method: domain.AuthMethodPassword, CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+	}
+}
+
+func TestSessionAuthenticator(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+	members := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+	sessions := infra.NewMemorySessionStore()
+	clock := &clockStub{now: now}
+	auth := infra.NewSessionAuthenticator(sessions, members, infra.DemoOrg, clock)
+
+	if err := sessions.Create(ctx, sessionFor("m-1", "live-token", now)); err != nil {
+		t.Fatal(err)
+	}
+	p, err := auth.Authenticate(ctx, "live-token")
+	if err != nil || p.MemberID != "m-1" || p.Role != domain.RoleOwner {
+		t.Fatalf("Authenticate = %+v, %v; want the owner", p, err)
+	}
+
+	for _, token := range []string{"", "unknown-token"} {
+		if _, err := auth.Authenticate(ctx, token); !errors.Is(err, app.ErrUnauthenticated) {
+			t.Errorf("token %q: got %v, want ErrUnauthenticated", token, err)
+		}
+	}
+
+	revoked := sessionFor("m-2", "revoked-token", now)
+	revoked.Revoke(now)
+	if err := sessions.Create(ctx, revoked); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := auth.Authenticate(ctx, "revoked-token"); !errors.Is(err, app.ErrUnauthenticated) {
+		t.Fatalf("revoked session: got %v, want ErrUnauthenticated", err)
+	}
+
+	expired := sessionFor("m-2", "expired-token", now)
+	expired.ExpiresAt = now
+	if err := sessions.Create(ctx, expired); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := auth.Authenticate(ctx, "expired-token"); !errors.Is(err, app.ErrUnauthenticated) {
+		t.Fatalf("expired session: got %v, want ErrUnauthenticated", err)
+	}
+
+	// Taylor is seeded Deactivated; a session for them must not authenticate.
+	if err := sessions.Create(ctx, sessionFor("m-6", "inactive-token", now)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := auth.Authenticate(ctx, "inactive-token"); !errors.Is(err, app.ErrUnauthenticated) {
+		t.Fatalf("deactivated member: got %v, want ErrUnauthenticated", err)
+	}
+}
+
+func TestChainAuthenticator(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+	members := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+	sessions := infra.NewMemorySessionStore()
+	if err := sessions.Create(ctx, sessionFor("m-3", "session-token", now)); err != nil {
+		t.Fatal(err)
+	}
+	sessionAuth := infra.NewSessionAuthenticator(sessions, members, infra.DemoOrg, &clockStub{now: now})
+	devAuth := infra.NewDevAuthenticator(members, infra.DemoOrg)
+	chain := infra.NewChainAuthenticator(sessionAuth, devAuth)
+
+	cases := []struct {
+		token  string
+		wantID domain.MemberID
+	}{
+		{"session-token", "m-3"},
+		{"dev:owner", "m-1"},
+	}
+	for _, tc := range cases {
+		p, err := chain.Authenticate(ctx, tc.token)
+		if err != nil || p.MemberID != tc.wantID {
+			t.Errorf("%q: got %+v, %v; want %s", tc.token, p, err, tc.wantID)
+		}
+	}
+	if _, err := chain.Authenticate(ctx, "nonsense"); !errors.Is(err, app.ErrUnauthenticated) {
+		t.Fatalf("unknown token: got %v, want ErrUnauthenticated", err)
+	}
+}
+
+// Both stores must behave the same; this suite runs against memory and SQLite.
+func TestAuthStores(t *testing.T) {
+	stores := map[string]func(t *testing.T) (domain.CredentialStore, domain.SessionStore, domain.PolicyStore){
+		"memory": func(t *testing.T) (domain.CredentialStore, domain.SessionStore, domain.PolicyStore) {
+			return infra.NewMemoryCredentialStore(), infra.NewMemorySessionStore(), infra.NewMemoryPolicyStore()
+		},
+		"sqlite": func(t *testing.T) (domain.CredentialStore, domain.SessionStore, domain.PolicyStore) {
+			conn, err := db.Open(context.Background(), ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { conn.Close() })
+			if err := db.Setup(context.Background(), conn, db.Dev, oam.Schema); err != nil {
+				t.Fatal(err)
+			}
+			return infra.NewSQLiteCredentialStore(conn), infra.NewSQLiteSessionStore(conn), infra.NewSQLitePolicyStore(conn)
+		},
+	}
+	for name, newStores := range stores {
+		t.Run(name, func(t *testing.T) { authStoreContract(t, newStores) })
+	}
+}
+
+func authStoreContract(t *testing.T, newStores func(*testing.T) (domain.CredentialStore, domain.SessionStore, domain.PolicyStore)) {
+	ctx := context.Background()
+	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+	credentials, sessions, policies := newStores(t)
+
+	if _, err := credentials.GetPasswordHash(ctx, "m-missing"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("missing credential: got %v, want ErrNotFound", err)
+	}
+	if err := credentials.SetPasswordHash(ctx, "m-2", "hash-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := credentials.SetPasswordHash(ctx, "m-2", "hash-2"); err != nil {
+		t.Fatal(err)
+	}
+	if hash, err := credentials.GetPasswordHash(ctx, "m-2"); err != nil || hash != "hash-2" {
+		t.Fatalf("GetPasswordHash = %q, %v; want hash-2", hash, err)
+	}
+
+	session := sessionFor("m-2", "token", now)
+	if err := sessions.Create(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	got, err := sessions.GetByTokenHash(ctx, domain.HashToken("token"))
+	if err != nil || got.ID != session.ID || !got.CreatedAt.Equal(now) {
+		t.Fatalf("GetByTokenHash = %+v, %v", got, err)
+	}
+	if _, err := sessions.GetByTokenHash(ctx, domain.HashToken("other")); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("unknown token hash: got %v, want ErrNotFound", err)
+	}
+	if err := sessions.Revoke(ctx, session.ID, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, err = sessions.GetByTokenHash(ctx, domain.HashToken("token"))
+	if err != nil || !got.RevokedAt.Equal(now.Add(time.Minute)) {
+		t.Fatalf("revoked session = %+v, %v", got, err)
+	}
+
+	if policy, err := policies.Get(ctx, infra.DemoOrg); err != nil || !policy.Allowed(domain.RoleOwner, domain.AuthMethodPassword) {
+		t.Fatalf("default policy = %+v, %v", policy, err)
+	}
+	edited := domain.DefaultAuthPolicy()
+	edited.Methods[domain.RoleEmployee] = []domain.AuthMethod{domain.AuthMethodBadgeQR}
+	edited.TrustedCIDRs = []string{"10.0.0.0/8"}
+	edited.Geofence = &domain.Geofence{Lat: 43.2557, Lng: -79.8711, RadiusM: 250}
+	if err := policies.Put(ctx, infra.DemoOrg, edited); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := policies.Get(ctx, infra.DemoOrg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.Allowed(domain.RoleEmployee, domain.AuthMethodPassword) || !policy.Allowed(domain.RoleEmployee, domain.AuthMethodBadgeQR) {
+		t.Fatalf("edited policy not stored: %+v", policy.Methods)
+	}
+	if policy.Geofence == nil || policy.Geofence.RadiusM != 250 || len(policy.TrustedCIDRs) != 1 {
+		t.Fatalf("site settings not stored: %+v", policy)
+	}
+}
+
+// The dev seed must let every demo member sign in with the documented password.
+func TestDevSeedCredentials(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := db.Setup(ctx, conn, db.Dev, oam.Schema); err != nil {
+		t.Fatal(err)
+	}
+	credentials := infra.NewSQLiteCredentialStore(conn)
+	hasher := infra.NewBcryptHasher(infra.BcryptCost)
+	for _, id := range []domain.MemberID{"m-1", "m-2", "m-3", "m-4", "m-5", "m-6"} {
+		hash, err := credentials.GetPasswordHash(ctx, id)
+		if err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+		if !hasher.Verify(hash, infra.DemoPassword) {
+			t.Fatalf("%s cannot sign in with the demo password", id)
+		}
+	}
+}
+
+type clockStub struct{ now time.Time }
+
+func (c *clockStub) Now() time.Time { return c.now }
