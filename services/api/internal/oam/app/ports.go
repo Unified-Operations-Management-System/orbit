@@ -36,3 +36,14 @@ type NoTx struct{}
 
 // WithinTx calls fn.
 func (NoTx) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
+
+// PasswordHasher hashes and verifies passwords. Hashes are stored as returned.
+type PasswordHasher interface {
+	Hash(password string) (string, error)
+	Verify(hash, password string) bool
+}
+
+// TokenGenerator produces a new opaque session token.
+type TokenGenerator interface {
+	NewToken() (string, error)
+}
