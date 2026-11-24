@@ -13,7 +13,7 @@ func TestLogMailerSendInvite(t *testing.T) {
 	mailer := infra.NewLogMailer(slog.New(slog.DiscardHandler))
 	err := mailer.SendInvite(context.Background(), domain.Member{
 		ID: "m-1", Email: "alex@example.com",
-	})
+	}, "token")
 	if err != nil {
 		t.Fatalf("SendInvite: %v", err)
 	}

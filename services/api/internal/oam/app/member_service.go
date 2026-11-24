@@ -22,13 +22,15 @@ type InviteInput struct {
 // MemberService implements the OAM use cases: sign-in session, members, roles,
 // the permission matrix and the audit history.
 type MemberService struct {
-	repo   domain.MemberRepository
-	perms  domain.PermissionRepository
-	audit  domain.AuditLog
-	tx     TxRunner
-	mailer Mailer
-	clock  Clock
-	newID  IDGenerator
+	repo     domain.MemberRepository
+	perms    domain.PermissionRepository
+	audit    domain.AuditLog
+	tx       TxRunner
+	mailer   Mailer
+	clock    Clock
+	newID    IDGenerator
+	invites  domain.InviteRepository
+	newToken TokenGenerator
 }
 
 // Deps are MemberService's collaborators.
@@ -40,11 +42,14 @@ type Deps struct {
 	Mailer      Mailer
 	Clock       Clock
 	NewID       IDGenerator
+	Invites     domain.InviteRepository
+	NewToken    TokenGenerator
 }
 
 // NewMemberService wires a MemberService from its collaborators.
 func NewMemberService(d Deps) *MemberService {
-	return &MemberService{repo: d.Members, perms: d.Permissions, audit: d.Audit, tx: d.Tx, mailer: d.Mailer, clock: d.Clock, newID: d.NewID}
+	return &MemberService{repo: d.Members, perms: d.Permissions, audit: d.Audit, tx: d.Tx, mailer: d.Mailer,
+		clock: d.Clock, newID: d.NewID, invites: d.Invites, newToken: d.NewToken}
 }
 
 // can checks p against the company's current permission matrix.
@@ -108,9 +113,12 @@ func (s *MemberService) ListMembers(ctx context.Context, p Principal) ([]domain.
 	return visible, nil
 }
 
-// InviteMember invites a new member to the caller's organization. Saving the
-// member, its audit entry and sending the invitation email commit together: a
-// mail failure rolls the whole invite back (UC-OAM-05).
+// InviteMember invites a new member to the caller's organization: the Pending
+// membership, its one-time invite token (32 random bytes, base64url; only the
+// SHA-256 hash is stored, expiring InviteTTL after now) and the audit entry
+// commit together. The invitation email goes out after the commit, so a mail
+// failure leaves the invitation in place; it is reported as a *MailError and a
+// resend retries the email (UC-OAM-01, UC-OAM-05).
 func (s *MemberService) InviteMember(ctx context.Context, p Principal, in InviteInput) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionInviteMember); err != nil {
 		return domain.Member{}, err
@@ -128,24 +136,27 @@ func (s *MemberService) InviteMember(ctx context.Context, p Principal, in Invite
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.Member{}, err
 	}
-	m, err := domain.NewInvitedMember(s.newID(), p.OrgID, in.Name, email, role, s.clock.Now())
+	now := s.clock.Now()
+	m, err := domain.NewInvitedMember(s.newID(), p.OrgID, in.Name, email, role, now)
 	if err != nil {
 		return domain.Member{}, err
 	}
+	token := s.newToken()
+	invite := domain.NewInvite("i-"+strings.TrimPrefix(string(s.newID()), "m-"), p.OrgID, m.ID, token, now)
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.repo.Save(ctx, m); err != nil {
 			return err
 		}
-		if err := s.record(ctx, p, domain.AuditMemberInvited, fmt.Sprintf("Invited %s as %s", m.Email, m.Role)); err != nil {
+		if err := s.invites.Save(ctx, invite); err != nil {
 			return err
 		}
-		if err := s.mailer.SendInvite(ctx, m); err != nil {
-			return fmt.Errorf("send invitation email: %w", err)
-		}
-		return nil
+		return s.record(ctx, p, domain.AuditMemberInvited, fmt.Sprintf("Invited %s as %s", m.Email, m.Role))
 	})
 	if err != nil {
 		return domain.Member{}, err
+	}
+	if err := s.mailer.SendInvite(ctx, m, token); err != nil {
+		return m, &MailError{Err: err}
 	}
 	return m, nil
 }

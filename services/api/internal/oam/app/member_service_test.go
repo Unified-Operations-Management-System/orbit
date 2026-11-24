@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"testing"
 	"time"
@@ -19,12 +20,18 @@ type fakeClock struct {
 
 func (c *fakeClock) Now() time.Time { return c.now }
 
-type recordingMailer struct {
-	sent []domain.Member
+// sentInvite is one invitation email: the member and the plain one-time token.
+type sentInvite struct {
+	member domain.Member
+	token  string
 }
 
-func (m *recordingMailer) SendInvite(_ context.Context, member domain.Member) error {
-	m.sent = append(m.sent, member)
+type recordingMailer struct {
+	sent []sentInvite
+}
+
+func (m *recordingMailer) SendInvite(_ context.Context, member domain.Member, token string) error {
+	m.sent = append(m.sent, sentInvite{member: member, token: token})
 	return nil
 }
 
@@ -32,19 +39,35 @@ type failingMailer struct {
 	err error
 }
 
-func (m failingMailer) SendInvite(context.Context, domain.Member) error { return m.err }
+func (m failingMailer) SendInvite(context.Context, domain.Member, string) error { return m.err }
 
-func fixture(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *recordingMailer, *fakeClock) {
+// sqliteMailer stands in for the email provider over SQLite: it records that the
+// invited member is already committed when the message goes out.
+type sqliteMailer struct {
+	repo         domain.MemberRepository
+	err          error
+	sawCommitted bool
+}
+
+func (m *sqliteMailer) SendInvite(ctx context.Context, member domain.Member, _ string) error {
+	_, err := m.repo.GetByEmail(ctx, member.OrgID, member.Email)
+	m.sawCommitted = err == nil
+	return m.err
+}
+
+func fixture(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *recordingMailer, *fakeClock, *infra.MemoryInviteRepository) {
 	t.Helper()
 	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
 	clock := &fakeClock{now: now}
 	mailer := &recordingMailer{}
+	invites := infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"})
 	svc := app.NewMemberService(app.Deps{
 		Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
 		Tx: app.NoTx{}, Mailer: mailer, Clock: clock, NewID: func() domain.MemberID { return "m-new" },
+		Invites: invites, NewToken: infra.NewInviteTokenGenerator(),
 	})
-	return svc, repo, mailer, clock
+	return svc, repo, mailer, clock, invites
 }
 
 func principalFor(t *testing.T, repo domain.MemberRepository, id domain.MemberID) app.Principal {
@@ -69,7 +92,7 @@ func TestInviteMember(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ok", func(t *testing.T) {
-		svc, repo, mailer, _ := fixture(t)
+		svc, repo, mailer, clock, invites := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		m, err := svc.InviteMember(ctx, owner, app.InviteInput{
@@ -92,8 +115,23 @@ func TestInviteMember(t *testing.T) {
 		if m.Role != domain.RoleEmployee || m.Status != domain.StatusPending {
 			t.Errorf("Role/Status = %q/%q, want Employee/Pending", m.Role, m.Status)
 		}
-		if len(mailer.sent) != 1 || mailer.sent[0].ID != "m-new" {
+		if len(mailer.sent) != 1 || mailer.sent[0].member.ID != "m-new" {
 			t.Fatalf("mailer sent = %v, want the invited member", mailer.sent)
+		}
+		token := mailer.sent[0].token
+		raw, err := base64.RawURLEncoding.DecodeString(token)
+		if err != nil || len(raw) != 32 {
+			t.Errorf("invite token = %q, want 32 random bytes base64url", token)
+		}
+		invite, err := invites.GetByTokenHash(ctx, domain.HashToken(token))
+		if err != nil {
+			t.Fatalf("stored invite: %v", err)
+		}
+		if invite.MemberID != m.ID || invite.UsedAt != nil || invite.RevokedAt != nil {
+			t.Errorf("stored invite = %+v, want an unused one for the invited member", invite)
+		}
+		if want := clock.now.Add(domain.InviteTTL); !invite.ExpiresAt.Equal(want) {
+			t.Errorf("invite ExpiresAt = %v, want %v", invite.ExpiresAt, want)
 		}
 		stored, err := repo.GetByID(ctx, infra.DemoOrg, "m-new")
 		if err != nil {
@@ -109,7 +147,7 @@ func TestInviteMember(t *testing.T) {
 
 	for _, id := range []domain.MemberID{"m-2", "m-3"} {
 		t.Run("forbidden for "+string(id), func(t *testing.T) {
-			svc, repo, mailer, _ := fixture(t)
+			svc, repo, mailer, _, _ := fixture(t)
 			caller := principalFor(t, repo, id)
 
 			_, err := svc.InviteMember(ctx, caller, app.InviteInput{
@@ -128,7 +166,7 @@ func TestInviteMember(t *testing.T) {
 	}
 
 	t.Run("duplicate email", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		_, err := svc.InviteMember(ctx, owner, app.InviteInput{
@@ -140,7 +178,7 @@ func TestInviteMember(t *testing.T) {
 	})
 
 	t.Run("invalid email", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		_, err := svc.InviteMember(ctx, owner, app.InviteInput{
@@ -152,9 +190,10 @@ func TestInviteMember(t *testing.T) {
 		}
 	})
 
-	// A mail failure must roll the invite back, not leave a member whose email
-	// a retry can't reuse. Needs a TxRunner that really rolls back, so SQLite.
-	t.Run("mail failure rolls back invite", func(t *testing.T) {
+	// A mail failure must not fail the invite: the email goes out after the
+	// transaction commits, so the invitation stays and a resend can retry. Needs
+	// a TxRunner that really commits, so SQLite.
+	t.Run("mail failure keeps the invite; the email goes out after the commit", func(t *testing.T) {
 		ctx := context.Background()
 		conn, err := db.Open(ctx, ":memory:")
 		if err != nil {
@@ -167,29 +206,36 @@ func TestInviteMember(t *testing.T) {
 		repo := infra.NewSQLiteMemberRepository(conn)
 		audit := infra.NewSQLiteAuditLog(conn)
 		sendErr := errors.New("smtp down")
+		mailer := &sqliteMailer{repo: repo, err: sendErr}
 		svc := app.NewMemberService(app.Deps{
 			Members: repo, Permissions: infra.NewSQLitePermissionRepository(conn), Audit: audit,
-			Tx: infra.SQLiteTx{DB: conn}, Mailer: failingMailer{err: sendErr},
+			Tx: infra.SQLiteTx{DB: conn}, Mailer: mailer,
 			Clock: &fakeClock{now: time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)},
 			NewID: func() domain.MemberID { return "m-new" },
+			Invites: infra.NewSQLiteInviteRepository(conn), NewToken: infra.NewInviteTokenGenerator(),
 		})
 		owner := app.Principal{MemberID: "m-1", OrgID: infra.DemoOrg, Role: domain.RoleOwner, Email: "riley@example.com", Name: "Riley Chen"}
 
-		_, err = svc.InviteMember(ctx, owner, app.InviteInput{
+		m, err := svc.InviteMember(ctx, owner, app.InviteInput{
 			Name: "New Hire", Email: "new.hire@example.com", Role: "Employee",
 		})
-		if !errors.Is(err, sendErr) {
-			t.Fatalf("got %v, want wrapped mail error", err)
+		var mailErr *app.MailError
+		if !errors.As(err, &mailErr) || !errors.Is(err, sendErr) {
+			t.Fatalf("got %v, want a *MailError wrapping the send error", err)
 		}
-		if _, err := repo.GetByEmail(ctx, infra.DemoOrg, "new.hire@example.com"); !errors.Is(err, domain.ErrNotFound) {
-			t.Fatalf("GetByEmail = %v, want ErrNotFound (invite rolled back)", err)
+		if !mailer.sawCommitted {
+			t.Fatal("the invitation email was sent before the transaction committed")
+		}
+		stored, err := repo.GetByEmail(ctx, infra.DemoOrg, "new.hire@example.com")
+		if err != nil || stored.ID != m.ID || stored.Status != domain.StatusPending {
+			t.Fatalf("invite kept after mail failure: %+v, %v", stored, err)
 		}
 		entries, err := audit.List(ctx, infra.DemoOrg, 10)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(entries) != 0 {
-			t.Errorf("audit entries = %d, want 0", len(entries))
+		if len(entries) != 1 || entries[0].Action != domain.AuditMemberInvited {
+			t.Errorf("audit entries = %+v, want the invited entry", entries)
 		}
 	})
 }
@@ -198,7 +244,7 @@ func TestApproveMember(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ok", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		m, err := svc.ApproveMember(ctx, owner, "m-5")
@@ -215,7 +261,7 @@ func TestApproveMember(t *testing.T) {
 	})
 
 	t.Run("expired", func(t *testing.T) {
-		svc, repo, _, clock := fixture(t)
+		svc, repo, _, clock, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 		clock.now = clock.now.Add(8 * 24 * time.Hour)
 
@@ -229,7 +275,7 @@ func TestApproveMember(t *testing.T) {
 	})
 
 	t.Run("forbidden", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		supervisor := principalFor(t, repo, "m-2")
 
 		if _, err := svc.ApproveMember(ctx, supervisor, "m-5"); !errors.Is(err, domain.ErrForbidden) {
@@ -242,7 +288,7 @@ func TestDeactivateMember(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ok", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		hr := principalFor(t, repo, "m-4")
 
 		m, err := svc.DeactivateMember(ctx, hr, "m-3")
@@ -255,7 +301,7 @@ func TestDeactivateMember(t *testing.T) {
 	})
 
 	t.Run("owner protected", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		if _, err := svc.DeactivateMember(ctx, owner, "m-1"); !errors.Is(err, domain.ErrOwnerProtected) {
@@ -264,7 +310,7 @@ func TestDeactivateMember(t *testing.T) {
 	})
 
 	t.Run("forbidden", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		supervisor := principalFor(t, repo, "m-2")
 
 		if _, err := svc.DeactivateMember(ctx, supervisor, "m-3"); !errors.Is(err, domain.ErrForbidden) {
@@ -277,7 +323,7 @@ func TestSession(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("active", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		m, err := svc.Session(ctx, owner)
@@ -291,7 +337,7 @@ func TestSession(t *testing.T) {
 
 	for _, id := range []domain.MemberID{"m-5", "m-6"} {
 		t.Run("not active "+string(id), func(t *testing.T) {
-			svc, repo, _, _ := fixture(t)
+			svc, repo, _, _, _ := fixture(t)
 			p := principalFor(t, repo, id)
 
 			if _, err := svc.Session(ctx, p); !errors.Is(err, app.ErrUnauthenticated) {
@@ -303,7 +349,7 @@ func TestSession(t *testing.T) {
 
 func TestListMembers(t *testing.T) {
 	ctx := context.Background()
-	svc, repo, _, _ := fixture(t)
+	svc, repo, _, _, _ := fixture(t)
 	owner := principalFor(t, repo, "m-1") // company scope; see TestListMembersScope
 
 	members, err := svc.ListMembers(ctx, owner)
@@ -323,7 +369,7 @@ func TestListMembers(t *testing.T) {
 // BR-OAM-R09: owner and HR admin see the company, a supervisor their own team,
 // an employee only themselves.
 func TestListMembersScope(t *testing.T) {
-	svc, repo, _, _ := fixture(t)
+	svc, repo, _, _, _ := fixture(t)
 	noTeamSupervisor := principalFor(t, repo, "m-2")
 	noTeamSupervisor.TeamID = ""
 

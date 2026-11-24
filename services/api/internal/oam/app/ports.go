@@ -9,8 +9,24 @@ import (
 
 // Mailer delivers invitation emails.
 type Mailer interface {
-	SendInvite(ctx context.Context, m domain.Member) error
+	SendInvite(ctx context.Context, m domain.Member, token string) error
 }
+
+// TokenGenerator returns a new one-time invite token: 32 random bytes,
+// base64url-encoded. The plain token goes into the invitation email; only its
+// SHA-256 hash (domain.HashToken) is stored.
+type TokenGenerator func() string
+
+// MailError reports that an invitation email could not be delivered after the
+// invitation itself was saved (UC-OAM-05). The invitation stays valid; a resend
+// retries the email.
+type MailError struct{ Err error }
+
+// Error renders the failure.
+func (e *MailError) Error() string { return "send invitation email: " + e.Err.Error() }
+
+// Unwrap returns the underlying mailer error.
+func (e *MailError) Unwrap() error { return e.Err }
 
 // Clock supplies the current time; tests substitute a fake.
 type Clock interface {

@@ -32,6 +32,8 @@ func NewHandler(allowedOrigins string, conn *sql.DB) (http.Handler, error) {
 		Mailer:      infra.NewLogMailer(slog.Default()),
 		Clock:       clock,
 		NewID:       infra.NewIDGenerator(),
+		Invites:     infra.NewSQLiteInviteRepository(conn),
+		NewToken:    infra.NewInviteTokenGenerator(),
 	})
 
 	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService), nil, oapi.StrictHTTPServerOptions{

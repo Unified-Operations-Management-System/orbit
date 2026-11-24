@@ -21,6 +21,8 @@ func serviceWithAudit(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepo
 		Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: audit, Tx: app.NoTx{},
 		Mailer: &recordingMailer{}, Clock: &fakeClock{now: now},
 		NewID: func() domain.MemberID { n++; return domain.MemberID("m-" + string(rune('a'+n))) },
+		Invites: infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
+		NewToken: infra.NewInviteTokenGenerator(),
 	})
 	return svc, repo, audit
 }

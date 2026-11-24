@@ -25,27 +25,39 @@ import (
 type testAPI struct {
 	t       *testing.T
 	handler http.Handler
+	mailer  *captureMailer
 }
 
-// noopMailer stands in for the invitation email sender: every invite below
-// fails before a message would be sent.
-type noopMailer struct{}
+// captureMailer stands in for the invitation email sender, recording the plain
+// one-time tokens of every invitation sent.
+type captureMailer struct{ tokens []string }
 
-func (noopMailer) SendInvite(context.Context, domain.Member) error { return nil }
+func (m *captureMailer) SendInvite(_ context.Context, _ domain.Member, token string) error {
+	m.tokens = append(m.tokens, token)
+	return nil
+}
+
+// fixedClock is a Clock the tests move forward themselves.
+type fixedClock struct{ now time.Time }
+
+func (c *fixedClock) Now() time.Time { return c.now }
 
 func newTestAPI(t *testing.T) *testAPI {
 	t.Helper()
 	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	members := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
 	auth := infra.NewDevAuthenticator(members, infra.DemoOrg)
+	mailer := &captureMailer{}
 	svc := app.NewMemberService(app.Deps{
 		Members:     members,
 		Permissions: infra.NewMemoryPermissionRepository(),
 		Audit:       &infra.MemoryAuditLog{},
 		Tx:          app.NoTx{},
-		Mailer:      noopMailer{},
-		Clock:       app.SystemClock{},
+		Mailer:      mailer,
+		Clock:       &fixedClock{now: now},
 		NewID:       infra.NewIDGenerator(),
+		Invites:     infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
+		NewToken:    infra.NewInviteTokenGenerator(),
 	})
 
 	strict := oapi.NewStrictHandlerWithOptions(New(svc), nil, oapi.StrictHTTPServerOptions{
@@ -69,7 +81,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &testAPI{t: t, handler: httpx.RequestValidator(spec)(Authenticate(auth)(api))}
+	return &testAPI{t: t, handler: httpx.RequestValidator(spec)(Authenticate(auth)(api)), mailer: mailer}
 }
 
 func (a *testAPI) do(method, path, token string, body any) (int, []byte) {
