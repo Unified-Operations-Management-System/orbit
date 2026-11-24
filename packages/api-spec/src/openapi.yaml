@@ -35,6 +35,14 @@ paths:
     $ref: paths/todos/item.yaml
   /auth/session:
     $ref: paths/auth/session.yaml
+  /auth/sign-in:
+    $ref: paths/auth/sign-in.yaml
+  /auth/sign-out:
+    $ref: paths/auth/sign-out.yaml
+  /auth/methods:
+    $ref: paths/auth/methods.yaml
+  /auth/policy:
+    $ref: paths/auth/policy.yaml
   /members:
     $ref: paths/members/collection.yaml
   /members/{memberId}/approve:

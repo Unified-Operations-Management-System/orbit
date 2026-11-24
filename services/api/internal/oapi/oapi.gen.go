@@ -60,6 +60,27 @@ func (e AuditAction) Valid() bool {
 	}
 }
 
+// Defines values for AuthMethod.
+const (
+	BadgeNfc AuthMethod = "badge_nfc"
+	BadgeQr  AuthMethod = "badge_qr"
+	Password AuthMethod = "password"
+)
+
+// Valid indicates whether the value is a known member of the AuthMethod enum.
+func (e AuthMethod) Valid() bool {
+	switch e {
+	case BadgeNfc:
+		return true
+	case BadgeQr:
+		return true
+	case Password:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Ok HealthStatus = "ok"
@@ -153,6 +174,27 @@ func (e PermissionAction) Valid() bool {
 	}
 }
 
+// Defines values for SiteCheck.
+const (
+	SiteCheckKioskDevice SiteCheck = "kiosk_device"
+	SiteCheckLocation    SiteCheck = "location"
+	SiteCheckNetwork     SiteCheck = "network"
+)
+
+// Valid indicates whether the value is a known member of the SiteCheck enum.
+func (e SiteCheck) Valid() bool {
+	switch e {
+	case SiteCheckKioskDevice:
+		return true
+	case SiteCheckLocation:
+		return true
+	case SiteCheckNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
 // AuditAction What kind of change was recorded.
 //
 // Examples: member.invited
@@ -187,6 +229,41 @@ type AuditEntry struct {
 	Summary string `json:"summary"`
 }
 
+// AuthMethod How a sign-in proves who the caller is.
+//
+// Examples: password
+type AuthMethod string
+
+// AuthPolicy Which roles may use which sign-in methods, and where they may sign in from.
+type AuthPolicy struct {
+	// Geofence A circle a sign-in must happen inside. Client-reported location can be spoofed.
+	Geofence *Geofence `json:"geofence,omitempty"`
+
+	// Methods Methods each role may use. Every role must be present.
+	Methods struct {
+		Employee   []AuthMethod `json:"Employee"`
+		HRAdmin    []AuthMethod `json:"HR Admin"`
+		Owner      []AuthMethod `json:"Owner"`
+		Supervisor []AuthMethod `json:"Supervisor"`
+	} `json:"methods"`
+
+	// SessionTtlMinutes Session lifetime per method, in minutes. Omitted methods last one 12-hour shift.
+	SessionTtlMinutes *SessionTtlMinutes `json:"sessionTtlMinutes,omitempty"`
+
+	// SiteChecks Checks that must pass before each role may sign in. Empty means no check.
+	SiteChecks struct {
+		Employee   []SiteCheck `json:"Employee"`
+		HRAdmin    []SiteCheck `json:"HR Admin"`
+		Owner      []SiteCheck `json:"Owner"`
+		Supervisor []SiteCheck `json:"Supervisor"`
+	} `json:"siteChecks"`
+
+	// TrustedCidrs Networks a `network` site check accepts, in CIDR form.
+	//
+	// Examples: ["10.0.0.0/8"]
+	TrustedCidrs *[]string `json:"trustedCidrs,omitempty"`
+}
+
 // ChangeRoleRequest defines model for ChangeRoleRequest.
 type ChangeRoleRequest struct {
 	// Role What the member may do in Orbit (see the roles matrix).
@@ -216,6 +293,24 @@ type FieldError struct {
 	Message string `json:"message"`
 }
 
+// Geofence A circle a sign-in must happen inside. Client-reported location can be spoofed.
+type Geofence struct {
+	// Lat Latitude of the centre, in decimal degrees.
+	//
+	// Examples: 43.2557
+	Lat float32 `json:"lat"`
+
+	// Lng Longitude of the centre, in decimal degrees.
+	//
+	// Examples: -79.8711
+	Lng float32 `json:"lng"`
+
+	// RadiusM Radius in metres.
+	//
+	// Examples: 250
+	RadiusM float32 `json:"radiusM"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	// Status Always `ok` when the process can serve requests.
@@ -241,6 +336,19 @@ type InviteMemberRequest struct {
 	//
 	// Examples: Employee
 	Role MemberRole `json:"role"`
+}
+
+// Location defines model for Location.
+type Location struct {
+	// Lat Latitude in decimal degrees.
+	//
+	// Examples: 43.2557
+	Lat float32 `json:"lat"`
+
+	// Lng Longitude in decimal degrees.
+	//
+	// Examples: -79.8711
+	Lng float32 `json:"lng"`
 }
 
 // Member defines model for Member.
@@ -341,6 +449,45 @@ type Problem struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// SessionTtlMinutes Session lifetime per method, in minutes. Omitted methods last one 12-hour shift.
+type SessionTtlMinutes struct {
+	BadgeNfc *int `json:"badge_nfc,omitempty"`
+	BadgeQr  *int `json:"badge_qr,omitempty"`
+	Password *int `json:"password,omitempty"`
+}
+
+// SignInRequest defines model for SignInRequest.
+type SignInRequest struct {
+	// Email Required for the password method.
+	//
+	// Examples: alex@example.com
+	Email    *openapi_types.Email `json:"email,omitempty"`
+	Location *Location            `json:"location,omitempty"`
+
+	// Method How a sign-in proves who the caller is.
+	//
+	// Examples: password
+	Method AuthMethod `json:"method"`
+
+	// Password Required for the password method.
+	Password *string `json:"password,omitempty"`
+}
+
+// SignInResponse defines model for SignInResponse.
+type SignInResponse struct {
+	// ExpiresAt When the session ends (UTC), unless signed out first.
+	ExpiresAt time.Time `json:"expiresAt"`
+	Member    Member    `json:"member"`
+
+	// Token Opaque bearer token. Store it; the server keeps only its hash.
+	Token string `json:"token"`
+}
+
+// SiteCheck A condition on where a sign-in happens.
+//
+// Examples: network
+type SiteCheck string
+
 // Todo defines model for Todo.
 type Todo struct {
 	// CreatedAt When it was created (UTC).
@@ -396,6 +543,18 @@ type ListAuditEntriesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetAuthMethodsParams defines parameters for GetAuthMethods.
+type GetAuthMethodsParams struct {
+	// Email The address being signed in. Accepted but deliberately not used.
+	Email *openapi_types.Email `form:"email,omitempty" json:"email,omitempty"`
+}
+
+// UpdateAuthPolicyJSONRequestBody defines body for UpdateAuthPolicy for application/json ContentType.
+type UpdateAuthPolicyJSONRequestBody = AuthPolicy
+
+// SignInJSONRequestBody defines body for SignIn for application/json ContentType.
+type SignInJSONRequestBody = SignInRequest
+
 // InviteMemberJSONRequestBody defines body for InviteMember for application/json ContentType.
 type InviteMemberJSONRequestBody = InviteMemberRequest
 
@@ -416,9 +575,24 @@ type ServerInterface interface {
 	// ListAuditEntries List the audit history
 	// (GET /audit)
 	ListAuditEntries(w http.ResponseWriter, r *http.Request, params ListAuditEntriesParams)
+	// GetAuthMethods Sign-in methods
+	// (GET /auth/methods)
+	GetAuthMethods(w http.ResponseWriter, r *http.Request, params GetAuthMethodsParams)
+	// GetAuthPolicy Get the sign-in policy
+	// (GET /auth/policy)
+	GetAuthPolicy(w http.ResponseWriter, r *http.Request)
+	// UpdateAuthPolicy Replace the sign-in policy
+	// (PUT /auth/policy)
+	UpdateAuthPolicy(w http.ResponseWriter, r *http.Request)
 	// GetSession Get the signed-in member
 	// (GET /auth/session)
 	GetSession(w http.ResponseWriter, r *http.Request)
+	// SignIn Sign in
+	// (POST /auth/sign-in)
+	SignIn(w http.ResponseWriter, r *http.Request)
+	// SignOut Sign out
+	// (POST /auth/sign-out)
+	SignOut(w http.ResponseWriter, r *http.Request)
 	// GetHealth Health check
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -499,11 +673,100 @@ func (siw *ServerInterfaceWrapper) ListAuditEntries(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuthMethods operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthMethods(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAuthMethodsParams
+
+	// ------------- Optional query parameter "email" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "email", r.URL.Query(), &params.Email, runtime.BindQueryParameterOptions{Type: "string", Format: "email"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "email"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "email", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthMethods(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuthPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAuthPolicy operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAuthPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAuthPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSession operation middleware
 func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignIn operation middleware
+func (siw *ServerInterfaceWrapper) SignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignOut operation middleware
+func (siw *ServerInterfaceWrapper) SignOut(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignOut(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -867,6 +1130,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/todos/{id}", wrapper.DeleteTodo)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/todos/{id}", wrapper.UpdateTodo)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/session", wrapper.GetSession)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-in", wrapper.SignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/sign-out", wrapper.SignOut)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/methods", wrapper.GetAuthMethods)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/policy", wrapper.GetAuthPolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/auth/policy", wrapper.UpdateAuthPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/members", wrapper.ListMembers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/members", wrapper.InviteMember)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/members/{memberId}/approve", wrapper.ApproveMember)
@@ -978,6 +1246,202 @@ func (response ListAuditEntriesdefaultApplicationProblemPlusJSONResponse) VisitL
 	return err
 }
 
+type GetAuthMethodsRequestObject struct {
+	Params GetAuthMethodsParams
+}
+
+type GetAuthMethodsResponseObject interface {
+	VisitGetAuthMethodsResponse(w http.ResponseWriter) error
+}
+
+type GetAuthMethods200JSONResponse []AuthMethod
+
+func (response GetAuthMethods200JSONResponse) VisitGetAuthMethodsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthMethodsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAuthMethodsdefaultApplicationProblemPlusJSONResponse) VisitGetAuthMethodsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthPolicyRequestObject struct {
+}
+
+type GetAuthPolicyResponseObject interface {
+	VisitGetAuthPolicyResponse(w http.ResponseWriter) error
+}
+
+type GetAuthPolicy200JSONResponse AuthPolicy
+
+func (response GetAuthPolicy200JSONResponse) VisitGetAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthPolicy401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuthPolicy401ApplicationProblemPlusJSONResponse) VisitGetAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthPolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuthPolicy403ApplicationProblemPlusJSONResponse) VisitGetAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthPolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAuthPolicydefaultApplicationProblemPlusJSONResponse) VisitGetAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthPolicyRequestObject struct {
+	Body *UpdateAuthPolicyJSONRequestBody
+}
+
+type UpdateAuthPolicyResponseObject interface {
+	VisitUpdateAuthPolicyResponse(w http.ResponseWriter) error
+}
+
+type UpdateAuthPolicy200JSONResponse AuthPolicy
+
+func (response UpdateAuthPolicy200JSONResponse) VisitUpdateAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthPolicy401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAuthPolicy401ApplicationProblemPlusJSONResponse) VisitUpdateAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthPolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAuthPolicy403ApplicationProblemPlusJSONResponse) VisitUpdateAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthPolicy422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAuthPolicy422ApplicationProblemPlusJSONResponse) VisitUpdateAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthPolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAuthPolicydefaultApplicationProblemPlusJSONResponse) VisitUpdateAuthPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSessionRequestObject struct {
 }
 
@@ -1021,6 +1485,109 @@ type GetSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignInRequestObject struct {
+	Body *SignInJSONRequestBody
+}
+
+type SignInResponseObject interface {
+	VisitSignInResponse(w http.ResponseWriter) error
+}
+
+type SignIn200JSONResponse SignInResponse
+
+func (response SignIn200JSONResponse) VisitSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignIn401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SignIn401ApplicationProblemPlusJSONResponse) VisitSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignIn422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SignIn422ApplicationProblemPlusJSONResponse) VisitSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignIndefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SignIndefaultApplicationProblemPlusJSONResponse) VisitSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutRequestObject struct {
+}
+
+type SignOutResponseObject interface {
+	VisitSignOutResponse(w http.ResponseWriter) error
+}
+
+type SignOut204Response struct {
+}
+
+func (response SignOut204Response) VisitSignOutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SignOutdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SignOutdefaultApplicationProblemPlusJSONResponse) VisitSignOutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -1977,9 +2544,24 @@ type StrictServerInterface interface {
 	// ListAuditEntries List the audit history
 	// (GET /audit)
 	ListAuditEntries(ctx context.Context, request ListAuditEntriesRequestObject) (ListAuditEntriesResponseObject, error)
+	// GetAuthMethods Sign-in methods
+	// (GET /auth/methods)
+	GetAuthMethods(ctx context.Context, request GetAuthMethodsRequestObject) (GetAuthMethodsResponseObject, error)
+	// GetAuthPolicy Get the sign-in policy
+	// (GET /auth/policy)
+	GetAuthPolicy(ctx context.Context, request GetAuthPolicyRequestObject) (GetAuthPolicyResponseObject, error)
+	// UpdateAuthPolicy Replace the sign-in policy
+	// (PUT /auth/policy)
+	UpdateAuthPolicy(ctx context.Context, request UpdateAuthPolicyRequestObject) (UpdateAuthPolicyResponseObject, error)
 	// GetSession Get the signed-in member
 	// (GET /auth/session)
 	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
+	// SignIn Sign in
+	// (POST /auth/sign-in)
+	SignIn(ctx context.Context, request SignInRequestObject) (SignInResponseObject, error)
+	// SignOut Sign out
+	// (POST /auth/sign-out)
+	SignOut(ctx context.Context, request SignOutRequestObject) (SignOutResponseObject, error)
 	// GetHealth Health check
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -2083,6 +2665,87 @@ func (sh *strictHandler) ListAuditEntries(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetAuthMethods operation middleware
+func (sh *strictHandler) GetAuthMethods(w http.ResponseWriter, r *http.Request, params GetAuthMethodsParams) {
+	var request GetAuthMethodsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAuthMethods(ctx, request.(GetAuthMethodsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthMethods")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthMethodsResponseObject); ok {
+		if err := validResponse.VisitGetAuthMethodsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAuthPolicy operation middleware
+func (sh *strictHandler) GetAuthPolicy(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthPolicyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAuthPolicy(ctx, request.(GetAuthPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthPolicyResponseObject); ok {
+		if err := validResponse.VisitGetAuthPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAuthPolicy operation middleware
+func (sh *strictHandler) UpdateAuthPolicy(w http.ResponseWriter, r *http.Request) {
+	var request UpdateAuthPolicyRequestObject
+
+	var body UpdateAuthPolicyJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateAuthPolicy(ctx, request.(UpdateAuthPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAuthPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAuthPolicyResponseObject); ok {
+		if err := validResponse.VisitUpdateAuthPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSession operation middleware
 func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 	var request GetSessionRequestObject
@@ -2100,6 +2763,61 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSessionResponseObject); ok {
 		if err := validResponse.VisitGetSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SignIn operation middleware
+func (sh *strictHandler) SignIn(w http.ResponseWriter, r *http.Request) {
+	var request SignInRequestObject
+
+	var body SignInJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SignIn(ctx, request.(SignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SignInResponseObject); ok {
+		if err := validResponse.VisitSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SignOut operation middleware
+func (sh *strictHandler) SignOut(w http.ResponseWriter, r *http.Request) {
+	var request SignOutRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SignOut(ctx, request.(SignOutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SignOut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SignOutResponseObject); ok {
+		if err := validResponse.VisitSignOutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2445,77 +3163,100 @@ func (sh *strictHandler) UpdateTodo(w http.ResponseWriter, r *http.Request, id T
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

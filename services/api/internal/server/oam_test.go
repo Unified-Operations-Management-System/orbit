@@ -47,8 +47,21 @@ func newTestAPI(t *testing.T) *testAPI {
 		Clock:       app.SystemClock{},
 		NewID:       infra.NewIDGenerator(),
 	})
+	authSvc := app.NewAuthService(app.AuthDeps{
+		Members:     members,
+		Credentials: infra.NewMemoryCredentialStore(),
+		Sessions:    infra.NewMemorySessionStore(),
+		Policies:    infra.NewMemoryPolicyStore(),
+		Audit:       &infra.MemoryAuditLog{},
+		Tx:          app.NoTx{},
+		Hasher:      infra.NewBcryptHasher(infra.BcryptCost),
+		Tokens:      infra.NewTokenGenerator(),
+		Clock:       app.SystemClock{},
+		NewID:       infra.NewIDGenerator(),
+		Org:         infra.DemoOrg,
+	})
 
-	strict := oapi.NewStrictHandlerWithOptions(New(svc), nil, oapi.StrictHTTPServerOptions{
+	strict := oapi.NewStrictHandlerWithOptions(New(svc, authSvc), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

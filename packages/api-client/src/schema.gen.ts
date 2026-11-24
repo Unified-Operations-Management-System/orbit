@@ -99,6 +99,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in
+         * @description Starts a session with the method the organization allows for the member's role.
+         *     Every rejection returns the same `401`, so the response never says which factor
+         *     failed or whether the email belongs to a member. Success and failure are recorded
+         *     in the audit history.
+         */
+        post: operations["signIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description Revokes the session behind the bearer token. An absent, unknown or already ended
+         *     session is a no-op, so signing out twice is safe.
+         */
+        post: operations["signOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-in methods
+         * @description The methods the sign-in screen may offer. The answer is the same whether or not
+         *     the email belongs to a member, so it can't be used to find out who has an account.
+         */
+        get: operations["getAuthMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the sign-in policy
+         * @description Which roles may use which sign-in methods, and which site checks apply. Owner only.
+         */
+        get: operations["getAuthPolicy"];
+        /**
+         * Replace the sign-in policy
+         * @description Owner only. Every role must be listed in both maps, networks must be CIDRs, the
+         *     geofence must be a real circle, and the owner must keep at least one method. The
+         *     change is recorded in the audit history.
+         */
+        put: operations["updateAuthPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -390,6 +481,116 @@ export interface components {
              * @description When a pending invitation expires (UTC), 7 days after invitedAt.
              */
             expiresAt: string;
+        };
+        /**
+         * AuthMethod
+         * @description How a sign-in proves who the caller is.
+         * @example password
+         * @enum {string}
+         */
+        AuthMethod: "password" | "badge_qr" | "badge_nfc";
+        /** Location */
+        Location: {
+            /**
+             * @description Latitude in decimal degrees.
+             * @example 43.2557
+             */
+            lat: number;
+            /**
+             * @description Longitude in decimal degrees.
+             * @example -79.8711
+             */
+            lng: number;
+        };
+        /** SignInRequest */
+        SignInRequest: {
+            method: components["schemas"]["AuthMethod"];
+            /**
+             * Format: email
+             * @description Required for the password method.
+             * @example alex@example.com
+             */
+            email?: string;
+            /** @description Required for the password method. */
+            password?: string;
+            location?: components["schemas"]["Location"];
+        };
+        /** SignInResponse */
+        SignInResponse: {
+            /** @description Opaque bearer token. Store it; the server keeps only its hash. */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the session ends (UTC), unless signed out first.
+             */
+            expiresAt: string;
+            member: components["schemas"]["Member"];
+        };
+        /**
+         * SiteCheck
+         * @description A condition on where a sign-in happens.
+         * @example network
+         * @enum {string}
+         */
+        SiteCheck: "network" | "location" | "kiosk_device";
+        /**
+         * Geofence
+         * @description A circle a sign-in must happen inside. Client-reported location can be spoofed.
+         */
+        Geofence: {
+            /**
+             * @description Latitude of the centre, in decimal degrees.
+             * @example 43.2557
+             */
+            lat: number;
+            /**
+             * @description Longitude of the centre, in decimal degrees.
+             * @example -79.8711
+             */
+            lng: number;
+            /**
+             * @description Radius in metres.
+             * @example 250
+             */
+            radiusM: number;
+        };
+        /**
+         * SessionTtlMinutes
+         * @description Session lifetime per method, in minutes. Omitted methods last one 12-hour shift.
+         */
+        SessionTtlMinutes: {
+            password?: number;
+            badge_qr?: number;
+            badge_nfc?: number;
+        };
+        /**
+         * AuthPolicy
+         * @description Which roles may use which sign-in methods, and where they may sign in from.
+         */
+        AuthPolicy: {
+            /** @description Methods each role may use. Every role must be present. */
+            methods: {
+                Owner: components["schemas"]["AuthMethod"][];
+                Supervisor: components["schemas"]["AuthMethod"][];
+                Employee: components["schemas"]["AuthMethod"][];
+                "HR Admin": components["schemas"]["AuthMethod"][];
+            };
+            /** @description Checks that must pass before each role may sign in. Empty means no check. */
+            siteChecks: {
+                Owner: components["schemas"]["SiteCheck"][];
+                Supervisor: components["schemas"]["SiteCheck"][];
+                Employee: components["schemas"]["SiteCheck"][];
+                "HR Admin": components["schemas"]["SiteCheck"][];
+            };
+            /**
+             * @description Networks a `network` site check accepts, in CIDR form.
+             * @example [
+             *       "10.0.0.0/8"
+             *     ]
+             */
+            trustedCidrs?: string[];
+            geofence?: components["schemas"]["Geofence"];
+            sessionTtlMinutes?: components["schemas"]["SessionTtlMinutes"];
         };
         /** InviteMemberRequest */
         InviteMemberRequest: {
@@ -749,6 +950,127 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    signIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in. The token is the bearer token for later requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthMethods: {
+        parameters: {
+            query?: {
+                /** @description The address being signed in. Accepted but deliberately not used. */
+                email?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Methods to offer, in display order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMethod"][];
+                };
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's policy (the default until the owner edits it). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAuthPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthPolicy"];
+            };
+        };
+        responses: {
+            /** @description The saved policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };
     };

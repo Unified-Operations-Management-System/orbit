@@ -1,0 +1,28 @@
+post:
+  operationId: signIn
+  summary: Sign in
+  description: |
+    Starts a session with the method the organization allows for the member's role.
+    Every rejection returns the same `401`, so the response never says which factor
+    failed or whether the email belongs to a member. Success and failure are recorded
+    in the audit history.
+  tags: [auth]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/auth/SignInRequest.yaml
+  responses:
+    "200":
+      description: Signed in. The token is the bearer token for later requests.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/auth/SignInResponse.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

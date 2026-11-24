@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/httpx"
 	oam "github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/infra"
@@ -17,13 +18,19 @@ import (
 
 // NewHandler returns the full API handler over an open, migrated database (see
 // db.Setup). allowedOrigins is a comma-separated list of browser origins allowed
-// to call the API cross-origin.
-func NewHandler(allowedOrigins string, conn *sql.DB) (http.Handler, error) {
-	// Organization and Access Management: members in SQLite, dev:<role> tokens. The
-	// production authenticator plugs in behind the same interface next semester.
+// to call the API cross-origin. In development sessions and dev:<role> tokens
+// both work; in production only sessions do.
+func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, error) {
+	// Organization and Access Management: members in SQLite, opaque sessions and,
+	// in development, dev:<role> tokens.
 	clock := oam.SystemClock{}
 	members := infra.NewSQLiteMemberRepository(conn)
-	auth := infra.NewDevAuthenticator(members, infra.DemoOrg)
+	sessions := infra.NewSQLiteSessionStore(conn)
+	sessionAuth := infra.NewSessionAuthenticator(sessions, members, infra.DemoOrg, clock)
+	var auth oam.Authenticator = sessionAuth
+	if env == db.Dev {
+		auth = infra.NewChainAuthenticator(sessionAuth, infra.NewDevAuthenticator(members, infra.DemoOrg))
+	}
 	memberService := oam.NewMemberService(oam.Deps{
 		Members:     members,
 		Permissions: infra.NewSQLitePermissionRepository(conn),
@@ -33,8 +40,21 @@ func NewHandler(allowedOrigins string, conn *sql.DB) (http.Handler, error) {
 		Clock:       clock,
 		NewID:       infra.NewIDGenerator(),
 	})
+	authService := oam.NewAuthService(oam.AuthDeps{
+		Members:     members,
+		Credentials: infra.NewSQLiteCredentialStore(conn),
+		Sessions:    sessions,
+		Policies:    infra.NewSQLitePolicyStore(conn),
+		Audit:       infra.NewSQLiteAuditLog(conn),
+		Tx:          infra.SQLiteTx{DB: conn},
+		Hasher:      infra.NewBcryptHasher(infra.BcryptCost),
+		Tokens:      infra.NewTokenGenerator(),
+		Clock:       clock,
+		NewID:       infra.NewIDGenerator(),
+		Org:         infra.DemoOrg,
+	})
 
-	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService), nil, oapi.StrictHTTPServerOptions{
+	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, authService), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

@@ -1,0 +1,20 @@
+title: SignInRequest
+type: object
+additionalProperties: false
+required: [method]
+properties:
+  method:
+    $ref: AuthMethod.yaml
+  email:
+    type: string
+    format: email
+    maxLength: 254
+    description: Required for the password method.
+    examples: [alex@example.com]
+  password:
+    type: string
+    minLength: 1
+    writeOnly: true
+    description: Required for the password method.
+  location:
+    $ref: Location.yaml

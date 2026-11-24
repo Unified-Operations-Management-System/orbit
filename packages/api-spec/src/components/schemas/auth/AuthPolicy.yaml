@@ -1,0 +1,68 @@
+title: AuthPolicy
+type: object
+additionalProperties: false
+required: [methods, siteChecks]
+description: Which roles may use which sign-in methods, and where they may sign in from.
+properties:
+  methods:
+    type: object
+    additionalProperties: false
+    required: [Owner, Supervisor, Employee, HR Admin]
+    description: Methods each role may use. Every role must be present.
+    properties:
+      Owner:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: AuthMethod.yaml
+      Supervisor:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: AuthMethod.yaml
+      Employee:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: AuthMethod.yaml
+      HR Admin:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: AuthMethod.yaml
+  siteChecks:
+    type: object
+    additionalProperties: false
+    required: [Owner, Supervisor, Employee, HR Admin]
+    description: Checks that must pass before each role may sign in. Empty means no check.
+    properties:
+      Owner:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: SiteCheck.yaml
+      Supervisor:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: SiteCheck.yaml
+      Employee:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: SiteCheck.yaml
+      HR Admin:
+        type: array
+        uniqueItems: true
+        items:
+          $ref: SiteCheck.yaml
+  trustedCidrs:
+    type: array
+    description: Networks a `network` site check accepts, in CIDR form.
+    items:
+      type: string
+    examples: [["10.0.0.0/8"]]
+  geofence:
+    $ref: Geofence.yaml
+  sessionTtlMinutes:
+    $ref: SessionTtlMinutes.yaml

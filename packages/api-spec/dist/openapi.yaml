@@ -156,6 +156,135 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /auth/sign-in:
+    post:
+      operationId: signIn
+      summary: Sign in
+      description: |
+        Starts a session with the method the organization allows for the member's role.
+        Every rejection returns the same `401`, so the response never says which factor
+        failed or whether the email belongs to a member. Success and failure are recorded
+        in the audit history.
+      tags:
+        - auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+      responses:
+        '200':
+          description: Signed in. The token is the bearer token for later requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignInResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/sign-out:
+    post:
+      operationId: signOut
+      summary: Sign out
+      description: |
+        Revokes the session behind the bearer token. An absent, unknown or already ended
+        session is a no-op, so signing out twice is safe.
+      tags:
+        - auth
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Signed out.
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/methods:
+    get:
+      operationId: getAuthMethods
+      summary: Sign-in methods
+      description: |
+        The methods the sign-in screen may offer. The answer is the same whether or not
+        the email belongs to a member, so it can't be used to find out who has an account.
+      tags:
+        - auth
+      parameters:
+        - name: email
+          in: query
+          required: false
+          description: The address being signed in. Accepted but deliberately not used.
+          schema:
+            type: string
+            format: email
+            maxLength: 254
+      responses:
+        '200':
+          description: Methods to offer, in display order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuthMethod'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /auth/policy:
+    get:
+      operationId: getAuthPolicy
+      summary: Get the sign-in policy
+      description: Which roles may use which sign-in methods, and which site checks apply. Owner only.
+      tags:
+        - auth
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The organization's policy (the default until the owner edits it).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      operationId: updateAuthPolicy
+      summary: Replace the sign-in policy
+      description: |
+        Owner only. Every role must be listed in both maps, networks must be CIDRs, the
+        geofence must be a real circle, and the owner must keep at least one method. The
+        change is recorded in the audit history.
+      tags:
+        - auth
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthPolicy'
+      responses:
+        '200':
+          description: The saved policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /members:
     get:
       operationId: listMembers
@@ -598,6 +727,213 @@ components:
           type: string
           format: date-time
           description: When a pending invitation expires (UTC), 7 days after invitedAt.
+    AuthMethod:
+      title: AuthMethod
+      type: string
+      enum:
+        - password
+        - badge_qr
+        - badge_nfc
+      description: How a sign-in proves who the caller is.
+      examples:
+        - password
+    Location:
+      title: Location
+      type: object
+      additionalProperties: false
+      required:
+        - lat
+        - lng
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+          description: Latitude in decimal degrees.
+          examples:
+            - 43.2557
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+          description: Longitude in decimal degrees.
+          examples:
+            - -79.8711
+    SignInRequest:
+      title: SignInRequest
+      type: object
+      additionalProperties: false
+      required:
+        - method
+      properties:
+        method:
+          $ref: '#/components/schemas/AuthMethod'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Required for the password method.
+          examples:
+            - alex@example.com
+        password:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Required for the password method.
+        location:
+          $ref: '#/components/schemas/Location'
+    SignInResponse:
+      title: SignInResponse
+      type: object
+      required:
+        - token
+        - expiresAt
+        - member
+      properties:
+        token:
+          type: string
+          description: Opaque bearer token. Store it; the server keeps only its hash.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the session ends (UTC), unless signed out first.
+        member:
+          $ref: '#/components/schemas/Member'
+    SiteCheck:
+      title: SiteCheck
+      type: string
+      enum:
+        - network
+        - location
+        - kiosk_device
+      description: A condition on where a sign-in happens.
+      examples:
+        - network
+    Geofence:
+      title: Geofence
+      type: object
+      additionalProperties: false
+      required:
+        - lat
+        - lng
+        - radiusM
+      description: A circle a sign-in must happen inside. Client-reported location can be spoofed.
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+          description: Latitude of the centre, in decimal degrees.
+          examples:
+            - 43.2557
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+          description: Longitude of the centre, in decimal degrees.
+          examples:
+            - -79.8711
+        radiusM:
+          type: number
+          exclusiveMinimum: 0
+          description: Radius in metres.
+          examples:
+            - 250
+    SessionTtlMinutes:
+      title: SessionTtlMinutes
+      type: object
+      additionalProperties: false
+      description: Session lifetime per method, in minutes. Omitted methods last one 12-hour shift.
+      properties:
+        password:
+          type: integer
+          minimum: 1
+        badge_qr:
+          type: integer
+          minimum: 1
+        badge_nfc:
+          type: integer
+          minimum: 1
+    AuthPolicy:
+      title: AuthPolicy
+      type: object
+      additionalProperties: false
+      required:
+        - methods
+        - siteChecks
+      description: Which roles may use which sign-in methods, and where they may sign in from.
+      properties:
+        methods:
+          type: object
+          additionalProperties: false
+          required:
+            - Owner
+            - Supervisor
+            - Employee
+            - HR Admin
+          description: Methods each role may use. Every role must be present.
+          properties:
+            Owner:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/AuthMethod'
+            Supervisor:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/AuthMethod'
+            Employee:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/AuthMethod'
+            HR Admin:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/AuthMethod'
+        siteChecks:
+          type: object
+          additionalProperties: false
+          required:
+            - Owner
+            - Supervisor
+            - Employee
+            - HR Admin
+          description: Checks that must pass before each role may sign in. Empty means no check.
+          properties:
+            Owner:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/SiteCheck'
+            Supervisor:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/SiteCheck'
+            Employee:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/SiteCheck'
+            HR Admin:
+              type: array
+              uniqueItems: true
+              items:
+                $ref: '#/components/schemas/SiteCheck'
+        trustedCidrs:
+          type: array
+          description: Networks a `network` site check accepts, in CIDR form.
+          items:
+            type: string
+          examples:
+            - - 10.0.0.0/8
+        geofence:
+          $ref: '#/components/schemas/Geofence'
+        sessionTtlMinutes:
+          $ref: '#/components/schemas/SessionTtlMinutes'
     InviteMemberRequest:
       title: InviteMemberRequest
       type: object

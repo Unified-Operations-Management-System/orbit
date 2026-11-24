@@ -1,0 +1,27 @@
+get:
+  operationId: getAuthMethods
+  summary: Sign-in methods
+  description: |
+    The methods the sign-in screen may offer. The answer is the same whether or not
+    the email belongs to a member, so it can't be used to find out who has an account.
+  tags: [auth]
+  parameters:
+    - name: email
+      in: query
+      required: false
+      description: The address being signed in. Accepted but deliberately not used.
+      schema:
+        type: string
+        format: email
+        maxLength: 254
+  responses:
+    "200":
+      description: Methods to offer, in display order.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/auth/AuthMethod.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
