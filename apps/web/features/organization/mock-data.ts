@@ -1,6 +1,6 @@
 import type { MemberRole, PermissionAction } from "@orbit/api-client";
 
-export type { Member, MemberRole, MemberStatus } from "@orbit/api-client";
+export type { Member, MemberRole } from "@orbit/api-client";
 
 export const memberRoles: MemberRole[] = ["Owner", "Supervisor", "Employee", "HR Admin"];
 
