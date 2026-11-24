@@ -108,6 +108,79 @@ func repositoryContract(t *testing.T, newRepo func(t *testing.T) domain.MemberRe
 	})
 }
 
+// Both invite repositories must behave the same; the suite runs against each,
+// starting from the demo company (Go map for memory, the SQL dev seed for SQLite).
+func TestInviteRepositories(t *testing.T) {
+	repos := map[string]func(t *testing.T) domain.InviteRepository{
+		"memory": func(t *testing.T) domain.InviteRepository {
+			return infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"})
+		},
+		"sqlite": func(t *testing.T) domain.InviteRepository {
+			ctx := context.Background()
+			conn, err := db.Open(ctx, ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { conn.Close() })
+			if err := db.Setup(ctx, conn, db.Dev, oam.Schema); err != nil {
+				t.Fatal(err)
+			}
+			return infra.NewSQLiteInviteRepository(conn)
+		},
+	}
+	for name, newRepo := range repos {
+		t.Run(name, func(t *testing.T) { inviteRepositoryContract(t, newRepo) })
+	}
+}
+
+func inviteRepositoryContract(t *testing.T, newRepo func(t *testing.T) domain.InviteRepository) {
+	ctx := context.Background()
+
+	t.Run("saves, finds by token hash and lists newest first", func(t *testing.T) {
+		repo := newRepo(t)
+		now := time.Now().UTC().Truncate(time.Second)
+		first := domain.NewInvite("i-1", infra.DemoOrg, "m-5", "first-token", now)
+		second := domain.NewInvite("i-2", infra.DemoOrg, "m-5", "second-token", now.Add(time.Hour))
+		for _, i := range []domain.Invite{first, second} {
+			if err := repo.Save(ctx, i); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := repo.GetByTokenHash(ctx, domain.HashToken("first-token"))
+		if err != nil || got.ID != "i-1" || got.MemberID != "m-5" {
+			t.Fatalf("by hash: %+v %v", got, err)
+		}
+		if _, err := repo.GetByTokenHash(ctx, domain.HashToken("nope")); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("unknown hash: want ErrNotFound, got %v", err)
+		}
+		list, err := repo.ListByMember(ctx, infra.DemoOrg, "m-5")
+		if err != nil || len(list) != 2 || list[0].ID != "i-2" {
+			t.Fatalf("newest first: %+v %v", list, err)
+		}
+		if err := first.Use(now); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.Save(ctx, first); err != nil {
+			t.Fatal(err)
+		}
+		got, err = repo.GetByTokenHash(ctx, domain.HashToken("first-token"))
+		if err != nil || got.UsedAt == nil {
+			t.Fatalf("updated invite: %+v %v", got, err)
+		}
+	})
+
+	t.Run("answers the organization's display name", func(t *testing.T) {
+		repo := newRepo(t)
+		name, err := repo.OrgName(ctx, infra.DemoOrg)
+		if err != nil || name == "" {
+			t.Fatalf("OrgName: %q %v", name, err)
+		}
+		if _, err := repo.OrgName(ctx, "other-org"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("other org: want ErrNotFound, got %v", err)
+		}
+	})
+}
+
 func TestSQLiteEnforcesBusinessRules(t *testing.T) {
 	ctx := context.Background()
 	conn, _ := db.Open(ctx, ":memory:")

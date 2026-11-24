@@ -548,7 +548,8 @@ components:
         - Pending
         - Active
         - Deactivated
-      description: Pending until approved; Deactivated members cannot sign in.
+        - Revoked
+      description: Pending until approved; Deactivated members cannot sign in; Revoked is a withdrawn invitation, kept for the audit history.
       examples:
         - Pending
     Member:
