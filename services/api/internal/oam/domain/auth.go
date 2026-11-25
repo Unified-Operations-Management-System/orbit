@@ -134,6 +134,8 @@ func DefaultAuthPolicy() AuthPolicy {
 		p.Methods[r] = []AuthMethod{AuthMethodPassword}
 		p.SiteChecks[r] = []SiteCheck{}
 	}
+	// Floor staff sign in on the shared line tablet with a badge and PIN.
+	p.Methods[RoleEmployee] = []AuthMethod{AuthMethodPassword, AuthMethodBadgeQR, AuthMethodBadgeNFC}
 	return p
 }
 

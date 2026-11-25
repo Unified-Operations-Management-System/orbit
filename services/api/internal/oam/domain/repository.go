@@ -42,3 +42,28 @@ type PolicyStore interface {
 	Get(ctx context.Context, org OrgID) (AuthPolicy, error)
 	Put(ctx context.Context, org OrgID, p AuthPolicy) error
 }
+
+// BadgeStore persists one badge per member, looked up by member, QR secret hash
+// or NFC UID hash.
+type BadgeStore interface {
+	// GetByMember returns the member's badge, or ErrNotFound.
+	GetByMember(ctx context.Context, org OrgID, member MemberID) (Badge, error)
+	// GetBySecretHash returns the badge carrying that QR secret hash, or ErrNotFound.
+	GetBySecretHash(ctx context.Context, org OrgID, hash string) (Badge, error)
+	// GetByNFCUIDHash returns the badge carrying that NFC UID hash, or ErrNotFound.
+	GetByNFCUIDHash(ctx context.Context, org OrgID, hash string) (Badge, error)
+	// Save inserts the badge or replaces the member's existing one (rotation).
+	Save(ctx context.Context, b Badge) error
+}
+
+// KioskDeviceStore persists an organization's registered tablets.
+type KioskDeviceStore interface {
+	// Save inserts or updates d by ID.
+	Save(ctx context.Context, d KioskDevice) error
+	// ListByOrg returns the active devices, oldest first.
+	ListByOrg(ctx context.Context, org OrgID) ([]KioskDevice, error)
+	// GetByID returns the device of org with id, or ErrNotFound.
+	GetByID(ctx context.Context, org OrgID, id KioskDeviceID) (KioskDevice, error)
+	// GetByTokenHash returns the device carrying that token hash, or ErrNotFound.
+	GetByTokenHash(ctx context.Context, org OrgID, hash string) (KioskDevice, error)
+}

@@ -166,12 +166,12 @@ func TestGeofenceContains(t *testing.T) {
 
 func TestAllMethods(t *testing.T) {
 	p := domain.DefaultAuthPolicy()
-	if got := p.AllMethods(); len(got) != 1 || got[0] != domain.AuthMethodPassword {
-		t.Fatalf("default methods = %v, want [password]", got)
+	if got := p.AllMethods(); len(got) != 3 {
+		t.Fatalf("default methods = %v, want password and both badge readers", got)
 	}
-	p.Methods[domain.RoleEmployee] = []domain.AuthMethod{domain.AuthMethodBadgeQR, domain.AuthMethodBadgeNFC}
-	if got := len(p.AllMethods()); got != 3 {
-		t.Fatalf("methods after enabling badges = %d, want 3", got)
+	p.Methods[domain.RoleEmployee] = []domain.AuthMethod{domain.AuthMethodPassword}
+	if got := len(p.AllMethods()); got != 1 {
+		t.Fatalf("methods after disabling badges = %d, want 1", got)
 	}
 }
 
