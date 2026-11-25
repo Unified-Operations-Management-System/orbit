@@ -5,11 +5,11 @@ import type { Role } from "@/lib/role";
 // (mock roles for the Inception prototype).
 export type NavItem = { href: string; label: string; area?: Area; roles: Role[] };
 
-const all: Role[] = ["owner", "supervisor", "employee"];
+const all: Role[] = ["owner", "supervisor", "employee", "hr-admin"];
 
 export const navItems: NavItem[] = [
   { href: "/", label: "Home", roles: all },
-  { href: "/settings/organization", label: "Organization", area: "organization", roles: ["owner"] },
+  { href: "/settings/organization", label: "Organization", area: "organization", roles: ["owner", "hr-admin"] },
   { href: "/hr", label: "HR", area: "hr", roles: all },
   { href: "/production", label: "Process", area: "production", roles: ["owner", "supervisor"] },
   { href: "/inventory", label: "Inventory", area: "inventory", roles: ["owner", "supervisor"] },
