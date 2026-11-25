@@ -161,6 +161,102 @@ func (s *MemberService) InviteMember(ctx context.Context, p Principal, in Invite
 	return m, nil
 }
 
+// RevokeInvite withdraws a Pending member's invitation (UC-OAM-06): the
+// membership becomes Revoked, kept in the list for the audit history, and every
+// outstanding invite token stops working. A member who already accepted — their
+// token is used, which also keeps them Pending — or any other non-pending member
+// yields ErrInvalidTransition.
+func (s *MemberService) RevokeInvite(ctx context.Context, p Principal, id domain.MemberID) (domain.Member, error) {
+	if err := s.can(ctx, p, domain.ActionInviteMember); err != nil {
+		return domain.Member{}, err
+	}
+	m, err := s.repo.GetByID(ctx, p.OrgID, id)
+	if err != nil {
+		return domain.Member{}, err
+	}
+	outstanding, err := s.invites.ListByMember(ctx, p.OrgID, id)
+	if err != nil {
+		return domain.Member{}, err
+	}
+	now := s.clock.Now()
+	for i := range outstanding {
+		if outstanding[i].UsedAt != nil {
+			return domain.Member{}, domain.ErrInvalidTransition
+		}
+		if err := outstanding[i].Revoke(now); err != nil {
+			return domain.Member{}, err
+		}
+	}
+	if err := m.Revoke(); err != nil {
+		return domain.Member{}, err
+	}
+	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, m); err != nil {
+			return err
+		}
+		for _, inv := range outstanding {
+			if err := s.invites.Save(ctx, inv); err != nil {
+				return err
+			}
+		}
+		return s.record(ctx, p, domain.AuditMemberInviteRevoked, fmt.Sprintf("Revoked %s's invitation", m.Email))
+	})
+	if err != nil {
+		return domain.Member{}, err
+	}
+	return m, nil
+}
+
+// ResendInvite issues a fresh one-time invite token for a Pending member and
+// invalidates the previous one; the member's InviteTTL approval window restarts
+// (UC-OAM-05). The email goes out after the commit: a failure is reported as a
+// *MailError, the invitation stays and a further resend retries it.
+func (s *MemberService) ResendInvite(ctx context.Context, p Principal, id domain.MemberID) (domain.Member, error) {
+	if err := s.can(ctx, p, domain.ActionInviteMember); err != nil {
+		return domain.Member{}, err
+	}
+	m, err := s.repo.GetByID(ctx, p.OrgID, id)
+	if err != nil {
+		return domain.Member{}, err
+	}
+	now := s.clock.Now()
+	if err := m.ExtendInvitation(now); err != nil {
+		return domain.Member{}, err
+	}
+	token := s.newToken()
+	invite := domain.NewInvite("i-"+strings.TrimPrefix(string(s.newID()), "m-"), p.OrgID, m.ID, token, now)
+	old, err := s.invites.ListByMember(ctx, p.OrgID, id)
+	if err != nil {
+		return domain.Member{}, err
+	}
+	for i := range old {
+		if err := old[i].Revoke(now); err != nil {
+			return domain.Member{}, err
+		}
+	}
+	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, m); err != nil {
+			return err
+		}
+		for _, inv := range old {
+			if err := s.invites.Save(ctx, inv); err != nil {
+				return err
+			}
+		}
+		if err := s.invites.Save(ctx, invite); err != nil {
+			return err
+		}
+		return s.record(ctx, p, domain.AuditInviteResent, fmt.Sprintf("Re-sent %s's invitation", m.Email))
+	})
+	if err != nil {
+		return domain.Member{}, err
+	}
+	if err := s.mailer.SendInvite(ctx, m, token); err != nil {
+		return m, &MailError{Err: err}
+	}
+	return m, nil
+}
+
 // ApproveMember activates a pending member of the caller's organization.
 func (s *MemberService) ApproveMember(ctx context.Context, p Principal, id domain.MemberID) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionApproveMember); err != nil {

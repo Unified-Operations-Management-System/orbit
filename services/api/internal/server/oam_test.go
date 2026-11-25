@@ -181,3 +181,95 @@ func TestListMembersAsOwnerSucceeds(t *testing.T) {
 		t.Fatalf("owner sees %d members, want the 6 seeded: %s", len(members), body)
 	}
 }
+
+// inviteMember posts a fresh invitation as the owner and returns the new member's
+// ID and the plain invite token the mailer captured.
+func (a *testAPI) inviteMember(t *testing.T) (string, string) {
+	t.Helper()
+	code, body := a.do(http.MethodPost, "/members", "dev:owner",
+		map[string]any{"name": "Dana Fox", "email": "dana@example.com", "role": "Employee"})
+	if code != http.StatusCreated {
+		t.Fatalf("POST /members: got %d, want 201: %s", code, body)
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	return m.Id, a.mailer.tokens[len(a.mailer.tokens)-1]
+}
+
+// RevokeInvite as the owner: the member turns Revoked.
+func TestRevokeInviteEndpoint(t *testing.T) {
+	a := newTestAPI(t)
+	id, _ := a.inviteMember(t)
+
+	code, body := a.do(http.MethodDelete, "/members/"+id+"/invite", "dev:owner", nil)
+	if code != http.StatusOK {
+		t.Fatalf("DELETE /members/%s/invite: got %d, want 200: %s", id, code, body)
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	if m.Status != oapi.Revoked {
+		t.Fatalf("status = %q, want Revoked", m.Status)
+	}
+}
+
+// RevokeInvite as an employee: the permission matrix denies the action → 403.
+func TestRevokeInviteAsEmployeeIsForbidden(t *testing.T) {
+	a := newTestAPI(t)
+	id, _ := a.inviteMember(t)
+
+	if code, body := a.do(http.MethodDelete, "/members/"+id+"/invite", "dev:employee", nil); code != http.StatusForbidden {
+		t.Fatalf("DELETE invite as employee: got %d, want 403: %s", code, body)
+	}
+}
+
+// RevokeInvite of an Active member: domain.ErrInvalidTransition → 409.
+func TestRevokeActiveMemberIsConflict(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, body := a.do(http.MethodDelete, "/members/m-3/invite", "dev:owner", nil); code != http.StatusConflict {
+		t.Fatalf("DELETE invite of an active member: got %d, want 409: %s", code, body)
+	}
+}
+
+// RevokeInvite of an unknown member: domain.ErrNotFound → 404.
+func TestRevokeUnknownMemberIsNotFound(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, body := a.do(http.MethodDelete, "/members/m-nope/invite", "dev:owner", nil); code != http.StatusNotFound {
+		t.Fatalf("DELETE invite of an unknown member: got %d, want 404: %s", code, body)
+	}
+}
+
+// ResendInvite issues a fresh token and answers the still-Pending member.
+func TestResendInviteEndpoint(t *testing.T) {
+	a := newTestAPI(t)
+	id, old := a.inviteMember(t)
+
+	code, body := a.do(http.MethodPost, "/members/"+id+"/invite/resend", "dev:hr-admin", nil)
+	if code != http.StatusOK {
+		t.Fatalf("POST resend: got %d, want 200: %s", code, body)
+	}
+	if fresh := a.mailer.tokens[len(a.mailer.tokens)-1]; fresh == old {
+		t.Fatal("resend issued the same token again")
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	if m.Status != oapi.Pending {
+		t.Fatalf("status = %q, want Pending", m.Status)
+	}
+}
+
+// ResendInvite of an Active member: domain.ErrInvalidTransition → 409.
+func TestResendActiveMemberIsConflict(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, body := a.do(http.MethodPost, "/members/m-3/invite/resend", "dev:owner", nil); code != http.StatusConflict {
+		t.Fatalf("POST resend of an active member: got %d, want 409: %s", code, body)
+	}
+}

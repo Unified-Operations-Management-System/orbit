@@ -41,6 +41,10 @@ paths:
     $ref: paths/members/approve.yaml
   /members/{memberId}/deactivate:
     $ref: paths/members/deactivate.yaml
+  /members/{memberId}/invite:
+    $ref: paths/members/invite.yaml
+  /members/{memberId}/invite/resend:
+    $ref: paths/members/invite-resend.yaml
   /members/{memberId}/role:
     $ref: paths/members/role.yaml
   /permissions:

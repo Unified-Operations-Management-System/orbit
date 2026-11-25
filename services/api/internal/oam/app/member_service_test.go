@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -62,9 +63,17 @@ func fixture(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *
 	clock := &fakeClock{now: now}
 	mailer := &recordingMailer{}
 	invites := infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"})
+	n := 0
 	svc := app.NewMemberService(app.Deps{
 		Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
-		Tx: app.NoTx{}, Mailer: mailer, Clock: clock, NewID: func() domain.MemberID { return "m-new" },
+		Tx: app.NoTx{}, Mailer: mailer, Clock: clock,
+		NewID: func() domain.MemberID {
+			n++
+			if n == 1 {
+				return "m-new"
+			}
+			return domain.MemberID("m-new-" + strconv.Itoa(n))
+		},
 		Invites: invites, NewToken: infra.NewInviteTokenGenerator(),
 	})
 	return svc, repo, mailer, clock, invites
@@ -236,6 +245,156 @@ func TestInviteMember(t *testing.T) {
 		}
 		if len(entries) != 1 || entries[0].Action != domain.AuditMemberInvited {
 			t.Errorf("audit entries = %+v, want the invited entry", entries)
+		}
+	})
+}
+
+func TestRevokeInvite(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		svc, repo, mailer, clock, invites := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatalf("InviteMember: %v", err)
+		}
+		clock.now = clock.now.Add(time.Hour)
+
+		m, err := svc.RevokeInvite(ctx, owner, invited.ID)
+		if err != nil {
+			t.Fatalf("RevokeInvite: %v", err)
+		}
+		if m.Status != domain.StatusRevoked {
+			t.Fatalf("Status = %q, want Revoked", m.Status)
+		}
+		stored, err := repo.GetByID(ctx, infra.DemoOrg, invited.ID)
+		if err != nil || stored.Status != domain.StatusRevoked {
+			t.Fatalf("stored = %+v, %v; want Revoked", stored.Status, err)
+		}
+		// The invite link stops working and the mailer saw the token before that.
+		token := mailer.sent[0].token
+		invite, err := invites.GetByTokenHash(ctx, domain.HashToken(token))
+		if err != nil || invite.RevokedAt == nil {
+			t.Fatalf("stored invite = %+v, %v; want revoked", invite, err)
+		}
+	})
+
+	t.Run("ok without a stored token", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		m, err := svc.RevokeInvite(ctx, owner, "m-5")
+		if err != nil || m.Status != domain.StatusRevoked {
+			t.Fatalf("RevokeInvite: %+v, %v", m, err)
+		}
+	})
+
+	t.Run("not pending", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		for _, id := range []domain.MemberID{"m-3", "m-6"} { // Active, Deactivated
+			if _, err := svc.RevokeInvite(ctx, owner, id); !errors.Is(err, domain.ErrInvalidTransition) {
+				t.Fatalf("RevokeInvite(%s): got %v, want ErrInvalidTransition", id, err)
+			}
+		}
+	})
+
+	t.Run("unknown member", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.RevokeInvite(ctx, owner, "m-nope"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("forbidden", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		supervisor := principalFor(t, repo, "m-2")
+
+		if _, err := svc.RevokeInvite(ctx, supervisor, "m-5"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("got %v, want ErrForbidden", err)
+		}
+	})
+}
+
+func TestResendInvite(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		svc, repo, mailer, clock, invites := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := mailer.sent[0].token
+		clock.now = clock.now.Add(24 * time.Hour)
+
+		m, err := svc.ResendInvite(ctx, owner, invited.ID)
+		if err != nil {
+			t.Fatalf("ResendInvite: %v", err)
+		}
+		if m.Status != domain.StatusPending {
+			t.Fatalf("Status = %q, want Pending", m.Status)
+		}
+		if got := len(mailer.sent); got != 2 {
+			t.Fatalf("emails sent = %d, want 2", got)
+		}
+		second := mailer.sent[1].token
+		if second == first {
+			t.Fatal("resend issued the same token again")
+		}
+		// The old token is revoked, the new one is the only live one.
+		firstInvite, err := invites.GetByTokenHash(ctx, domain.HashToken(first))
+		if err != nil || firstInvite.RevokedAt == nil {
+			t.Fatalf("old invite = %+v, %v; want revoked", firstInvite, err)
+		}
+		secondInvite, err := invites.GetByTokenHash(ctx, domain.HashToken(second))
+		if err != nil || secondInvite.RevokedAt != nil || secondInvite.UsedAt != nil {
+			t.Fatalf("new invite = %+v, %v; want live", secondInvite, err)
+		}
+		if !secondInvite.ExpiresAt.Equal(clock.now.Add(domain.InviteTTL)) {
+			t.Errorf("new invite ExpiresAt = %v, want %v", secondInvite.ExpiresAt, clock.now.Add(domain.InviteTTL))
+		}
+		stored, _ := repo.GetByID(ctx, infra.DemoOrg, invited.ID)
+		if !stored.ExpiresAt.Equal(clock.now.Add(domain.InviteTTL)) {
+			t.Errorf("member ExpiresAt = %v, want %v (approval window restarted)", stored.ExpiresAt, clock.now.Add(domain.InviteTTL))
+		}
+	})
+
+	t.Run("not pending", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.ResendInvite(ctx, owner, "m-3"); !errors.Is(err, domain.ErrInvalidTransition) {
+			t.Fatalf("got %v, want ErrInvalidTransition", err)
+		}
+	})
+
+	t.Run("unknown member", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.ResendInvite(ctx, owner, "m-nope"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("forbidden", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		employee := principalFor(t, repo, "m-3")
+
+		if _, err := svc.ResendInvite(ctx, employee, "m-5"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("got %v, want ErrForbidden", err)
 		}
 	})
 }
