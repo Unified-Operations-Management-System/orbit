@@ -208,3 +208,142 @@ func TestDevSeedCredentials(t *testing.T) {
 type clockStub struct{ now time.Time }
 
 func (c *clockStub) Now() time.Time { return c.now }
+
+// Both stores must behave the same; this suite runs against memory and SQLite.
+func TestBadgeAndKioskStores(t *testing.T) {
+	stores := map[string]func(t *testing.T) (domain.BadgeStore, domain.KioskDeviceStore){
+		"memory": func(t *testing.T) (domain.BadgeStore, domain.KioskDeviceStore) {
+			return infra.NewMemoryBadgeStore(infra.DemoOrg), infra.NewMemoryKioskDeviceStore()
+		},
+		"sqlite": func(t *testing.T) (domain.BadgeStore, domain.KioskDeviceStore) {
+			conn, err := db.Open(context.Background(), ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { conn.Close() })
+			if err := db.Setup(context.Background(), conn, db.Dev, oam.Schema); err != nil {
+				t.Fatal(err)
+			}
+			return infra.NewSQLiteBadgeStore(conn), infra.NewSQLiteKioskDeviceStore(conn)
+		},
+	}
+	for name, newStores := range stores {
+		t.Run(name, func(t *testing.T) { badgeStoreContract(t, newStores) })
+	}
+}
+
+func badgeStoreContract(t *testing.T, newStores func(*testing.T) (domain.BadgeStore, domain.KioskDeviceStore)) {
+	ctx := context.Background()
+	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+	badges, devices := newStores(t)
+
+	badge := domain.Badge{
+		ID: "b-1", MemberID: "m-6", SecretHash: domain.HashSecret("badge-one"),
+		NFCUIDHash: domain.HashSecret("04A1B2"), PINHash: "pin", CreatedAt: now,
+	}
+	if err := badges.Save(ctx, badge); err != nil {
+		t.Fatal(err)
+	}
+	got, err := badges.GetByMember(ctx, infra.DemoOrg, "m-6")
+	if err != nil || got.SecretHash != badge.SecretHash || !got.CreatedAt.Equal(now) {
+		t.Fatalf("GetByMember = %+v, %v", got, err)
+	}
+	if got, err := badges.GetBySecretHash(ctx, infra.DemoOrg, badge.SecretHash); err != nil || got.ID != "b-1" {
+		t.Fatalf("GetBySecretHash = %+v, %v", got, err)
+	}
+	if got, err := badges.GetByNFCUIDHash(ctx, infra.DemoOrg, badge.NFCUIDHash); err != nil || got.ID != "b-1" {
+		t.Fatalf("GetByNFCUIDHash = %+v, %v", got, err)
+	}
+	if _, err := badges.GetByMember(ctx, "other-org", "m-6"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("other org: got %v, want ErrNotFound", err)
+	}
+
+	// Rotation replaces the member's badge: the old secret stops working.
+	rotated := badge
+	rotated.ID, rotated.SecretHash, rotated.NFCUIDHash = "b-2", domain.HashSecret("badge-two"), ""
+	rotated.FailedAttempts, rotated.LockedUntil = 2, now.Add(time.Minute)
+	if err := badges.Save(ctx, rotated); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := badges.GetBySecretHash(ctx, infra.DemoOrg, badge.SecretHash); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("old secret after rotation: got %v, want ErrNotFound", err)
+	}
+	got, err = badges.GetByMember(ctx, infra.DemoOrg, "m-6")
+	if err != nil || got.ID != "b-2" || got.NFCUIDHash != "" || got.FailedAttempts != 2 || !got.LockedUntil.Equal(now.Add(time.Minute)) {
+		t.Fatalf("rotated badge = %+v, %v", got, err)
+	}
+
+	device, err := domain.NewKioskDevice("k-1", infra.DemoOrg, " Line 2 tablet ", domain.HashSecret("token"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := devices.Save(ctx, device); err != nil {
+		t.Fatal(err)
+	}
+	list, err := devices.ListByOrg(ctx, infra.DemoOrg)
+	if err != nil || !containsDevice(list, "k-1", "Line 2 tablet") {
+		t.Fatalf("ListByOrg = %+v, %v", list, err)
+	}
+	if got, err := devices.GetByID(ctx, infra.DemoOrg, "k-1"); err != nil || got.TokenHash != device.TokenHash {
+		t.Fatalf("GetByID = %+v, %v", got, err)
+	}
+	if got, err := devices.GetByTokenHash(ctx, infra.DemoOrg, device.TokenHash); err != nil || got.ID != "k-1" {
+		t.Fatalf("GetByTokenHash = %+v, %v", got, err)
+	}
+	device.Revoke(now)
+	if err := devices.Save(ctx, device); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := devices.ListByOrg(ctx, infra.DemoOrg); err != nil || containsDevice(list, "k-1", "Line 2 tablet") {
+		t.Fatalf("revoked device still listed: %+v, %v", list, err)
+	}
+}
+
+func containsDevice(devices []domain.KioskDevice, id domain.KioskDeviceID, name string) bool {
+	for _, d := range devices {
+		if d.ID == id && d.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+func TestDevSeedBadgeAndKiosk(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := db.Setup(ctx, conn, db.Dev, oam.Schema); err != nil {
+		t.Fatal(err)
+	}
+	badges := infra.NewSQLiteBadgeStore(conn)
+	hasher := infra.NewBcryptHasher(infra.BcryptCost)
+
+	jordan, err := badges.GetBySecretHash(ctx, infra.DemoOrg, domain.HashSecret("dev-badge-jordan"))
+	if err != nil {
+		t.Fatalf("Jordan's seeded badge: %v", err)
+	}
+	if jordan.MemberID != "m-2" || !jordan.Active() || !hasher.Verify(jordan.PINHash, "1234") {
+		t.Fatalf("Jordan's badge = %+v", jordan)
+	}
+	uid, err := domain.NormalizeNFCUID("04:a1:b2:c3:d4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tag, err := badges.GetByNFCUIDHash(ctx, infra.DemoOrg, domain.HashSecret(uid)); err != nil || tag.MemberID != "m-2" {
+		t.Fatalf("Jordan's NFC tag = %+v, %v", tag, err)
+	}
+
+	devices := infra.NewSQLiteKioskDeviceStore(conn)
+	device, err := devices.GetByTokenHash(ctx, infra.DemoOrg, domain.HashSecret("dev-kiosk-line-1"))
+	if err != nil || device.Name != "Line 1 tablet" || !device.Active() {
+		t.Fatalf("seeded kiosk = %+v, %v", device, err)
+	}
+
+	policy, err := infra.NewSQLitePolicyStore(conn).Get(ctx, infra.DemoOrg)
+	if err != nil || !policy.Allowed(domain.RoleSupervisor, domain.AuthMethodBadgeQR) {
+		t.Fatalf("seeded policy must allow Jordan's badge: %+v, %v", policy.Methods, err)
+	}
+}
