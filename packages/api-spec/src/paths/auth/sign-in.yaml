@@ -7,6 +7,8 @@ post:
     failed or whether the email belongs to a member. Success and failure are recorded
     in the audit history.
   tags: [auth]
+  parameters:
+    - $ref: ../../components/parameters/KioskToken.yaml
   requestBody:
     required: true
     content:

@@ -28,7 +28,8 @@ type contractClient struct {
 	t       *testing.T
 	handler http.Handler
 	router  routers.Router
-	token   string // sent as a bearer token when set
+	token   string            // sent as a bearer token when set
+	headers map[string]string // extra request headers
 }
 
 // newTestDB returns an in-memory database with every area migrated and the dev seed.
@@ -75,6 +76,9 @@ func (c *contractClient) do(method, path string, body any) (int, []byte) {
 	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	for k, v := range c.headers {
+		req.Header.Set(k, v)
 	}
 	rec := httptest.NewRecorder()
 	c.handler.ServeHTTP(rec, req)
@@ -337,7 +341,7 @@ func TestAuthFollowContract(t *testing.T) {
 		code, body := c.do(http.MethodGet, "/auth/methods?email="+url.QueryEscape(email), nil)
 		var methods []oapi.AuthMethod
 		_ = json.Unmarshal(body, &methods)
-		if code != http.StatusOK || len(methods) != 1 || methods[0] != oapi.AuthMethod("password") {
+		if code != http.StatusOK || len(methods) != 3 || methods[0] != oapi.AuthMethod("password") {
 			t.Fatalf("methods for %q: %d %s", email, code, body)
 		}
 	}
@@ -406,7 +410,7 @@ func TestAuthFollowContract(t *testing.T) {
 	}
 
 	policy.TrustedCidrs = nil
-	policy.Methods.Employee = append(policy.Methods.Employee, oapi.AuthMethod("badge_qr"))
+	policy.Methods.HRAdmin = append(policy.Methods.HRAdmin, oapi.AuthMethod("badge_qr"))
 	code, body = as("dev:owner").do(http.MethodPut, "/auth/policy", policy)
 	var saved oapi.AuthPolicy
 	_ = json.Unmarshal(body, &saved)
@@ -414,7 +418,7 @@ func TestAuthFollowContract(t *testing.T) {
 		t.Fatalf("owner updates policy: %d %s", code, body)
 	}
 	methods := false
-	for _, m := range saved.Methods.Employee {
+	for _, m := range saved.Methods.HRAdmin {
 		if m == oapi.AuthMethod("badge_qr") {
 			methods = true
 		}
@@ -426,8 +430,119 @@ func TestAuthFollowContract(t *testing.T) {
 	code, body = c.do(http.MethodGet, "/auth/methods", nil)
 	var offered []oapi.AuthMethod
 	_ = json.Unmarshal(body, &offered)
-	if code != http.StatusOK || len(offered) != 2 {
+	if code != http.StatusOK || len(offered) != 3 {
 		t.Fatalf("methods after the policy change: %d %s", code, body)
+	}
+}
+
+func TestBadgesAndKioskFollowContract(t *testing.T) {
+	c := newContractClient(t)
+	as := func(token string) *contractClient { c.token = token; return c }
+
+	// The seeded Jordan badge and tablet work out of the box.
+	c.headers = map[string]string{"X-Orbit-Kiosk": "dev-kiosk-line-1"}
+	code, body := c.do(http.MethodPost, "/auth/sign-in", map[string]any{
+		"method": "badge_qr", "badgeCode": "dev-badge-jordan", "pin": "1234",
+	})
+	var seeded oapi.SignInResponse
+	_ = json.Unmarshal(body, &seeded)
+	if code != http.StatusOK || seeded.Member.Id != "m-2" {
+		t.Fatalf("seeded badge sign in: %d %s", code, body)
+	}
+	c.headers = nil
+
+	// Kiosk tablets are Owner only.
+	if code, _ := as("dev:employee").do(http.MethodPost, "/kiosk/devices", map[string]any{"name": "Line 2 tablet"}); code != http.StatusForbidden {
+		t.Fatalf("employee registers a kiosk: %d", code)
+	}
+	code, body = as("dev:owner").do(http.MethodPost, "/kiosk/devices", map[string]any{"name": "Line 2 tablet"})
+	var device oapi.KioskDeviceIssued
+	_ = json.Unmarshal(body, &device)
+	if code != http.StatusCreated || device.Id == "" || device.DeviceToken == "" || device.Name != "Line 2 tablet" {
+		t.Fatalf("register kiosk: %d %s", code, body)
+	}
+	code, body = as("dev:owner").do(http.MethodGet, "/kiosk/devices", nil)
+	var devices []oapi.KioskDevice
+	_ = json.Unmarshal(body, &devices)
+	if code != http.StatusOK {
+		t.Fatalf("list kiosks: %d %s", code, body)
+	}
+	found := false
+	for _, d := range devices {
+		if d.Id == device.Id {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("registered device missing from %s", body)
+	}
+	if code, _ := as("dev:hr-admin").do(http.MethodGet, "/kiosk/devices", nil); code != http.StatusForbidden {
+		t.Fatalf("hr admin lists kiosks: %d", code)
+	}
+
+	// Badges are Owner/HR Admin only.
+	if code, _ := as("dev:supervisor").do(http.MethodPost, "/members/m-3/badge", map[string]any{"pin": "1234"}); code != http.StatusForbidden {
+		t.Fatalf("supervisor issues a badge: %d", code)
+	}
+	if code, _ := as("dev:hr-admin").do(http.MethodPost, "/members/m-4/badge", map[string]any{"pin": "12"}); code != http.StatusUnprocessableEntity {
+		t.Fatalf("short PIN: %d", code)
+	}
+	code, body = as("dev:hr-admin").do(http.MethodPost, "/members/m-3/badge", map[string]any{"pin": "1234"})
+	var badge oapi.BadgeIssue
+	_ = json.Unmarshal(body, &badge)
+	if code != http.StatusCreated || badge.BadgeCode == "" || badge.QrPayload != "orbit-badge:"+badge.BadgeCode {
+		t.Fatalf("issue badge: %d %s", code, body)
+	}
+	if code, _ := as("dev:hr-admin").do(http.MethodPut, "/members/m-3/badge/nfc", map[string]any{"uid": "04:de:ad:be:ef"}); code != http.StatusNoContent {
+		t.Fatalf("map NFC tag: %d", code)
+	}
+	if code, _ := as("dev:owner").do(http.MethodPut, "/members/m-9/badge/nfc", map[string]any{"uid": "04:aa:bb:cc:dd"}); code != http.StatusNotFound {
+		t.Fatalf("NFC for an unknown badge: %d", code)
+	}
+
+	// Badge sign-in needs the kiosk header and works for QR and NFC.
+	signIn := func(body map[string]any) (int, []byte) {
+		t.Helper()
+		return c.do(http.MethodPost, "/auth/sign-in", body)
+	}
+	c.headers = map[string]string{"X-Orbit-Kiosk": device.DeviceToken}
+	code, body = signIn(map[string]any{"method": "badge_qr", "badgeCode": badge.BadgeCode, "pin": "1234"})
+	var signed oapi.SignInResponse
+	_ = json.Unmarshal(body, &signed)
+	if code != http.StatusOK || signed.Member.Id != "m-3" || signed.Token == "" {
+		t.Fatalf("badge QR sign in: %d %s", code, body)
+	}
+	if code, _ := signIn(map[string]any{"method": "badge_qr", "badgeCode": badge.BadgeCode, "pin": "9999"}); code != http.StatusUnauthorized {
+		t.Fatalf("wrong PIN: %d", code)
+	}
+	if code, body := signIn(map[string]any{"method": "badge_nfc", "nfcUid": "04:de:ad:be:ef", "pin": "1234"}); code != http.StatusOK {
+		t.Fatalf("badge NFC sign in: %d %s", code, body)
+	}
+	c.headers = nil
+	if code, _ := signIn(map[string]any{"method": "badge_qr", "badgeCode": badge.BadgeCode, "pin": "1234"}); code != http.StatusUnauthorized {
+		t.Fatalf("badge sign in without a kiosk: %d", code)
+	}
+
+	// Revoking the tablet or the badge stops sign-in.
+	c.headers = map[string]string{"X-Orbit-Kiosk": device.DeviceToken}
+	if code, _ := as("dev:owner").do(http.MethodDelete, "/kiosk/devices/"+device.Id, nil); code != http.StatusNoContent {
+		t.Fatalf("revoke kiosk: %d", code)
+	}
+	if code, _ := signIn(map[string]any{"method": "badge_qr", "badgeCode": badge.BadgeCode, "pin": "1234"}); code != http.StatusUnauthorized {
+		t.Fatalf("sign in with a revoked kiosk: %d", code)
+	}
+
+	c.headers = nil
+	if code, _ := as("dev:owner").do(http.MethodDelete, "/members/m-3/badge", nil); code != http.StatusNoContent {
+		t.Fatalf("revoke badge: %d", code)
+	}
+	if code, _ := as("dev:owner").do(http.MethodDelete, "/members/m-3/badge", nil); code != http.StatusNoContent {
+		t.Fatalf("revoke badge twice: %d", code)
+	}
+
+	// The audit history carries the new actions and still matches the contract.
+	if code, body := as("dev:owner").do(http.MethodGet, "/audit?limit=50", nil); code != http.StatusOK {
+		t.Fatalf("audit after badges and kiosks: %d %s", code, body)
 	}
 }
 

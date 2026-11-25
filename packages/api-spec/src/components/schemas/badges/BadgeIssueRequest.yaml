@@ -1,0 +1,10 @@
+title: BadgeIssueRequest
+type: object
+additionalProperties: false
+required: [pin]
+properties:
+  pin:
+    type: string
+    pattern: "^[0-9]{4,6}$"
+    description: 4 to 6 digits, known only to the member and paired with the badge.
+    examples: ["1234"]

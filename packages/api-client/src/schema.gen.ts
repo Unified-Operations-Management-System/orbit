@@ -414,6 +414,120 @@ export interface paths {
         patch: operations["changeMemberRole"];
         trace?: never;
     };
+    "/members/{memberId}/badge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue or rotate a member's badge
+         * @description Creates the member's badge or rotates the old one: the previous QR secret and
+         *     NFC tag stop working immediately. Returns the QR secret once — only its hash is
+         *     stored — and the payload to print. The owner and HR administrators may do this;
+         *     the change is recorded in the audit history.
+         */
+        post: operations["issueBadge"];
+        /**
+         * Revoke a member's badge
+         * @description Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
+         *     owner and HR administrators may do this; the change is recorded in the audit
+         *     history.
+         */
+        delete: operations["revokeBadge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}/badge/nfc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Map an NFC tag to a member's badge
+         * @description Stores the hash of the tag UID on the member's existing badge. UIDs are
+         *     normalised, so upper- or lower-case hex with or without colons is the same tag.
+         *     The owner and HR administrators may do this; the change is recorded in the audit
+         *     history.
+         */
+        put: operations["setBadgeNFC"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kiosk/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List kiosk tablets
+         * @description The organization's active shared tablets, oldest first. Owner only.
+         */
+        get: operations["listKioskDevices"];
+        put?: never;
+        /**
+         * Register a kiosk tablet
+         * @description Registers a shared tablet and returns its device token once — only the token's
+         *     hash is stored. The tablet sends the token as X-Orbit-Kiosk on badge sign-in.
+         *     Owner only; the change is recorded in the audit history.
+         */
+        post: operations["registerKioskDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kiosk/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kiosk device ID. */
+                id: components["parameters"]["KioskDeviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a kiosk tablet
+         * @description Unregisters a tablet; its token stops working immediately, so it can no longer
+         *     sign anyone in. Owner only; the change is recorded in the audit history.
+         */
+        delete: operations["revokeKioskDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/permissions": {
         parameters: {
             query?: never;
@@ -629,6 +743,21 @@ export interface components {
             email?: string;
             /** @description Required for the password method. */
             password?: string;
+            /**
+             * @description The QR badge secret, required for badge_qr.
+             * @example dev-badge-jordan
+             */
+            badgeCode?: string;
+            /**
+             * @description The NFC tag UID, required for badge_nfc. Hex, upper- or lower-case, colons optional.
+             * @example 04:A1:B2:C3:D4
+             */
+            nfcUid?: string;
+            /**
+             * @description The badge PIN, required for badge_qr and badge_nfc.
+             * @example 1234
+             */
+            pin?: string;
             location?: components["schemas"]["Location"];
         };
         /** SignInResponse */
@@ -760,6 +889,76 @@ export interface components {
         ChangeRoleRequest: {
             role: components["schemas"]["MemberRole"];
         };
+        /** BadgeIssueRequest */
+        BadgeIssueRequest: {
+            /**
+             * @description 4 to 6 digits, known only to the member and paired with the badge.
+             * @example 1234
+             */
+            pin: string;
+        };
+        /** BadgeIssue */
+        BadgeIssue: {
+            /**
+             * @description The badge secret, shown once. Store it nowhere; print the QR payload.
+             * @example dev-badge-jordan
+             */
+            badgeCode: string;
+            /**
+             * @description The exact string to encode in the printed QR code.
+             * @example orbit-badge:dev-badge-jordan
+             */
+            qrPayload: string;
+        };
+        /** BadgeNFCRequest */
+        BadgeNFCRequest: {
+            /**
+             * @description The tag UID; upper- or lower-case hex, with or without colons.
+             * @example 04:A1:B2:C3:D4
+             */
+            uid: string;
+        };
+        /** KioskDevice */
+        KioskDevice: {
+            /**
+             * @description Device ID.
+             * @example k-dev-line-1
+             */
+            id: string;
+            /**
+             * @description Human-readable label.
+             * @example Line 1 tablet
+             */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When the tablet was registered (UTC).
+             */
+            createdAt: string;
+        };
+        /** KioskDeviceIssueRequest */
+        KioskDeviceIssueRequest: {
+            /**
+             * @description Human-readable label for the tablet, e.g. "Line 1 tablet".
+             * @example Line 1 tablet
+             */
+            name: string;
+        };
+        /** KioskDeviceIssued */
+        KioskDeviceIssued: {
+            /**
+             * @description Device ID.
+             * @example k-dev-line-1
+             */
+            id: string;
+            /**
+             * @description Human-readable label.
+             * @example Line 1 tablet
+             */
+            name: string;
+            /** @description The token shown once. The tablet sends it as X-Orbit-Kiosk. */
+            deviceToken: string;
+        };
         /**
          * PermissionAction
          * @description A row of the roles matrix. members.manage covers invite, approve and deactivate.
@@ -786,7 +985,7 @@ export interface components {
          * @example member.invited
          * @enum {string}
          */
-        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "device.registered" | "device.revoked" | "settings.updated";
+        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
         /** AuditEntry */
         AuditEntry: {
             /**
@@ -924,6 +1123,8 @@ export interface components {
          * @example 1
          */
         TodoId: number;
+        /** @description Device token of the shared tablet. Required for badge sign-in. */
+        KioskToken: string;
         /**
          * @description Member ID.
          * @example m-5
@@ -934,6 +1135,8 @@ export interface components {
          * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
          */
         InviteToken: string;
+        /** @description Kiosk device ID. */
+        KioskDeviceId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1110,7 +1313,10 @@ export interface operations {
     signIn: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Device token of the shared tablet. Required for badge sign-in. */
+                "X-Orbit-Kiosk"?: components["parameters"]["KioskToken"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1501,6 +1707,178 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueBadge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadgeIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description The new badge and its one-time QR values. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgeIssue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeBadge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The badge is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setBadgeNFC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadgeNFCRequest"];
+            };
+        };
+        responses: {
+            /** @description The tag is mapped to the badge. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listKioskDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDevice"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    registerKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KioskDeviceIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description The registered device and its one-time token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDeviceIssued"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kiosk device ID. */
+                id: components["parameters"]["KioskDeviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

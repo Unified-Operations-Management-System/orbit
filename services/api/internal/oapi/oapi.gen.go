@@ -26,22 +26,46 @@ import (
 
 // Defines values for AuditAction.
 const (
-	DeviceRegistered   AuditAction = "device.registered"
-	DeviceRevoked      AuditAction = "device.revoked"
-	MemberApproved     AuditAction = "member.approved"
-	MemberDeactivated  AuditAction = "member.deactivated"
-	MemberInvited      AuditAction = "member.invited"
-	PermissionsUpdated AuditAction = "permissions.updated"
-	RoleChanged        AuditAction = "role.changed"
-	SettingsUpdated    AuditAction = "settings.updated"
+	AuthPolicyUpdated     AuditAction = "auth.policy_updated"
+	AuthSignInFailed      AuditAction = "auth.sign_in_failed"
+	AuthSignedIn          AuditAction = "auth.signed_in"
+	BadgeIssued           AuditAction = "badge.issued"
+	BadgeNfcUpdated       AuditAction = "badge.nfc_updated"
+	BadgeRevoked          AuditAction = "badge.revoked"
+	DeviceRegistered      AuditAction = "device.registered"
+	DeviceRevoked         AuditAction = "device.revoked"
+	KioskDeviceRegistered AuditAction = "kiosk.device_registered"
+	KioskDeviceRevoked    AuditAction = "kiosk.device_revoked"
+	MemberApproved        AuditAction = "member.approved"
+	MemberDeactivated     AuditAction = "member.deactivated"
+	MemberInvited         AuditAction = "member.invited"
+	PermissionsUpdated    AuditAction = "permissions.updated"
+	RoleChanged           AuditAction = "role.changed"
+	SettingsUpdated       AuditAction = "settings.updated"
 )
 
 // Valid indicates whether the value is a known member of the AuditAction enum.
 func (e AuditAction) Valid() bool {
 	switch e {
+	case AuthPolicyUpdated:
+		return true
+	case AuthSignInFailed:
+		return true
+	case AuthSignedIn:
+		return true
+	case BadgeIssued:
+		return true
+	case BadgeNfcUpdated:
+		return true
+	case BadgeRevoked:
+		return true
 	case DeviceRegistered:
 		return true
 	case DeviceRevoked:
+		return true
+	case KioskDeviceRegistered:
+		return true
+	case KioskDeviceRevoked:
 		return true
 	case MemberApproved:
 		return true
@@ -280,6 +304,35 @@ type AuthPolicy struct {
 	TrustedCidrs *[]string `json:"trustedCidrs,omitempty"`
 }
 
+// BadgeIssue defines model for BadgeIssue.
+type BadgeIssue struct {
+	// BadgeCode The badge secret, shown once. Store it nowhere; print the QR payload.
+	//
+	// Examples: dev-badge-jordan
+	BadgeCode string `json:"badgeCode"`
+
+	// QrPayload The exact string to encode in the printed QR code.
+	//
+	// Examples: orbit-badge:dev-badge-jordan
+	QrPayload string `json:"qrPayload"`
+}
+
+// BadgeIssueRequest defines model for BadgeIssueRequest.
+type BadgeIssueRequest struct {
+	// Pin 4 to 6 digits, known only to the member and paired with the badge.
+	//
+	// Examples: 1234
+	Pin string `json:"pin"`
+}
+
+// BadgeNFCRequest defines model for BadgeNFCRequest.
+type BadgeNFCRequest struct {
+	// Uid The tag UID; upper- or lower-case hex, with or without colons.
+	//
+	// Examples: 04:A1:B2:C3:D4
+	Uid string `json:"uid"`
+}
+
 // ChangeRoleRequest defines model for ChangeRoleRequest.
 type ChangeRoleRequest struct {
 	// Role What the member may do in Orbit (see the roles matrix).
@@ -375,6 +428,46 @@ type InviteMemberRequest struct {
 	//
 	// Examples: Employee
 	Role MemberRole `json:"role"`
+}
+
+// KioskDevice defines model for KioskDevice.
+type KioskDevice struct {
+	// CreatedAt When the tablet was registered (UTC).
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Device ID.
+	//
+	// Examples: k-dev-line-1
+	Id string `json:"id"`
+
+	// Name Human-readable label.
+	//
+	// Examples: Line 1 tablet
+	Name string `json:"name"`
+}
+
+// KioskDeviceIssueRequest defines model for KioskDeviceIssueRequest.
+type KioskDeviceIssueRequest struct {
+	// Name Human-readable label for the tablet, e.g. "Line 1 tablet".
+	//
+	// Examples: Line 1 tablet
+	Name string `json:"name"`
+}
+
+// KioskDeviceIssued defines model for KioskDeviceIssued.
+type KioskDeviceIssued struct {
+	// DeviceToken The token shown once. The tablet sends it as X-Orbit-Kiosk.
+	DeviceToken string `json:"deviceToken"`
+
+	// Id Device ID.
+	//
+	// Examples: k-dev-line-1
+	Id string `json:"id"`
+
+	// Name Human-readable label.
+	//
+	// Examples: Line 1 tablet
+	Name string `json:"name"`
 }
 
 // Location defines model for Location.
@@ -497,6 +590,11 @@ type SessionTtlMinutes struct {
 
 // SignInRequest defines model for SignInRequest.
 type SignInRequest struct {
+	// BadgeCode The QR badge secret, required for badge_qr.
+	//
+	// Examples: dev-badge-jordan
+	BadgeCode *string `json:"badgeCode,omitempty"`
+
 	// Email Required for the password method.
 	//
 	// Examples: alex@example.com
@@ -508,8 +606,18 @@ type SignInRequest struct {
 	// Examples: password
 	Method AuthMethod `json:"method"`
 
+	// NfcUid The NFC tag UID, required for badge_nfc. Hex, upper- or lower-case, colons optional.
+	//
+	// Examples: 04:A1:B2:C3:D4
+	NfcUid *string `json:"nfcUid,omitempty"`
+
 	// Password Required for the password method.
 	Password *string `json:"password,omitempty"`
+
+	// Pin The badge PIN, required for badge_qr and badge_nfc.
+	//
+	// Examples: 1234
+	Pin *string `json:"pin,omitempty"`
 }
 
 // SignInResponse defines model for SignInResponse.
@@ -555,6 +663,12 @@ type UpdateTodoRequest struct {
 // InviteToken defines model for InviteToken.
 type InviteToken = string
 
+// KioskDeviceId defines model for KioskDeviceId.
+type KioskDeviceId = string
+
+// KioskToken defines model for KioskToken.
+type KioskToken = string
+
 // MemberId defines model for MemberId.
 type MemberId = string
 
@@ -591,6 +705,12 @@ type GetAuthMethodsParams struct {
 	Email *openapi_types.Email `form:"email,omitempty" json:"email,omitempty"`
 }
 
+// SignInParams defines parameters for SignIn.
+type SignInParams struct {
+	// XOrbitKiosk Device token of the shared tablet. Required for badge sign-in.
+	XOrbitKiosk *KioskToken `json:"X-Orbit-Kiosk,omitempty"`
+}
+
 // UpdateAuthPolicyJSONRequestBody defines body for UpdateAuthPolicy for application/json ContentType.
 type UpdateAuthPolicyJSONRequestBody = AuthPolicy
 
@@ -600,8 +720,17 @@ type SignInJSONRequestBody = SignInRequest
 // AcceptInviteJSONRequestBody defines body for AcceptInvite for application/json ContentType.
 type AcceptInviteJSONRequestBody = AcceptInviteRequest
 
+// RegisterKioskDeviceJSONRequestBody defines body for RegisterKioskDevice for application/json ContentType.
+type RegisterKioskDeviceJSONRequestBody = KioskDeviceIssueRequest
+
 // InviteMemberJSONRequestBody defines body for InviteMember for application/json ContentType.
 type InviteMemberJSONRequestBody = InviteMemberRequest
+
+// IssueBadgeJSONRequestBody defines body for IssueBadge for application/json ContentType.
+type IssueBadgeJSONRequestBody = BadgeIssueRequest
+
+// SetBadgeNFCJSONRequestBody defines body for SetBadgeNFC for application/json ContentType.
+type SetBadgeNFCJSONRequestBody = BadgeNFCRequest
 
 // ChangeMemberRoleJSONRequestBody defines body for ChangeMemberRole for application/json ContentType.
 type ChangeMemberRoleJSONRequestBody = ChangeRoleRequest
@@ -634,7 +763,7 @@ type ServerInterface interface {
 	GetSession(w http.ResponseWriter, r *http.Request)
 	// SignIn Sign in
 	// (POST /auth/sign-in)
-	SignIn(w http.ResponseWriter, r *http.Request)
+	SignIn(w http.ResponseWriter, r *http.Request, params SignInParams)
 	// SignOut Sign out
 	// (POST /auth/sign-out)
 	SignOut(w http.ResponseWriter, r *http.Request)
@@ -647,6 +776,15 @@ type ServerInterface interface {
 	// AcceptInvite Accept an invitation
 	// (POST /invites/{token}/accept)
 	AcceptInvite(w http.ResponseWriter, r *http.Request, token InviteToken)
+	// ListKioskDevices List kiosk tablets
+	// (GET /kiosk/devices)
+	ListKioskDevices(w http.ResponseWriter, r *http.Request)
+	// RegisterKioskDevice Register a kiosk tablet
+	// (POST /kiosk/devices)
+	RegisterKioskDevice(w http.ResponseWriter, r *http.Request)
+	// RevokeKioskDevice Revoke a kiosk tablet
+	// (DELETE /kiosk/devices/{id})
+	RevokeKioskDevice(w http.ResponseWriter, r *http.Request, id KioskDeviceId)
 	// ListMembers List members
 	// (GET /members)
 	ListMembers(w http.ResponseWriter, r *http.Request)
@@ -656,6 +794,15 @@ type ServerInterface interface {
 	// ApproveMember Approve a pending member
 	// (POST /members/{memberId}/approve)
 	ApproveMember(w http.ResponseWriter, r *http.Request, memberId MemberId)
+	// RevokeBadge Revoke a member's badge
+	// (DELETE /members/{memberId}/badge)
+	RevokeBadge(w http.ResponseWriter, r *http.Request, memberId MemberId)
+	// IssueBadge Issue or rotate a member's badge
+	// (POST /members/{memberId}/badge)
+	IssueBadge(w http.ResponseWriter, r *http.Request, memberId MemberId)
+	// SetBadgeNFC Map an NFC tag to a member's badge
+	// (PUT /members/{memberId}/badge/nfc)
+	SetBadgeNFC(w http.ResponseWriter, r *http.Request, memberId MemberId)
 	// DeactivateMember Deactivate a member
 	// (POST /members/{memberId}/deactivate)
 	DeactivateMember(w http.ResponseWriter, r *http.Request, memberId MemberId)
@@ -808,8 +955,35 @@ func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Req
 // SignIn operation middleware
 func (siw *ServerInterfaceWrapper) SignIn(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SignInParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Orbit-Kiosk" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Orbit-Kiosk")]; found {
+		var XOrbitKiosk KioskToken
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Orbit-Kiosk", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Orbit-Kiosk", valueList[0], &XOrbitKiosk, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Orbit-Kiosk", Err: err})
+			return
+		}
+
+		params.XOrbitKiosk = &XOrbitKiosk
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SignIn(w, r)
+		siw.Handler.SignIn(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -899,6 +1073,60 @@ func (siw *ServerInterfaceWrapper) AcceptInvite(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListKioskDevices operation middleware
+func (siw *ServerInterfaceWrapper) ListKioskDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListKioskDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterKioskDevice operation middleware
+func (siw *ServerInterfaceWrapper) RegisterKioskDevice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterKioskDevice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeKioskDevice operation middleware
+func (siw *ServerInterfaceWrapper) RevokeKioskDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id KioskDeviceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeKioskDevice(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -944,6 +1172,84 @@ func (siw *ServerInterfaceWrapper) ApproveMember(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApproveMember(w, r, memberId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeBadge operation middleware
+func (siw *ServerInterfaceWrapper) RevokeBadge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId MemberId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", r.PathValue("memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeBadge(w, r, memberId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueBadge operation middleware
+func (siw *ServerInterfaceWrapper) IssueBadge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId MemberId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", r.PathValue("memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueBadge(w, r, memberId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBadgeNFC operation middleware
+func (siw *ServerInterfaceWrapper) SetBadgeNFC(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId MemberId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", r.PathValue("memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBadgeNFC(w, r, memberId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1305,6 +1611,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/invites/{token}", wrapper.GetInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/{token}/accept", wrapper.AcceptInvite)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/members/{memberId}/role", wrapper.ChangeMemberRole)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/members/{memberId}/badge", wrapper.RevokeBadge)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/members/{memberId}/badge", wrapper.IssueBadge)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/members/{memberId}/badge/nfc", wrapper.SetBadgeNFC)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/kiosk/devices", wrapper.ListKioskDevices)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/kiosk/devices", wrapper.RegisterKioskDevice)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/kiosk/devices/{id}", wrapper.RevokeKioskDevice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/permissions", wrapper.GetPermissions)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/permissions", wrapper.UpdatePermissions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAuditEntries)
@@ -1662,7 +1974,8 @@ func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSess
 }
 
 type SignInRequestObject struct {
-	Body *SignInJSONRequestBody
+	Params SignInParams
+	Body   *SignInJSONRequestBody
 }
 
 type SignInResponseObject interface {
@@ -1934,6 +2247,244 @@ type AcceptInvitedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AcceptInvitedefaultApplicationProblemPlusJSONResponse) VisitAcceptInviteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKioskDevicesRequestObject struct {
+}
+
+type ListKioskDevicesResponseObject interface {
+	VisitListKioskDevicesResponse(w http.ResponseWriter) error
+}
+
+type ListKioskDevices200JSONResponse []KioskDevice
+
+func (response ListKioskDevices200JSONResponse) VisitListKioskDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKioskDevices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListKioskDevices401ApplicationProblemPlusJSONResponse) VisitListKioskDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKioskDevices403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListKioskDevices403ApplicationProblemPlusJSONResponse) VisitListKioskDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKioskDevicesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListKioskDevicesdefaultApplicationProblemPlusJSONResponse) VisitListKioskDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterKioskDeviceRequestObject struct {
+	Body *RegisterKioskDeviceJSONRequestBody
+}
+
+type RegisterKioskDeviceResponseObject interface {
+	VisitRegisterKioskDeviceResponse(w http.ResponseWriter) error
+}
+
+type RegisterKioskDevice201JSONResponse KioskDeviceIssued
+
+func (response RegisterKioskDevice201JSONResponse) VisitRegisterKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterKioskDevice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterKioskDevice401ApplicationProblemPlusJSONResponse) VisitRegisterKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterKioskDevice403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterKioskDevice403ApplicationProblemPlusJSONResponse) VisitRegisterKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterKioskDevice422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterKioskDevice422ApplicationProblemPlusJSONResponse) VisitRegisterKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterKioskDevicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RegisterKioskDevicedefaultApplicationProblemPlusJSONResponse) VisitRegisterKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeKioskDeviceRequestObject struct {
+	Id KioskDeviceId `json:"id"`
+}
+
+type RevokeKioskDeviceResponseObject interface {
+	VisitRevokeKioskDeviceResponse(w http.ResponseWriter) error
+}
+
+type RevokeKioskDevice204Response struct {
+}
+
+func (response RevokeKioskDevice204Response) VisitRevokeKioskDeviceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeKioskDevice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeKioskDevice401ApplicationProblemPlusJSONResponse) VisitRevokeKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeKioskDevice403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeKioskDevice403ApplicationProblemPlusJSONResponse) VisitRevokeKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeKioskDevice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeKioskDevice404ApplicationProblemPlusJSONResponse) VisitRevokeKioskDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeKioskDevicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeKioskDevicedefaultApplicationProblemPlusJSONResponse) VisitRevokeKioskDeviceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -2226,6 +2777,289 @@ type ApproveMemberdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ApproveMemberdefaultApplicationProblemPlusJSONResponse) VisitApproveMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeBadgeRequestObject struct {
+	MemberId MemberId `json:"memberId"`
+}
+
+type RevokeBadgeResponseObject interface {
+	VisitRevokeBadgeResponse(w http.ResponseWriter) error
+}
+
+type RevokeBadge204Response struct {
+}
+
+func (response RevokeBadge204Response) VisitRevokeBadgeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeBadge401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeBadge401ApplicationProblemPlusJSONResponse) VisitRevokeBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeBadge403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeBadge403ApplicationProblemPlusJSONResponse) VisitRevokeBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeBadge404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeBadge404ApplicationProblemPlusJSONResponse) VisitRevokeBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeBadgedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeBadgedefaultApplicationProblemPlusJSONResponse) VisitRevokeBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBadgeRequestObject struct {
+	MemberId MemberId `json:"memberId"`
+	Body     *IssueBadgeJSONRequestBody
+}
+
+type IssueBadgeResponseObject interface {
+	VisitIssueBadgeResponse(w http.ResponseWriter) error
+}
+
+type IssueBadge201JSONResponse BadgeIssue
+
+func (response IssueBadge201JSONResponse) VisitIssueBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBadge401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response IssueBadge401ApplicationProblemPlusJSONResponse) VisitIssueBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBadge403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response IssueBadge403ApplicationProblemPlusJSONResponse) VisitIssueBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBadge404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response IssueBadge404ApplicationProblemPlusJSONResponse) VisitIssueBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBadge422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response IssueBadge422ApplicationProblemPlusJSONResponse) VisitIssueBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBadgedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response IssueBadgedefaultApplicationProblemPlusJSONResponse) VisitIssueBadgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBadgeNFCRequestObject struct {
+	MemberId MemberId `json:"memberId"`
+	Body     *SetBadgeNFCJSONRequestBody
+}
+
+type SetBadgeNFCResponseObject interface {
+	VisitSetBadgeNFCResponse(w http.ResponseWriter) error
+}
+
+type SetBadgeNFC204Response struct {
+}
+
+func (response SetBadgeNFC204Response) VisitSetBadgeNFCResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetBadgeNFC401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetBadgeNFC401ApplicationProblemPlusJSONResponse) VisitSetBadgeNFCResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBadgeNFC403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetBadgeNFC403ApplicationProblemPlusJSONResponse) VisitSetBadgeNFCResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBadgeNFC404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetBadgeNFC404ApplicationProblemPlusJSONResponse) VisitSetBadgeNFCResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBadgeNFC422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetBadgeNFC422ApplicationProblemPlusJSONResponse) VisitSetBadgeNFCResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBadgeNFCdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetBadgeNFCdefaultApplicationProblemPlusJSONResponse) VisitSetBadgeNFCResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -3085,6 +3919,15 @@ type StrictServerInterface interface {
 	// AcceptInvite Accept an invitation
 	// (POST /invites/{token}/accept)
 	AcceptInvite(ctx context.Context, request AcceptInviteRequestObject) (AcceptInviteResponseObject, error)
+	// ListKioskDevices List kiosk tablets
+	// (GET /kiosk/devices)
+	ListKioskDevices(ctx context.Context, request ListKioskDevicesRequestObject) (ListKioskDevicesResponseObject, error)
+	// RegisterKioskDevice Register a kiosk tablet
+	// (POST /kiosk/devices)
+	RegisterKioskDevice(ctx context.Context, request RegisterKioskDeviceRequestObject) (RegisterKioskDeviceResponseObject, error)
+	// RevokeKioskDevice Revoke a kiosk tablet
+	// (DELETE /kiosk/devices/{id})
+	RevokeKioskDevice(ctx context.Context, request RevokeKioskDeviceRequestObject) (RevokeKioskDeviceResponseObject, error)
 	// ListMembers List members
 	// (GET /members)
 	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
@@ -3094,6 +3937,15 @@ type StrictServerInterface interface {
 	// ApproveMember Approve a pending member
 	// (POST /members/{memberId}/approve)
 	ApproveMember(ctx context.Context, request ApproveMemberRequestObject) (ApproveMemberResponseObject, error)
+	// RevokeBadge Revoke a member's badge
+	// (DELETE /members/{memberId}/badge)
+	RevokeBadge(ctx context.Context, request RevokeBadgeRequestObject) (RevokeBadgeResponseObject, error)
+	// IssueBadge Issue or rotate a member's badge
+	// (POST /members/{memberId}/badge)
+	IssueBadge(ctx context.Context, request IssueBadgeRequestObject) (IssueBadgeResponseObject, error)
+	// SetBadgeNFC Map an NFC tag to a member's badge
+	// (PUT /members/{memberId}/badge/nfc)
+	SetBadgeNFC(ctx context.Context, request SetBadgeNFCRequestObject) (SetBadgeNFCResponseObject, error)
 	// DeactivateMember Deactivate a member
 	// (POST /members/{memberId}/deactivate)
 	DeactivateMember(ctx context.Context, request DeactivateMemberRequestObject) (DeactivateMemberResponseObject, error)
@@ -3297,8 +4149,10 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 }
 
 // SignIn operation middleware
-func (sh *strictHandler) SignIn(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) SignIn(w http.ResponseWriter, r *http.Request, params SignInParams) {
 	var request SignInRequestObject
+
+	request.Params = params
 
 	var body SignInJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -3434,6 +4288,87 @@ func (sh *strictHandler) AcceptInvite(w http.ResponseWriter, r *http.Request, to
 	}
 }
 
+// ListKioskDevices operation middleware
+func (sh *strictHandler) ListKioskDevices(w http.ResponseWriter, r *http.Request) {
+	var request ListKioskDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListKioskDevices(ctx, request.(ListKioskDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListKioskDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListKioskDevicesResponseObject); ok {
+		if err := validResponse.VisitListKioskDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterKioskDevice operation middleware
+func (sh *strictHandler) RegisterKioskDevice(w http.ResponseWriter, r *http.Request) {
+	var request RegisterKioskDeviceRequestObject
+
+	var body RegisterKioskDeviceJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RegisterKioskDevice(ctx, request.(RegisterKioskDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterKioskDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterKioskDeviceResponseObject); ok {
+		if err := validResponse.VisitRegisterKioskDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeKioskDevice operation middleware
+func (sh *strictHandler) RevokeKioskDevice(w http.ResponseWriter, r *http.Request, id KioskDeviceId) {
+	var request RevokeKioskDeviceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeKioskDevice(ctx, request.(RevokeKioskDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeKioskDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeKioskDeviceResponseObject); ok {
+		if err := validResponse.VisitRevokeKioskDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMembers operation middleware
 func (sh *strictHandler) ListMembers(w http.ResponseWriter, r *http.Request) {
 	var request ListMembersRequestObject
@@ -3508,6 +4443,98 @@ func (sh *strictHandler) ApproveMember(w http.ResponseWriter, r *http.Request, m
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApproveMemberResponseObject); ok {
 		if err := validResponse.VisitApproveMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeBadge operation middleware
+func (sh *strictHandler) RevokeBadge(w http.ResponseWriter, r *http.Request, memberId MemberId) {
+	var request RevokeBadgeRequestObject
+
+	request.MemberId = memberId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeBadge(ctx, request.(RevokeBadgeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeBadge")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeBadgeResponseObject); ok {
+		if err := validResponse.VisitRevokeBadgeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueBadge operation middleware
+func (sh *strictHandler) IssueBadge(w http.ResponseWriter, r *http.Request, memberId MemberId) {
+	var request IssueBadgeRequestObject
+
+	request.MemberId = memberId
+
+	var body IssueBadgeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.IssueBadge(ctx, request.(IssueBadgeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueBadge")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueBadgeResponseObject); ok {
+		if err := validResponse.VisitIssueBadgeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetBadgeNFC operation middleware
+func (sh *strictHandler) SetBadgeNFC(w http.ResponseWriter, r *http.Request, memberId MemberId) {
+	var request SetBadgeNFCRequestObject
+
+	request.MemberId = memberId
+
+	var body SetBadgeNFCJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetBadgeNFC(ctx, request.(SetBadgeNFCRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetBadgeNFC")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetBadgeNFCResponseObject); ok {
+		if err := validResponse.VisitSetBadgeNFCResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3800,115 +4827,135 @@ func (sh *strictHandler) UpdateTodo(w http.ResponseWriter, r *http.Request, id T
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7H3rcts4lvCroPh9VbFrKVl27E7i/FlPOhfvxknKds/MTuQaQ+SRhDEJsAHQiiblqn2IfcJ9kq2DCy8i",
-	"JFm+paerKz9iSyRwzsG5X+DvUSLyQnDgWkWH36OCSpqDBml+O+bXTMO5uAKOv6agEskKzQSPDqPPHHqa",
-	"5UCYeYpofIyMpciJnrpPKT5LMsav+lEcwTeaFxlEh9H+f+x9/Pay9+unwfWfp6Ofx1flf+7mf5Of6ZeD",
-	"5C/P1X+9gPPJB/bq6Ne/zqI4YrhdQfU0iiNOc1zAbBbFkYRfSyYhjQ61LCGOVDKFnCKwOf32EfhET6PD",
-	"3b2XcZQzXv0eR3pe4DJKS8Yn0c1NHJ1APgJ5nHYRtd+Q45/bOOS9gzBsuV/pluD9tL8eunORihBs+Pki",
-	"ZLtBqNhqeMZC5lTjc1z/tB8ZiFhe5k14GNcwARndIEQSVCG4AsMobwQfZyzR+HMiuAZufqRFkbHEMMFO",
-	"IcUog/zf/qGEYaYKXERJU5ZFhxEllnZkxvSU6ClTBHLKMkIzCTSdE/jGlFZRHClNdamiw/3BqzjSTJsT",
-	"qaC4aWL2/yWMo8Po/+3UnL5jv1U7XyxQFqMFyk6BILlAaZK4hZUHDEhSSglcEwQEiBibDyUoUcoE+gjB",
-	"OyFHLE2B35MoXGhCs0zMICVjIclclJJIkUGLDM9rMtQbPwQdztiEQ0oYj8mo1PXuJKdzgrClwpyUwfmT",
-	"0O9EydN7oqyRq3HtsVmsied+jecnoYnd7eHO254fSQUoA4BhOIPaL5yWeiok+yekD3CiypO1hd1ujV1r",
-	"v4dA8FNz15gIaVjWam2mUF/TjKUOV/hWQKIhfSulkPdEV4kc9JTxCZmhxMyk4JMG1geDQY31MdcgOc3I",
-	"GchrkMTu/xDo1zgRwEUNon9GlA0m7yjL7n2w19VyZGzXiyOzmYoOv36PMmHXig6jkUjnfYt0HOWgFJ0Y",
-	"01EqTUZAqCYZUKXJLkmmVNJEo9q9aLDK3l6TVQopElxklAF5yzXT8wfXgZVI5FQnTgcKrhG2vjFRbj3c",
-	"7ihJoNDWezi17xtypinDlWn2RYoCpGagosMxzRTEUdH46LszWovW7l2ZZQS/8gq3AKkEJ9Tsx/ikYQeR",
-	"5NEbqmBO/iTFjEcXccsnGAzWWN04KqhSMyEDZheVYo9x4p8gWhAFmjRheU0Usrvg2ZzMpiChflq515ki",
-	"pYJ0EepESAmJ7k2FVNAbUa1BzntKU+S3i5B7UNv1r5Z0FzV3hA6jWkOM/gHWYB6VKdNHiUVwEd+/TKkm",
-	"V4ynSPhkSvkEyIwqIiERMnUYcPQWvjr3p2+9wjSK/Qe0KKS4bn6SAk00u6b2MTQqfbs2/lqAzJlSTHDV",
-	"L4vUPZTCNUugL2HClAbZ/uxaXJkPFGg8gPq9izZ9FyBs0qpBhABDmK/fci3nxlducSytSLdK2Job3MT4",
-	"kpBdcp9PgUnL6FRbNc0s06MbFODzowy+kRMhJ5QHGMTts8K3nU0FyWkKVqzNGSxukfd2w0vrELugTdFk",
-	"SosC0OBs/XL+ZhtXrNxMPBgTPoTozAKQGrK3XV0DF+3tjvfgebqfHIx+okEQVZnnVM67a37mgMEJxAT6",
-	"kz4ZuoAnJQnqjX932/QTkROqyNu8yMQcYBj1o3VCaLxtqiNHevu/5SoPzSLbWb4KSqaenoCeigBVPogZ",
-	"oZU+MQKmzGmag6RZBpIw1RTPSqnF0YimE/j7r7L6kY+TRVmpHm+BWwEUFBI9/SIylszX6vxFrmHJ1PiW",
-	"yjiXpQIyM595/HKzqYoJ5anTqXoKc/M0PkOYDUAR37Z0TkCMgSewTj7f++du4sjttiEWljCKAHXIeFz6",
-	"5O01yLn7zBn6QoICrrsAe2bDn5mGXK3XLNWh3FSnQqWkyFMlZ7+WcGzXwdDvJo4+nJKjNGf88Xb4POMg",
-	"H2/5s7IAec2UeLQ9FoTa4tPaOK4PqkHRi4AUKzDG7FxnJ4yXGtbCetZ5AVdhGt5MIbnalC3tS0SjITfM",
-	"h4JNRjAWEhZ41UlSHxWenpMcKFeEC5LgEg/AqWceh8di1E032IxPN139Dmy62RYPyaValkpD+oalNgO4",
-	"EEKCngl5pQgll9z+fEmQJS1vON9XxaiH3xz/fIr5inzBYH+Ndgd982/nZXRxEdcU6ViSFuaLaHrt3JKJ",
-	"BSPlzFAAzzfGxzkV2R3jExSWdadofSvcowO8eb0BbBecEMwSKGZjU3E3mN1mQd+eA6SKpCLgW55NWUGY",
-	"Xoif9tbGTwso292bOHfQCeD8jkFWJyHa+NThdBcl5xrYUJ8w5Ty8yzruvsQMyCXmSPssvVxEun4u6FFW",
-	"EXuQmEzZJEedLbymWdn1qFcF+2vDvAr7GpoGcRt0C1D1fcMb2sCGHJGEySSDhsdpcLBuPmFcsRT65E3G",
-	"gOuehEJIDSnxkJKEcsRXFUKMbcy4cKChWOIj1UyXaRXyJ8C1BKNiUkhYTjOSwkQCqAX67j/v7x0cvLBs",
-	"a1PZrwaNvHbv1aAiDS9RVJE0GZ8EYBB8cjcgei9e9V++2N1tQrH7sgXG7ssQHJKmrFQnXVhOzRfEesOy",
-	"s+HewcB48ElWKnYNJ36b7h6L/GSilcyk5vzmDYaqWCbATh+AZnraFVCfrFpE4Sib0bkil+LqEr14blM5",
-	"NoVlmERh8s9nnlrRi7haLxlu2wbwDsAA6DbgO+Zj0QXflB6CwbkreaW+OpGmEpTqpHEWg0gEqQqA7eoB",
-	"3QLfCotJQKvpKcjF6tqUKuLeIVu/vOl9PjrpDQ5i8oKkdK62F6Aygl2TcCREBtTkIkz2gP1ziUr91Mi6",
-	"mc0xn4tGj/L5IuLHn/789q/kncAwaCuFXGwHleg9bWgL3riip6uMeCpeNHPL1Vkv5QS3353s6xJ+qY1R",
-	"49CYIj7u25xlmmb4YD9A2c2ypyPAs3Qs/bAZ1HsescFj4Wg7B9o+ssDJfmz4CRsc52pr9GPMz2PZm6W2",
-	"oEHtj7XD0SGxPYNbq1CfPjdfx8SGNMZbYtxVFoKK5V4aVR0ty1RSUgBPKyGwEupesqlLr00JHWuQXlaO",
-	"9P1SmqHGApdrPQhqzGrfJYgsKBnM0CfGy944A7tGg/xYLRE3PIv175zZZzGeBJoHmyiA2p4V130wgkzw",
-	"iSJavDYVd0pUFUvH5kHt3pij5572ydHI1HqMM8OFrQOZhxYJhZ/1MsYhmE0PJZFDOrAiQJMlmnzeEFsn",
-	"mkuF9lQsDQobJMG8UCpQ/3yWI6bJlgJr03y6Vkv2bbvpqW2ShmhSqHqkg8OpRb3DPq1j7mDyxYl2yTW6",
-	"aq4I9Zr8XBefHJLG9/S1ecL4a3JqS0poralRT6mkM94QsZhcQaENkyAxKObxyZQpLeS8SQwHRBRHWPu5",
-	"RjR+bhW/3E6LxPDvdWhx5s+/Q40vVd1sWTHviEgxq1pWGufX94To55TTCarhaySL5bHYE89k3+vaXRNP",
-	"r7chZbqq8/nlHPeqPlVI4ciWjNMSPyrKUcaUcdFZDgmVqfIFwyiOEoFhwDUD7AZTUzbW/SQTyVW4sFft",
-	"16BahyorKXdiyNE1Z1LMVLiKhBQtQBJb5bGBIVNFRudEyBRkP2okulZW4ysgTsVsbRLMABRE06EQEPv2",
-	"DnesY3boiZVA26QUCFkNj9nUM50jndAIWYkxb9+aOm0rcIvkq0At9FEkV5CGIznzAKE2Ir0CKJTtO7OA",
-	"kS024QIjK6PaFXC93Y+60dPCsVS1Pk+S4BEh+UPn4/oxunLLbTorxmLk6bs35NX+wQvi+lKIbUJRsU06",
-	"UU5EYR1dkjGlUdzHmBOyS6hu8sU3sXS1xbTMKe9JoKnpL4FvRUa59TCMEmGKiMT2wyUdz6DbEhNybHyT",
-	"TMfhQJB7GVxD5gCPfcnMnojvTlnYRt2aoxqJso6wxUszGMg5H87PvxD7AElEuoj5/t7eRbdzMl6WhT0i",
-	"aiqkjhep7arFVcjmThvXXSR1sA0oRG37AUIwpmWmEeGRKPXhKKP8Kupm/X45PSYsBa7ZeI6mNARI5VaW",
-	"kvUkjEG2s0Urs8JxIGfjxSAgIWehUtoGeUz3PsnYGExjBWpuW08wmju3q/bJ55xp6x/Ymm5GUZI4kN29",
-	"3hQbIa0t6shSXU0//L6ykbZRg1/7ZLMbadWTNY8FCBWiJpvwY/6gKY9Td8KVY+Rhd5Ts9HBk8O3+WY9m",
-	"PWCVyFeBbFXj36xsvLwt7DZ4r4qF4mgmmYbPPJuHa3sO3IaYtE9vxfHabu1AiL4mOEY0XO2aAE+rgLjk",
-	"GSjlO0pFqcmYSbVBRJxXOYP1Fh+f10vGEAqKyYMRUAnStrP2yZkWEgjTrx34ppfUWnfTj8e0wrzpdH0j",
-	"jx80qMlUQR44BUfk4DH4km5A9SeCW5HDwNH2tdQlFltdaWXBXe01iptVoCsm1NXfbTPcomPsX2iB7AEK",
-	"nA1W5bqs4nIJRys6vu6RckgFh+VJb2bKamPGmZraLGU3g81uNSCBBNm9iDebeIh/cPXUpAK8sTSUihvH",
-	"0ThWc3IB/vvFtELevXgcPh30gzjMbH3T+yiX+OwlGWd0cgtf2SzcQKALaAcb002TlJLp+RmqCWd0jQZA",
-	"VR1IODoF1phRcuLVJ8ecpOhgiiIHbpMeR1+OfS8DuUzh+nBYDgbPE4xezU9wOeRbJnKIW6khcLmLmExl",
-	"j2J2Y7tPzq23lJaJrkFAjJChzQAFJCyFdMjnoMnW0ZfjHlOqRKUqyTsmYUQVbL9GCSiycmJKfyOYMp5a",
-	"5UZzIEZbQn/og+rcUNwQpCbfVOvCdnkzV+/qHqZv6SYj0DNw6v+9QIrYzNcn+Kb7/1BkBiPMB5hcAH7+",
-	"9lshSC5GDMvDRdEf8iE/nxqRzWzGALD7zc4BlDwFSS6VTHYukQpTytMemj4N3DzLlMWN8Qn6wHYoQ4yH",
-	"XMtSTy1N3wuv2FFK5ZgmoCpwzucFnBncSGLK0YRKIBPgII1uMizAdH/IzwCwDSC5ohNQO7RgPVVAsnP6",
-	"9ujnk7f9PL00xnwqZkQLPMdCKNTOrknWUNyzrk2NHX05juIIEyeWrLvY62IKbAVwWrDoMHre3+0PothM",
-	"aBne3TGZo8g0Kga0q20PUQiBS3FMWRG73A2i3GiWJow3mj+fKZ9Lj1FQQTkzPeRbfzo1pcLT3cF2n3y2",
-	"YTBPyYdTYjiXKS2pFtJaTIsoKgRjbjCLGn1kSledq8w4l83xwa+ddLdQmoB9FlGRoEtpY3/8+tcS5Nwn",
-	"PA+jjOVMe3amrXDFak9f3jgYDNZMq10sTKvtDQYrBj38gEe98S1bC6se3m7WpjNZ4UjWPhQzkrI/2F22",
-	"VYXEzuJw0P7g+fqXWnNh+3t769/ojMfcxPUprIexPUTUVNuGO5oK++sFnlLVqG14q5tSRVmjExsy4OfR",
-	"BS66g7TYaXTrBmXo3CSzzTNOt1j3SiUSgJvElBiPQVrlQrmamdbpWsfOnCciJGrtIccvbP2/rhcQP8EY",
-	"EyVQYyeUPzNNPqUCMyUyNkMUpTZN2li6p2ZkRJRch2TsPeg6+FgrYQZy24zgqrrVwFef2DkQSM0YXwoZ",
-	"G+FGkNkpPj+HEhJFH4EFpkVvGZw9lQgu7e4NiOCJZwZhDz6UtL03v1cMfdZuYW9xsp42GbmoeueDfLxx",
-	"l7z9yvdoKrTO2dxrfKPbl3Fd1T55r6Nbd2JulyXjZ80uj2eKWOKQLRQ+dzKusqOrZC6kGN4xzNQ+nT59",
-	"GrX4HnRLeRX+hBaYKY6KMsA7jTMPDSNgotgoCzISekpyWhgD5Xp+/VPY2KuMMzjkfqyi+pISCTRzfYJx",
-	"5Y7ZgzEPYRRetzwK7rWy0btD7obLWD1b5h2adnEtoCtt5LDAuCaE+JNI54/Gs+2Z+psfKi2KXkPquOIP",
-	"b6ISm1MoMprArUSn0sMu6bVUEZ8a91U1quTolVcdom72yqbNGZrdufminajy1WkhhzwNVKQxapEwLlWz",
-	"ue8lQWtCjvn2EpfBhbuPqbl9Xi7Mh1XwURPm7uz49KoVUmtHfefEMg6xrISAFUIFWORMU6kV5vJc/qFq",
-	"CLc6j+gFC2cvelBV/tiC8EwZPd0fcqe0AfMg+Lhs8KBxUi/3B7uXxvl091EY0hCOwTdRWOO0DsHYjCUO",
-	"ua3JoU87a3SXLnVr++SsTEybLmp2fLmU4JjUaushv626tjnTR1LS7bT4E+vphWzwqks1bLRRXcKwqCAM",
-	"I2RUg2x0Q99Zrf8YJd1yge2FFysFSpR6uUTZPhnVqko0kmFt5XrECTWNWVituOJixpHRq7tkuGFXv4rp",
-	"8eGiJwojPgiKUcylJnrGEuOSKDqGZaz8udRdfbsf7n20BZP+0yk3Q3pR6jDtp1X//kpD1+7Xxxyp79ln",
-	"ipRFMIyoOu8fTdjcDksMEUKJCUbz0PwhAzq7rw2qGmRVc6Uhd4S1jVNq57thyJsVMR3VmAjwYwWuMVsB",
-	"VCOa1bUSjR7/7cNms2xct38iX7vRBJ4a21GNTK+ZILD6CC/sQrKZrqzEJAxMDDDkpnomsM+D/GJFKrap",
-	"DbORa5cz2CqfQ8E7e1CiKEmBptXaxiQNecoUYlUyNTVtCyYxS938lODwGunigMPf3aqK7A0G1pz6LxUs",
-	"y6DYPvHHZMLGaMESRqzJ/ayiq2vZcRp9fz1HVtcrPaDiaKfdhLgiZVHxYn1/W4PFHVfbMLOdjgpBUj+y",
-	"07xP7uYiICE7ls0Xb6LbdOV4ifU4ofLK2g7hL6+zZrZiYQXaPoBVrcr7MkMTDbmzUmK/HnKl0a9q95nW",
-	"Qa/rYjSr5n1yVPUExHVPWWyMizaNZlTZ0Lra3AcsiQQTTNBsI9lrCtCQNyVof/AqJDDN+2IeK4QOXEnz",
-	"xD7a6vilSuLa9i53tncT1P3Bq/UvNK+u++HBdEsl2LNqa4SgMkBxduHeJjFzM1o2tw8AxERkKSjd1EGm",
-	"QEKqotXglTV+Qy5WVK58k/psKrKGnWz281sjq82FO+ggaqB5POSUV8Vc+4QxfCjCCrJrUMvqYSeOAE+R",
-	"7m60xqxJdR9lWUVun5/wEza/txSpqRzl1TF4PvWfXNwsMw5HaYohgNfj9gVnFLgrGjUYsjIHu1g+ddxB",
-	"mtw45AvsiOzte+m5wBFzPxLtHT+qbF7eumvUTUi5pzAaJ1pYJe7As7nctoNRjS7ZYSU7uRRi2Ob83CNp",
-	"+tCI3q00/e4TaXpP+ZUa/2lyqP9ydmK1INqjr1JHQVls2Iyd7/7e3JsdP/mxsRtYXeK7wgc0zlhHzrUg",
-	"djSnFuy97T45dblXE2nsD14RNl41f91K2/n+HjdcuERLkICSqK5U7fhmljANkf0tuEeWcE8rK797J2y1",
-	"cB35UaxqdHVzKavrDY8iaG+5sadVHENt4pjlOaTMNh5UovbchVRWMNwY3ghIsySytT94tf0QQlRP3v3G",
-	"5KgGLP1DmJ5QmGq638laWRfCCkAGOtQk7EZHu3bnmQr6lD+1UgxkBInIQVXzqP/73/8z5Gby1BVbzIhX",
-	"cAoVn/VleOYn120STmlRKJPYM9bJmbohr2xdlesN2jNv7BYGzn16nbp2IyuxQ76JyAZ8VYv642fyNhJY",
-	"dx6/L2F9qpI8ki549cKyqO2uBmql2CI+YC+sf3ALeKxUaXzNsQQ1rXOOrT+YYdqduZtfdJWtQsI1E6XC",
-	"V5p5x9cLqcEXvZTOXYaRZmTGeCpmRIIydeduXGiCSXf1jIsO6wt/h5wp20ByiCDbwrB9JQPqMpjN5Rgn",
-	"pq0its28SEZCJ5RxK/K1kR7yO4o8LvnbEXmWZT8mLvy9SHzPsshtRX6J3PrbQu4jrniFfVde3zMbGvrU",
-	"jykC4HZtw/yXqWiyLrG2ufrDNy6z9kwNed2W725YIFuXzSsQLrf75FMrEWQu4bZtelv7e3vbcS1FzxT+",
-	"P+QGINtX7Jrl2vcxtK6zqB+y7nNAzOxwQeuKjcfIBHWvuPwNZvzrBh1/9H844k/oiL9x/Nzue1qqHGrx",
-	"Urdul/aXT5grj90lD0smZnyPbOMKHHRtcWwoVGX+0oDmEdm4c8XHshY8r4Yq1fPIPdNP26bXvLemwSBN",
-	"ltigDdoxQrsR+nWDPtUch4RcXLsBsiG/bF54Y2+Ubel3q8StI3bvzuZFBnt4HR3mradT0bflbdvm7C4t",
-	"+qPNOdTmfCv5QCWqRSrWF2zN8CbBZ6vibDXu362Cnps178Qo1Z9V+tqaN4/2Bns/9XYHvd2D88Grw8Hg",
-	"cDD4mx+F9hPLLLXzf24c8xSVNdLCznJGN/HKJQ9aS9q/j4cr7rXuJLHjn9w0lnmJ5qQzP2r/WNNm9Vyk",
-	"2m2ruebUHrKdzQ7cuXPz3GJ/X14ytVd4o8uMT9obnvxQs+BA5hBgkPre78fyNDsXiz9xxdEe5BKzbBnQ",
-	"EKz/W+jKtdRyRxg4+0pH7Hxn6c2qLCdqb4qbZ3NnJm0Cw6LazcLjKhUbrGubtW3SqTA5RgtBesd+nB9M",
-	"cIv4coJvmulyfxp0RVx75pvaGjczYB/I8sOpL2F4JBnt3vLwxK7GKhl1fzasIaP/ajyGjY5eKxtNbIeW",
-	"ibs5pCPj+LK5SyE0VXxGcyBT4Qay3XUKJu/Bx2xSSkMpEz1FcVTKLDqMdgw7um26N/Y4VqMZAZ4WgnF7",
-	"ybsbN3Yt1Dfx4ot4ZsSY0sbTFofuw37g1vf3b31uzdnw1AxEK0VOzGWRub/azy1r2uO7q76x/n5z4GvD",
-	"hd2bIfSm4DqD44Vccd2Gu+luvj0vvBukTJuu66a3uOkWTZeyu80HV4YSY18ATtxlFhsfSMo0ZvP/bwA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

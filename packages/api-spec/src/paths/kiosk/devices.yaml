@@ -1,0 +1,54 @@
+get:
+  operationId: listKioskDevices
+  summary: List kiosk tablets
+  description: The organization's active shared tablets, oldest first. Owner only.
+  tags: [kiosk]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: Active devices.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/kiosk/KioskDevice.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+
+post:
+  operationId: registerKioskDevice
+  summary: Register a kiosk tablet
+  description: |
+    Registers a shared tablet and returns its device token once — only the token's
+    hash is stored. The tablet sends the token as X-Orbit-Kiosk on badge sign-in.
+    Owner only; the change is recorded in the audit history.
+  tags: [kiosk]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/kiosk/KioskDeviceIssueRequest.yaml
+  responses:
+    "201":
+      description: The registered device and its one-time token.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/kiosk/KioskDeviceIssued.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

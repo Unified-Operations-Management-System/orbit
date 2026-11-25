@@ -1,0 +1,6 @@
+name: X-Orbit-Kiosk
+in: header
+required: false
+description: Device token of the shared tablet. Required for badge sign-in.
+schema:
+  type: string

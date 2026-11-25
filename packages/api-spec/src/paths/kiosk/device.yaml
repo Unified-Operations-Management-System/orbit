@@ -1,0 +1,23 @@
+parameters:
+  - $ref: ../../components/parameters/KioskDeviceId.yaml
+
+delete:
+  operationId: revokeKioskDevice
+  summary: Revoke a kiosk tablet
+  description: |
+    Unregisters a tablet; its token stops working immediately, so it can no longer
+    sign anyone in. Owner only; the change is recorded in the audit history.
+  tags: [kiosk]
+  security:
+    - bearerAuth: []
+  responses:
+    "204":
+      description: The device is revoked.
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

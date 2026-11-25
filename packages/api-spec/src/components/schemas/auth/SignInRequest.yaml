@@ -16,5 +16,20 @@ properties:
     minLength: 1
     writeOnly: true
     description: Required for the password method.
+  badgeCode:
+    type: string
+    writeOnly: true
+    description: The QR badge secret, required for badge_qr.
+    examples: [dev-badge-jordan]
+  nfcUid:
+    type: string
+    writeOnly: true
+    description: The NFC tag UID, required for badge_nfc. Hex, upper- or lower-case, colons optional.
+    examples: ["04:A1:B2:C3:D4"]
+  pin:
+    type: string
+    writeOnly: true
+    description: The badge PIN, required for badge_qr and badge_nfc.
+    examples: ["1234"]
   location:
     $ref: Location.yaml

@@ -25,6 +25,18 @@ func (s *Server) SignIn(ctx context.Context, req oapi.SignInRequestObject) (oapi
 	if req.Body.Password != nil {
 		in.Password = *req.Body.Password
 	}
+	if req.Body.BadgeCode != nil {
+		in.BadgeCode = *req.Body.BadgeCode
+	}
+	if req.Body.NfcUid != nil {
+		in.NFCUID = *req.Body.NfcUid
+	}
+	if req.Body.Pin != nil {
+		in.PIN = *req.Body.Pin
+	}
+	if req.Params.XOrbitKiosk != nil {
+		in.KioskDevice = *req.Params.XOrbitKiosk
+	}
 	if req.Body.Location != nil {
 		in.Location = &domain.Location{Lat: float64(req.Body.Location.Lat), Lng: float64(req.Body.Location.Lng)}
 	}

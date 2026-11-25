@@ -21,6 +21,8 @@ tags:
     description: Sign-in session (Organization and Access Management).
   - name: members
     description: Company membership (Organization and Access Management).
+  - name: kiosk
+    description: Shared tablets that sign floor staff in (Organization and Access Management).
   - name: invites
     description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
@@ -61,6 +63,14 @@ paths:
     $ref: paths/invites/accept.yaml
   /members/{memberId}/role:
     $ref: paths/members/role.yaml
+  /members/{memberId}/badge:
+    $ref: paths/members/badge.yaml
+  /members/{memberId}/badge/nfc:
+    $ref: paths/members/badge-nfc.yaml
+  /kiosk/devices:
+    $ref: paths/kiosk/devices.yaml
+  /kiosk/devices/{id}:
+    $ref: paths/kiosk/device.yaml
   /permissions:
     $ref: paths/permissions/matrix.yaml
   /audit:

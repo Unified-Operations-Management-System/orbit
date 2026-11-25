@@ -20,6 +20,8 @@ tags:
     description: Sign-in session (Organization and Access Management).
   - name: members
     description: Company membership (Organization and Access Management).
+  - name: kiosk
+    description: Shared tablets that sign floor staff in (Organization and Access Management).
   - name: invites
     description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
@@ -169,6 +171,8 @@ paths:
         in the audit history.
       tags:
         - auth
+      parameters:
+        - $ref: '#/components/parameters/KioskToken'
       requestBody:
         required: true
         content:
@@ -571,6 +575,180 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /members/{memberId}/badge:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      operationId: issueBadge
+      summary: Issue or rotate a member's badge
+      description: |
+        Creates the member's badge or rotates the old one: the previous QR secret and
+        NFC tag stop working immediately. Returns the QR secret once — only its hash is
+        stored — and the payload to print. The owner and HR administrators may do this;
+        the change is recorded in the audit history.
+      tags:
+        - members
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadgeIssueRequest'
+      responses:
+        '201':
+          description: The new badge and its one-time QR values.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadgeIssue'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    delete:
+      operationId: revokeBadge
+      summary: Revoke a member's badge
+      description: |
+        Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
+        owner and HR administrators may do this; the change is recorded in the audit
+        history.
+      tags:
+        - members
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The badge is revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /members/{memberId}/badge/nfc:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    put:
+      operationId: setBadgeNFC
+      summary: Map an NFC tag to a member's badge
+      description: |
+        Stores the hash of the tag UID on the member's existing badge. UIDs are
+        normalised, so upper- or lower-case hex with or without colons is the same tag.
+        The owner and HR administrators may do this; the change is recorded in the audit
+        history.
+      tags:
+        - members
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadgeNFCRequest'
+      responses:
+        '204':
+          description: The tag is mapped to the badge.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /kiosk/devices:
+    get:
+      operationId: listKioskDevices
+      summary: List kiosk tablets
+      description: The organization's active shared tablets, oldest first. Owner only.
+      tags:
+        - kiosk
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Active devices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KioskDevice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: registerKioskDevice
+      summary: Register a kiosk tablet
+      description: |
+        Registers a shared tablet and returns its device token once — only the token's
+        hash is stored. The tablet sends the token as X-Orbit-Kiosk on badge sign-in.
+        Owner only; the change is recorded in the audit history.
+      tags:
+        - kiosk
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KioskDeviceIssueRequest'
+      responses:
+        '201':
+          description: The registered device and its one-time token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KioskDeviceIssued'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /kiosk/devices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/KioskDeviceId'
+    delete:
+      operationId: revokeKioskDevice
+      summary: Revoke a kiosk tablet
+      description: |
+        Unregisters a tablet; its token stops working immediately, so it can no longer
+        sign anyone in. Owner only; the change is recorded in the audit history.
+      tags:
+        - kiosk
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The device is revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /permissions:
     get:
       operationId: getPermissions
@@ -907,6 +1085,24 @@ components:
           minLength: 1
           writeOnly: true
           description: Required for the password method.
+        badgeCode:
+          type: string
+          writeOnly: true
+          description: The QR badge secret, required for badge_qr.
+          examples:
+            - dev-badge-jordan
+        nfcUid:
+          type: string
+          writeOnly: true
+          description: The NFC tag UID, required for badge_nfc. Hex, upper- or lower-case, colons optional.
+          examples:
+            - 04:A1:B2:C3:D4
+        pin:
+          type: string
+          writeOnly: true
+          description: The badge PIN, required for badge_qr and badge_nfc.
+          examples:
+            - '1234'
         location:
           $ref: '#/components/schemas/Location'
     SignInResponse:
@@ -1141,6 +1337,106 @@ components:
       properties:
         role:
           $ref: '#/components/schemas/MemberRole'
+    BadgeIssueRequest:
+      title: BadgeIssueRequest
+      type: object
+      additionalProperties: false
+      required:
+        - pin
+      properties:
+        pin:
+          type: string
+          pattern: ^[0-9]{4,6}$
+          description: 4 to 6 digits, known only to the member and paired with the badge.
+          examples:
+            - '1234'
+    BadgeIssue:
+      title: BadgeIssue
+      type: object
+      required:
+        - badgeCode
+        - qrPayload
+      properties:
+        badgeCode:
+          type: string
+          description: The badge secret, shown once. Store it nowhere; print the QR payload.
+          examples:
+            - dev-badge-jordan
+        qrPayload:
+          type: string
+          description: The exact string to encode in the printed QR code.
+          examples:
+            - orbit-badge:dev-badge-jordan
+    BadgeNFCRequest:
+      title: BadgeNFCRequest
+      type: object
+      additionalProperties: false
+      required:
+        - uid
+      properties:
+        uid:
+          type: string
+          minLength: 1
+          description: The tag UID; upper- or lower-case hex, with or without colons.
+          examples:
+            - 04:A1:B2:C3:D4
+    KioskDevice:
+      title: KioskDevice
+      type: object
+      required:
+        - id
+        - name
+        - createdAt
+      properties:
+        id:
+          type: string
+          description: Device ID.
+          examples:
+            - k-dev-line-1
+        name:
+          type: string
+          description: Human-readable label.
+          examples:
+            - Line 1 tablet
+        createdAt:
+          type: string
+          format: date-time
+          description: When the tablet was registered (UTC).
+    KioskDeviceIssueRequest:
+      title: KioskDeviceIssueRequest
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Human-readable label for the tablet, e.g. "Line 1 tablet".
+          examples:
+            - Line 1 tablet
+    KioskDeviceIssued:
+      title: KioskDeviceIssued
+      type: object
+      required:
+        - id
+        - name
+        - deviceToken
+      properties:
+        id:
+          type: string
+          description: Device ID.
+          examples:
+            - k-dev-line-1
+        name:
+          type: string
+          description: Human-readable label.
+          examples:
+            - Line 1 tablet
+        deviceToken:
+          type: string
+          description: The token shown once. The tablet sends it as X-Orbit-Kiosk.
     PermissionAction:
       title: PermissionAction
       type: string
@@ -1193,6 +1489,14 @@ components:
         - member.deactivated
         - role.changed
         - permissions.updated
+        - auth.signed_in
+        - auth.sign_in_failed
+        - auth.policy_updated
+        - badge.issued
+        - badge.revoked
+        - badge.nfc_updated
+        - kiosk.device_registered
+        - kiosk.device_revoked
         - device.registered
         - device.revoked
         - settings.updated
@@ -1308,6 +1612,13 @@ components:
         format: int64
         minimum: 1
       example: 1
+    KioskToken:
+      name: X-Orbit-Kiosk
+      in: header
+      required: false
+      description: Device token of the shared tablet. Required for badge sign-in.
+      schema:
+        type: string
     MemberId:
       name: memberId
       in: path
@@ -1328,3 +1639,10 @@ components:
         minLength: 1
         maxLength: 128
       example: 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+    KioskDeviceId:
+      name: id
+      in: path
+      required: true
+      description: Kiosk device ID.
+      schema:
+        type: string
