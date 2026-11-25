@@ -20,6 +20,8 @@ tags:
     description: Sign-in session (Organization and Access Management).
   - name: members
     description: Company membership (Organization and Access Management).
+  - name: invites
+    description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
     description: The editable roles matrix (Organization and Access Management).
   - name: audit
@@ -406,6 +408,130 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /members/{memberId}/invite:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    delete:
+      operationId: revokeInvite
+      summary: Revoke a pending invitation
+      description: |
+        Withdraws a Pending member's invitation (UC-OAM-06). The member becomes Revoked —
+        kept in the list for the audit history — and their invite link stops working. Refused
+        with 409 when the member is not pending or the invitation was already accepted. Only
+        the owner and HR administrators may do this.
+      tags:
+        - members
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The member, status Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /members/{memberId}/invite/resend:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      operationId: resendInvite
+      summary: Re-send a pending invitation
+      description: |
+        Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-05); the
+        member's 7-day approval window restarts. The invitation email is sent after the change
+        is saved: a failed email leaves the invitation in place, to resend again. Only the owner
+        and HR administrators may do this.
+      tags:
+        - members
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The member, still Pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /invites/{token}:
+    parameters:
+      - $ref: '#/components/parameters/InviteToken'
+    get:
+      operationId: getInvite
+      summary: Look up an invitation link
+      description: |
+        What an invited person sees before accepting (UC-OAM-05): the company, the invited
+        email and role, and whether the invitation has expired. The link is public but works
+        only once. Unknown, used and revoked tokens answer 404, so a dead link is never
+        distinguishable from a wrong one; an expired one answers 200 with expired set.
+      tags:
+        - invites
+      security: []
+      responses:
+        '200':
+          description: The invitation's public details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteInfo'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /invites/{token}/accept:
+    parameters:
+      - $ref: '#/components/parameters/InviteToken'
+    post:
+      operationId: acceptInvite
+      summary: Accept an invitation
+      description: |
+        Marks the one-time token used and sets the new member's name (UC-OAM-05). The member
+        stays Pending until the owner approves them. A password, when sent, is stored as the
+        member's sign-in credential. Unknown, used and revoked tokens answer 404; an expired
+        one answers 409.
+      tags:
+        - invites
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptInviteRequest'
+      responses:
+        '200':
+          description: The member, status Pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /members/{memberId}/role:
     parameters:
       - $ref: '#/components/parameters/MemberId'
@@ -677,7 +803,8 @@ components:
         - Pending
         - Active
         - Deactivated
-      description: Pending until approved; Deactivated members cannot sign in.
+        - Revoked
+      description: Pending until approved; Deactivated members cannot sign in; Revoked is a withdrawn invitation, kept for the audit history.
       examples:
         - Pending
     Member:
@@ -959,6 +1086,52 @@ components:
             - casey@example.com
         role:
           $ref: '#/components/schemas/MemberRole'
+    InviteInfo:
+      title: InviteInfo
+      type: object
+      required:
+        - organization
+        - email
+        - role
+        - expired
+      properties:
+        organization:
+          type: string
+          description: Name of the inviting company.
+          examples:
+            - INVEX Foods (demo)
+        email:
+          type: string
+          format: email
+          description: The invited email address.
+          examples:
+            - casey@example.com
+        role:
+          $ref: '#/components/schemas/MemberRole'
+        expired:
+          type: boolean
+          description: Whether the invitation has expired (UC-OAM-05, 7 days).
+          examples:
+            - false
+    AcceptInviteRequest:
+      title: AcceptInviteRequest
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Full name of the person accepting.
+          examples:
+            - Casey Brown
+        password:
+          type: string
+          description: Sign-in password to set on accepting; sent only where password sign-in is used.
+          examples:
+            - correct-horse-battery-staple
     ChangeRoleRequest:
       title: ChangeRoleRequest
       type: object
@@ -1145,3 +1318,13 @@ components:
         minLength: 1
         maxLength: 64
       example: m-5
+    InviteToken:
+      name: token
+      in: path
+      required: true
+      description: One-time invite token from the invitation link.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      example: 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw

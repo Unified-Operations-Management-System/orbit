@@ -25,27 +25,42 @@ import (
 type testAPI struct {
 	t       *testing.T
 	handler http.Handler
+	mailer  *captureMailer
+	clock   *fixedClock
 }
 
-// noopMailer stands in for the invitation email sender: every invite below
-// fails before a message would be sent.
-type noopMailer struct{}
+// captureMailer stands in for the invitation email sender, recording the plain
+// one-time tokens of every invitation sent.
+type captureMailer struct{ tokens []string }
 
-func (noopMailer) SendInvite(context.Context, domain.Member) error { return nil }
+func (m *captureMailer) SendInvite(_ context.Context, _ domain.Member, token string) error {
+	m.tokens = append(m.tokens, token)
+	return nil
+}
+
+// fixedClock is a Clock the tests move forward themselves.
+type fixedClock struct{ now time.Time }
+
+func (c *fixedClock) Now() time.Time { return c.now }
 
 func newTestAPI(t *testing.T) *testAPI {
 	t.Helper()
 	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	members := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
 	auth := infra.NewDevAuthenticator(members, infra.DemoOrg)
+	mailer := &captureMailer{}
+	clock := &fixedClock{now: now}
 	svc := app.NewMemberService(app.Deps{
 		Members:     members,
 		Permissions: infra.NewMemoryPermissionRepository(),
 		Audit:       &infra.MemoryAuditLog{},
 		Tx:          app.NoTx{},
-		Mailer:      noopMailer{},
-		Clock:       app.SystemClock{},
+		Mailer:      mailer,
+		Clock:       clock,
 		NewID:       infra.NewIDGenerator(),
+		Invites:     infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
+		NewToken:    infra.NewInviteTokenGenerator(),
+		Credentials: app.NoopCredentialSetter{},
 	})
 	authSvc := app.NewAuthService(app.AuthDeps{
 		Members:     members,
@@ -82,7 +97,7 @@ func newTestAPI(t *testing.T) *testAPI {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &testAPI{t: t, handler: httpx.RequestValidator(spec)(Authenticate(auth)(api))}
+	return &testAPI{t: t, handler: httpx.RequestValidator(spec)(Authenticate(auth)(api)), mailer: mailer, clock: clock}
 }
 
 func (a *testAPI) do(method, path, token string, body any) (int, []byte) {
@@ -180,5 +195,181 @@ func TestListMembersAsOwnerSucceeds(t *testing.T) {
 	}
 	if len(members) != 6 {
 		t.Fatalf("owner sees %d members, want the 6 seeded: %s", len(members), body)
+	}
+}
+
+// inviteMember posts a fresh invitation as the owner and returns the new member's
+// ID and the plain invite token the mailer captured.
+func (a *testAPI) inviteMember(t *testing.T) (string, string) {
+	t.Helper()
+	code, body := a.do(http.MethodPost, "/members", "dev:owner",
+		map[string]any{"name": "Dana Fox", "email": "dana@example.com", "role": "Employee"})
+	if code != http.StatusCreated {
+		t.Fatalf("POST /members: got %d, want 201: %s", code, body)
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	return m.Id, a.mailer.tokens[len(a.mailer.tokens)-1]
+}
+
+// RevokeInvite as the owner: the member turns Revoked.
+func TestRevokeInviteEndpoint(t *testing.T) {
+	a := newTestAPI(t)
+	id, _ := a.inviteMember(t)
+
+	code, body := a.do(http.MethodDelete, "/members/"+id+"/invite", "dev:owner", nil)
+	if code != http.StatusOK {
+		t.Fatalf("DELETE /members/%s/invite: got %d, want 200: %s", id, code, body)
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	if m.Status != oapi.Revoked {
+		t.Fatalf("status = %q, want Revoked", m.Status)
+	}
+}
+
+// RevokeInvite as an employee: the permission matrix denies the action → 403.
+func TestRevokeInviteAsEmployeeIsForbidden(t *testing.T) {
+	a := newTestAPI(t)
+	id, _ := a.inviteMember(t)
+
+	if code, body := a.do(http.MethodDelete, "/members/"+id+"/invite", "dev:employee", nil); code != http.StatusForbidden {
+		t.Fatalf("DELETE invite as employee: got %d, want 403: %s", code, body)
+	}
+}
+
+// RevokeInvite of an Active member: domain.ErrInvalidTransition → 409.
+func TestRevokeActiveMemberIsConflict(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, body := a.do(http.MethodDelete, "/members/m-3/invite", "dev:owner", nil); code != http.StatusConflict {
+		t.Fatalf("DELETE invite of an active member: got %d, want 409: %s", code, body)
+	}
+}
+
+// RevokeInvite of an unknown member: domain.ErrNotFound → 404.
+func TestRevokeUnknownMemberIsNotFound(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, body := a.do(http.MethodDelete, "/members/m-nope/invite", "dev:owner", nil); code != http.StatusNotFound {
+		t.Fatalf("DELETE invite of an unknown member: got %d, want 404: %s", code, body)
+	}
+}
+
+// ResendInvite issues a fresh token and answers the still-Pending member.
+func TestResendInviteEndpoint(t *testing.T) {
+	a := newTestAPI(t)
+	id, old := a.inviteMember(t)
+
+	code, body := a.do(http.MethodPost, "/members/"+id+"/invite/resend", "dev:hr-admin", nil)
+	if code != http.StatusOK {
+		t.Fatalf("POST resend: got %d, want 200: %s", code, body)
+	}
+	if fresh := a.mailer.tokens[len(a.mailer.tokens)-1]; fresh == old {
+		t.Fatal("resend issued the same token again")
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	if m.Status != oapi.Pending {
+		t.Fatalf("status = %q, want Pending", m.Status)
+	}
+}
+
+// ResendInvite of an Active member: domain.ErrInvalidTransition → 409.
+func TestResendActiveMemberIsConflict(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, body := a.do(http.MethodPost, "/members/m-3/invite/resend", "dev:owner", nil); code != http.StatusConflict {
+		t.Fatalf("POST resend of an active member: got %d, want 409: %s", code, body)
+	}
+}
+
+// The public invite link, end to end: look it up anonymously, accept it, and the
+// token is dead afterwards (UC-OAM-05). Unknown and used tokens answer 404, an
+// expired one answers 200 with expired set but refuses accepting with 409.
+func TestInviteLinkLifecycle(t *testing.T) {
+	a := newTestAPI(t)
+	id, token := a.inviteMember(t)
+
+	code, body := a.do(http.MethodGet, "/invites/"+token, "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /invites/%s: got %d, want 200: %s", token, code, body)
+	}
+	var info oapi.InviteInfo
+	if err := json.Unmarshal(body, &info); err != nil {
+		t.Fatalf("decode invite info: %v\nbody: %s", err, body)
+	}
+	if info.Organization != "INVEX Foods (demo)" || string(info.Email) != "dana@example.com" || info.Role != oapi.Employee || info.Expired {
+		t.Fatalf("invite info = %+v, want the demo company, dana, Employee, not expired", info)
+	}
+
+	code, body = a.do(http.MethodPost, "/invites/"+token+"/accept", "", map[string]any{"name": "Dana Fox", "password": "correct-horse-battery-staple"})
+	if code != http.StatusOK {
+		t.Fatalf("POST accept: got %d, want 200: %s", code, body)
+	}
+	var m oapi.Member
+	if err := json.Unmarshal(body, &m); err != nil {
+		t.Fatalf("decode member: %v\nbody: %s", err, body)
+	}
+	if m.Id != id || m.Status != oapi.Pending || m.Name != "Dana Fox" {
+		t.Fatalf("member = %+v, want the invited one, named, still Pending", m)
+	}
+
+	// A used token answers like an unknown one.
+	if code, _ := a.do(http.MethodGet, "/invites/"+token, "", nil); code != http.StatusNotFound {
+		t.Fatalf("GET a used link: got %d, want 404", code)
+	}
+	if code, _ := a.do(http.MethodPost, "/invites/"+token+"/accept", "", map[string]any{"name": "Dana Again"}); code != http.StatusNotFound {
+		t.Fatalf("POST accept a used link: got %d, want 404", code)
+	}
+}
+
+// A token nobody ever issued answers 404 for both public operations.
+func TestUnknownInviteLinkIsNotFound(t *testing.T) {
+	a := newTestAPI(t)
+
+	if code, _ := a.do(http.MethodGet, "/invites/no-such-token", "", nil); code != http.StatusNotFound {
+		t.Fatalf("GET an unknown link: got %d, want 404", code)
+	}
+	if code, _ := a.do(http.MethodPost, "/invites/no-such-token/accept", "", map[string]any{"name": "Dana Fox"}); code != http.StatusNotFound {
+		t.Fatalf("POST accept an unknown link: got %d, want 404", code)
+	}
+}
+
+// An expired invitation is still shown (expired: true) but accepting refuses with 409.
+func TestExpiredInviteLink(t *testing.T) {
+	a := newTestAPI(t)
+	_, token := a.inviteMember(t)
+	a.clock.now = a.clock.now.Add(8 * 24 * time.Hour)
+
+	code, body := a.do(http.MethodGet, "/invites/"+token, "", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET an expired link: got %d, want 200: %s", code, body)
+	}
+	var info oapi.InviteInfo
+	if err := json.Unmarshal(body, &info); err != nil {
+		t.Fatalf("decode invite info: %v\nbody: %s", err, body)
+	}
+	if !info.Expired {
+		t.Fatalf("expired = false, want true: %s", body)
+	}
+	if code, _ := a.do(http.MethodPost, "/invites/"+token+"/accept", "", map[string]any{"name": "Dana Fox"}); code != http.StatusConflict {
+		t.Fatalf("POST accept an expired link: got %d, want 409", code)
+	}
+}
+
+// Accepting with a name the domain rejects: domain.ValidationError → 422.
+func TestAcceptInviteWithInvalidNameIsUnprocessable(t *testing.T) {
+	a := newTestAPI(t)
+	_, token := a.inviteMember(t)
+
+	if code, body := a.do(http.MethodPost, "/invites/"+token+"/accept", "", map[string]any{"name": "  "}); code != http.StatusUnprocessableEntity {
+		t.Fatalf("POST accept with a blank name: got %d, want 422: %s", code, body)
 	}
 }

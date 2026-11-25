@@ -264,3 +264,27 @@ func TestAuthPolicyUseCase(t *testing.T) {
 		t.Fatalf("invalid policy: got %v, want ValidationError", err)
 	}
 }
+
+// SetPassword backs invite acceptance: the new password signs in, the old one
+// stops working, and a short password is refused without touching the store.
+func TestSetPassword(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+
+	if err := f.svc.SetPassword(ctx, "m-1", "short"); err == nil {
+		t.Fatal("SetPassword accepted a 5-character password")
+	}
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword)); err != nil {
+		t.Fatalf("old password stopped working after a refused change: %v", err)
+	}
+
+	if err := f.svc.SetPassword(ctx, "m-1", "correct-horse-battery"); err != nil {
+		t.Fatalf("SetPassword: %v", err)
+	}
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", "correct-horse-battery")); err != nil {
+		t.Fatalf("sign in with the new password: %v", err)
+	}
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword)); err == nil {
+		t.Fatal("old password still signs in")
+	}
+}

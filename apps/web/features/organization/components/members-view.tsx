@@ -22,11 +22,13 @@ const statusStyle: Record<MemberStatus, string> = {
   Active: "text-blue",
   Pending: "text-ink",
   Deactivated: "text-muted line-through",
+  Revoked: "text-muted line-through",
 };
 const statusShape: Record<MemberStatus, { shape: "circle" | "triangle" | "square"; color: string }> = {
   Active: { shape: "circle", color: colors.blue },
   Pending: { shape: "triangle", color: colors.yellow },
   Deactivated: { shape: "square", color: colors.muted },
+  Revoked: { shape: "square", color: colors.muted },
 };
 
 // First field error, else the problem's detail.

@@ -1,0 +1,15 @@
+title: AcceptInviteRequest
+type: object
+additionalProperties: false
+required: [name]
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Full name of the person accepting.
+    examples: [Casey Brown]
+  password:
+    type: string
+    description: Sign-in password to set on accepting; sent only where password sign-in is used.
+    examples: [correct-horse-battery-staple]

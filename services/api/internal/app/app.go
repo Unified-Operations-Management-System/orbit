@@ -31,15 +31,6 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 	if env == db.Dev {
 		auth = infra.NewChainAuthenticator(sessionAuth, infra.NewDevAuthenticator(members, infra.DemoOrg))
 	}
-	memberService := oam.NewMemberService(oam.Deps{
-		Members:     members,
-		Permissions: infra.NewSQLitePermissionRepository(conn),
-		Audit:       infra.NewSQLiteAuditLog(conn),
-		Tx:          infra.SQLiteTx{DB: conn},
-		Mailer:      infra.NewLogMailer(slog.Default()),
-		Clock:       clock,
-		NewID:       infra.NewIDGenerator(),
-	})
 	authService := oam.NewAuthService(oam.AuthDeps{
 		Members:     members,
 		Credentials: infra.NewSQLiteCredentialStore(conn),
@@ -52,6 +43,18 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		Clock:       clock,
 		NewID:       infra.NewIDGenerator(),
 		Org:         infra.DemoOrg,
+	})
+	memberService := oam.NewMemberService(oam.Deps{
+		Members:     members,
+		Permissions: infra.NewSQLitePermissionRepository(conn),
+		Audit:       infra.NewSQLiteAuditLog(conn),
+		Tx:          infra.SQLiteTx{DB: conn},
+		Mailer:      infra.NewLogMailer(slog.Default()),
+		Clock:       clock,
+		NewID:       infra.NewIDGenerator(),
+		Invites:     infra.NewSQLiteInviteRepository(conn),
+		NewToken:    infra.NewInviteTokenGenerator(),
+		Credentials: authService,
 	})
 
 	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, authService), nil, oapi.StrictHTTPServerOptions{

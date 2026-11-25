@@ -9,8 +9,40 @@ import (
 
 // Mailer delivers invitation emails.
 type Mailer interface {
-	SendInvite(ctx context.Context, m domain.Member) error
+	SendInvite(ctx context.Context, m domain.Member, token string) error
 }
+
+// InviteTokenGenerator returns a new one-time invite token: 32 random bytes,
+// base64url-encoded. The plain token goes into the invitation email; only its
+// SHA-256 hash (domain.HashInviteToken) is stored.
+type InviteTokenGenerator func() string
+
+// CredentialSetter stores a member's sign-in credential. AcceptInvite calls it
+// only when the accept request carries a password; the password sign-in feature
+// (built separately) supplies the real implementation.
+type CredentialSetter interface {
+	SetPassword(ctx context.Context, memberID domain.MemberID, plain string) error
+}
+
+// NoopCredentialSetter forgets every password: the placeholder until password
+// sign-in lands.
+type NoopCredentialSetter struct{}
+
+var _ CredentialSetter = NoopCredentialSetter{}
+
+// SetPassword does nothing.
+func (NoopCredentialSetter) SetPassword(context.Context, domain.MemberID, string) error { return nil }
+
+// MailError reports that an invitation email could not be delivered after the
+// invitation itself was saved (UC-OAM-05). The invitation stays valid; a resend
+// retries the email.
+type MailError struct{ Err error }
+
+// Error renders the failure.
+func (e *MailError) Error() string { return "send invitation email: " + e.Err.Error() }
+
+// Unwrap returns the underlying mailer error.
+func (e *MailError) Unwrap() error { return e.Err }
 
 // Clock supplies the current time; tests substitute a fake.
 type Clock interface {

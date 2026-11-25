@@ -148,6 +148,25 @@ func (s *AuthService) SignIn(ctx context.Context, in SignInInput) (string, domai
 	return token, session, member, nil
 }
 
+// SetPassword hashes plain and stores it as the member's password. It backs
+// the CredentialSetter port, so accepting an invite with a password lets the
+// member sign in once approved.
+func (s *AuthService) SetPassword(ctx context.Context, member domain.MemberID, plain string) error {
+	if len(plain) < MinPasswordLength {
+		return domain.ValidationError{Field: "password", Message: "must be at least 8 characters"}
+	}
+	hash, err := s.hasher.Hash(plain)
+	if err != nil {
+		return err
+	}
+	return s.credentials.SetPasswordHash(ctx, member, hash)
+}
+
+// MinPasswordLength is the shortest password SetPassword accepts.
+const MinPasswordLength = 8
+
+var _ CredentialSetter = (*AuthService)(nil)
+
 // SignOut revokes the session behind token. An absent, unknown or already ended
 // session is a no-op, so signing out twice is safe.
 func (s *AuthService) SignOut(ctx context.Context, token string) error {

@@ -270,6 +270,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/{memberId}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a pending invitation
+         * @description Withdraws a Pending member's invitation (UC-OAM-06). The member becomes Revoked —
+         *     kept in the list for the audit history — and their invite link stops working. Refused
+         *     with 409 when the member is not pending or the invitation was already accepted. Only
+         *     the owner and HR administrators may do this.
+         */
+        delete: operations["revokeInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}/invite/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-send a pending invitation
+         * @description Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-05); the
+         *     member's 7-day approval window restarts. The invitation email is sent after the change
+         *     is saved: a failed email leaves the invitation in place, to resend again. Only the owner
+         *     and HR administrators may do this.
+         */
+        post: operations["resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Look up an invitation link
+         * @description What an invited person sees before accepting (UC-OAM-05): the company, the invited
+         *     email and role, and whether the invitation has expired. The link is public but works
+         *     only once. Unknown, used and revoked tokens answer 404, so a dead link is never
+         *     distinguishable from a wrong one; an expired one answers 200 with expired set.
+         */
+        get: operations["getInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description Marks the one-time token used and sets the new member's name (UC-OAM-05). The member
+         *     stays Pending until the owner approves them. A password, when sent, is stored as the
+         *     member's sign-in credential. Unknown, used and revoked tokens answer 404; an expired
+         *     one answers 409.
+         */
+        post: operations["acceptInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members/{memberId}/role": {
         parameters: {
             query?: never;
@@ -441,11 +557,11 @@ export interface components {
         MemberRole: "Owner" | "Supervisor" | "Employee" | "HR Admin";
         /**
          * MemberStatus
-         * @description Pending until approved; Deactivated members cannot sign in.
+         * @description Pending until approved; Deactivated members cannot sign in; Revoked is a withdrawn invitation, kept for the audit history.
          * @example Pending
          * @enum {string}
          */
-        MemberStatus: "Pending" | "Active" | "Deactivated";
+        MemberStatus: "Pending" | "Active" | "Deactivated" | "Revoked";
         /** Member */
         Member: {
             /**
@@ -606,6 +722,39 @@ export interface components {
              */
             email: string;
             role: components["schemas"]["MemberRole"];
+        };
+        /** InviteInfo */
+        InviteInfo: {
+            /**
+             * @description Name of the inviting company.
+             * @example INVEX Foods (demo)
+             */
+            organization: string;
+            /**
+             * Format: email
+             * @description The invited email address.
+             * @example casey@example.com
+             */
+            email: string;
+            role: components["schemas"]["MemberRole"];
+            /**
+             * @description Whether the invitation has expired (UC-OAM-05, 7 days).
+             * @example false
+             */
+            expired: boolean;
+        };
+        /** AcceptInviteRequest */
+        AcceptInviteRequest: {
+            /**
+             * @description Full name of the person accepting.
+             * @example Casey Brown
+             */
+            name: string;
+            /**
+             * @description Sign-in password to set on accepting; sent only where password sign-in is used.
+             * @example correct-horse-battery-staple
+             */
+            password?: string;
         };
         /** ChangeRoleRequest */
         ChangeRoleRequest: {
@@ -780,6 +929,11 @@ export interface components {
          * @example m-5
          */
         MemberId: string;
+        /**
+         * @description One-time invite token from the invitation link.
+         * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+         */
+        InviteToken: string;
     };
     requestBodies: never;
     headers: never;
@@ -1184,6 +1338,130 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member, status Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    resendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member, still Pending. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitation's public details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteInfo"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description The member, status Pending. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];

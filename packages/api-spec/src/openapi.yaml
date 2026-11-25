@@ -21,6 +21,8 @@ tags:
     description: Sign-in session (Organization and Access Management).
   - name: members
     description: Company membership (Organization and Access Management).
+  - name: invites
+    description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
     description: The editable roles matrix (Organization and Access Management).
   - name: audit
@@ -49,6 +51,14 @@ paths:
     $ref: paths/members/approve.yaml
   /members/{memberId}/deactivate:
     $ref: paths/members/deactivate.yaml
+  /members/{memberId}/invite:
+    $ref: paths/members/invite.yaml
+  /members/{memberId}/invite/resend:
+    $ref: paths/members/invite-resend.yaml
+  /invites/{token}:
+    $ref: paths/invites/invite.yaml
+  /invites/{token}/accept:
+    $ref: paths/invites/accept.yaml
   /members/{memberId}/role:
     $ref: paths/members/role.yaml
   /permissions:
