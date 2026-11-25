@@ -1,0 +1,9 @@
+name: token
+in: path
+required: true
+description: One-time invite token from the invitation link.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 128
+example: 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw

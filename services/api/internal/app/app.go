@@ -34,6 +34,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB) (http.Handler, error) {
 		NewID:       infra.NewIDGenerator(),
 		Invites:     infra.NewSQLiteInviteRepository(conn),
 		NewToken:    infra.NewInviteTokenGenerator(),
+		Credentials: oam.NoopCredentialSetter{},
 	})
 
 	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService), nil, oapi.StrictHTTPServerOptions{

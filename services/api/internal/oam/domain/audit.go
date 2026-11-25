@@ -10,10 +10,11 @@ type AuditAction string
 
 // The recorded changes (BR-OAM-R10).
 const (
-	AuditMemberInvited      AuditAction = "member.invited"
-	AuditInviteResent       AuditAction = "member.invite.resent"
+	AuditMemberInvited       AuditAction = "member.invited"
+	AuditInviteResent        AuditAction = "member.invite.resent"
 	AuditMemberInviteRevoked AuditAction = "member.invite.revoked"
-	AuditMemberApproved     AuditAction = "member.approved"
+	AuditMemberInviteAccepted AuditAction = "member.invite.accepted"
+	AuditMemberApproved      AuditAction = "member.approved"
 	AuditMemberDeactivated  AuditAction = "member.deactivated"
 	AuditRoleChanged        AuditAction = "role.changed"
 	AuditPermissionsUpdated AuditAction = "permissions.updated"

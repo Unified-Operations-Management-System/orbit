@@ -22,15 +22,16 @@ type InviteInput struct {
 // MemberService implements the OAM use cases: sign-in session, members, roles,
 // the permission matrix and the audit history.
 type MemberService struct {
-	repo     domain.MemberRepository
-	perms    domain.PermissionRepository
-	audit    domain.AuditLog
-	tx       TxRunner
-	mailer   Mailer
-	clock    Clock
-	newID    IDGenerator
-	invites  domain.InviteRepository
-	newToken TokenGenerator
+	repo        domain.MemberRepository
+	perms       domain.PermissionRepository
+	audit       domain.AuditLog
+	tx          TxRunner
+	mailer      Mailer
+	clock       Clock
+	newID       IDGenerator
+	invites     domain.InviteRepository
+	newToken    TokenGenerator
+	credentials CredentialSetter
 }
 
 // Deps are MemberService's collaborators.
@@ -44,12 +45,13 @@ type Deps struct {
 	NewID       IDGenerator
 	Invites     domain.InviteRepository
 	NewToken    TokenGenerator
+	Credentials CredentialSetter
 }
 
 // NewMemberService wires a MemberService from its collaborators.
 func NewMemberService(d Deps) *MemberService {
 	return &MemberService{repo: d.Members, perms: d.Permissions, audit: d.Audit, tx: d.Tx, mailer: d.Mailer,
-		clock: d.Clock, newID: d.NewID, invites: d.Invites, newToken: d.NewToken}
+		clock: d.Clock, newID: d.NewID, invites: d.Invites, newToken: d.NewToken, credentials: d.Credentials}
 }
 
 // can checks p against the company's current permission matrix.
@@ -72,9 +74,15 @@ func (s *MemberService) saveAndRecord(ctx context.Context, p Principal, m domain
 }
 
 func (s *MemberService) record(ctx context.Context, p Principal, action domain.AuditAction, summary string) error {
+	return s.recordAs(ctx, p.OrgID, p.MemberID, action, summary)
+}
+
+// recordAs saves an audit entry for an actor who holds no session — the invited
+// person accepting their own invitation.
+func (s *MemberService) recordAs(ctx context.Context, org domain.OrgID, actor domain.MemberID, action domain.AuditAction, summary string) error {
 	return s.audit.Record(ctx, domain.AuditEntry{
-		ID: "a-" + strings.TrimPrefix(string(s.newID()), "m-"), OrgID: p.OrgID, At: s.clock.Now(),
-		ActorID: p.MemberID, Action: action, Summary: summary,
+		ID: "a-" + strings.TrimPrefix(string(s.newID()), "m-"), OrgID: org, At: s.clock.Now(),
+		ActorID: actor, Action: action, Summary: summary,
 	})
 }
 
@@ -253,6 +261,89 @@ func (s *MemberService) ResendInvite(ctx context.Context, p Principal, id domain
 	}
 	if err := s.mailer.SendInvite(ctx, m, token); err != nil {
 		return m, &MailError{Err: err}
+	}
+	return m, nil
+}
+
+// AcceptInput is a request to accept an invitation, as submitted by the invited
+// person (an anonymous caller).
+type AcceptInput struct {
+	Name string
+	// Password, when present, is stored as the member's sign-in credential.
+	Password *string
+}
+
+// GetInvite is what an invited person sees before accepting: the inviting
+// company, the invited email and role, and whether the invitation has expired.
+// An unknown, used or revoked token yields ErrNotFound — a dead link is never
+// distinguishable from a wrong one (UC-OAM-05).
+func (s *MemberService) GetInvite(ctx context.Context, token string) (domain.InviteSummary, error) {
+	inv, err := s.invites.GetByTokenHash(ctx, domain.HashToken(token))
+	if err != nil {
+		return domain.InviteSummary{}, err
+	}
+	if inv.UsedAt != nil || inv.RevokedAt != nil {
+		return domain.InviteSummary{}, domain.ErrNotFound
+	}
+	m, err := s.repo.GetByID(ctx, inv.OrgID, inv.MemberID)
+	if err != nil {
+		return domain.InviteSummary{}, err
+	}
+	orgName, err := s.invites.OrgName(ctx, inv.OrgID)
+	if err != nil {
+		return domain.InviteSummary{}, err
+	}
+	return domain.InviteSummary{
+		Organization: orgName,
+		Email:        m.Email,
+		Role:         m.Role,
+		Expired:      inv.Expired(s.clock.Now()),
+	}, nil
+}
+
+// AcceptInvite marks a one-time invite token used and sets the member's name
+// (UC-OAM-05). The membership stays Pending for owner approval (ApproveMember).
+// An unknown, used or revoked token yields ErrNotFound — a dead link is never
+// distinguishable from a wrong one — an expired one ErrInviteExpired. A request
+// that carries a password stores it through the CredentialSetter.
+func (s *MemberService) AcceptInvite(ctx context.Context, token string, in AcceptInput) (domain.Member, error) {
+	var m domain.Member
+	err := s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		inv, err := s.invites.GetByTokenHash(ctx, domain.HashToken(token))
+		if err != nil {
+			return err
+		}
+		// A used or revoked token answers "not found" like an unknown one.
+		if inv.UsedAt != nil || inv.RevokedAt != nil {
+			return domain.ErrNotFound
+		}
+		now := s.clock.Now()
+		if err := inv.Use(now); err != nil {
+			return err
+		}
+		m, err = s.repo.GetByID(ctx, inv.OrgID, inv.MemberID)
+		if err != nil {
+			return err
+		}
+		if err := m.SetName(in.Name); err != nil {
+			return err
+		}
+		if err := s.repo.Save(ctx, m); err != nil {
+			return err
+		}
+		if err := s.invites.Save(ctx, inv); err != nil {
+			return err
+		}
+		if err := s.recordAs(ctx, inv.OrgID, inv.MemberID, domain.AuditMemberInviteAccepted, "Accepted the invitation"); err != nil {
+			return err
+		}
+		if in.Password != nil {
+			return s.credentials.SetPassword(ctx, m.ID, *in.Password)
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Member{}, err
 	}
 	return m, nil
 }

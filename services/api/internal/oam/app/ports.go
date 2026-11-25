@@ -17,6 +17,22 @@ type Mailer interface {
 // SHA-256 hash (domain.HashToken) is stored.
 type TokenGenerator func() string
 
+// CredentialSetter stores a member's sign-in credential. AcceptInvite calls it
+// only when the accept request carries a password; the password sign-in feature
+// (built separately) supplies the real implementation.
+type CredentialSetter interface {
+	SetPassword(ctx context.Context, memberID domain.MemberID, plain string) error
+}
+
+// NoopCredentialSetter forgets every password: the placeholder until password
+// sign-in lands.
+type NoopCredentialSetter struct{}
+
+var _ CredentialSetter = NoopCredentialSetter{}
+
+// SetPassword does nothing.
+func (NoopCredentialSetter) SetPassword(context.Context, domain.MemberID, string) error { return nil }
+
 // MailError reports that an invitation email could not be delivered after the
 // invitation itself was saved (UC-OAM-05). The invitation stays valid; a resend
 // retries the email.
