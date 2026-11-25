@@ -67,6 +67,8 @@ func newTestAPI(t *testing.T) *testAPI {
 		Credentials: infra.NewMemoryCredentialStore(),
 		Sessions:    infra.NewMemorySessionStore(),
 		Policies:    infra.NewMemoryPolicyStore(),
+		Badges:      infra.NewMemoryBadgeStore(infra.DemoOrg),
+		Devices:     infra.NewMemoryKioskDeviceStore(),
 		Audit:       &infra.MemoryAuditLog{},
 		Tx:          app.NoTx{},
 		Hasher:      infra.NewBcryptHasher(infra.BcryptCost),

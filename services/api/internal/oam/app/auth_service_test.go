@@ -33,6 +33,8 @@ type authFixture struct {
 	credentials *infra.MemoryCredentialStore
 	sessions    *infra.MemorySessionStore
 	policies    *infra.MemoryPolicyStore
+	badges      *infra.MemoryBadgeStore
+	devices     *infra.MemoryKioskDeviceStore
 	audit       *infra.MemoryAuditLog
 }
 
@@ -53,16 +55,19 @@ func newAuthFixture(t *testing.T) *authFixture {
 	}
 	sessions := infra.NewMemorySessionStore()
 	policies := infra.NewMemoryPolicyStore()
+	badges := infra.NewMemoryBadgeStore(infra.DemoOrg)
+	devices := infra.NewMemoryKioskDeviceStore()
 	audit := &infra.MemoryAuditLog{}
 	clock := &fakeClock{now: now}
 	svc := app.NewAuthService(app.AuthDeps{
 		Members: members, Credentials: credentials, Sessions: sessions, Policies: policies,
+		Badges: badges, Devices: devices,
 		Audit: audit, Tx: app.NoTx{}, Hasher: plainHasher{}, Tokens: &fixedTokens{},
 		Clock: clock, NewID: func() domain.MemberID { return "m-audit" }, Org: infra.DemoOrg,
 	})
 	return &authFixture{
 		svc: svc, clock: clock, members: members, credentials: credentials,
-		sessions: sessions, policies: policies, audit: audit,
+		sessions: sessions, policies: policies, badges: badges, devices: devices, audit: audit,
 	}
 }
 
@@ -225,8 +230,219 @@ func TestMethodsForDoesNotRevealMembers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("MethodsFor(%q): %v", email, err)
 		}
-		if len(methods) != 1 || methods[0] != domain.AuthMethodPassword {
-			t.Fatalf("MethodsFor(%q) = %v, want [password]", email, methods)
+		if len(methods) != 3 || methods[0] != domain.AuthMethodPassword {
+			t.Fatalf("MethodsFor(%q) = %v, want password and both badge readers", email, methods)
+		}
+	}
+}
+
+func TestBadgeAndKioskUseCases(t *testing.T) {
+	ctx := context.Background()
+
+	issue := func(t *testing.T, f *authFixture, member domain.MemberID) (string, string) {
+		t.Helper()
+		owner := principalFor(t, f.members, "m-1")
+		badge, err := f.svc.IssueBadge(ctx, owner, member, "1234")
+		if err != nil {
+			t.Fatalf("IssueBadge: %v", err)
+		}
+		device, err := f.svc.RegisterKioskDevice(ctx, owner, "Line 1 tablet")
+		if err != nil {
+			t.Fatalf("RegisterKioskDevice: %v", err)
+		}
+		return badge.Code, device.Token
+	}
+	badgeIn := func(method, code, pin, kiosk string) app.SignInInput {
+		return app.SignInInput{Method: method, BadgeCode: code, PIN: pin, KioskDevice: kiosk}
+	}
+
+	t.Run("qr badge and PIN", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+		token, session, member, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk))
+		if err != nil || token == "" || member.ID != "m-3" || session.Method != domain.AuthMethodBadgeQR {
+			t.Fatalf("badge sign-in = %q %+v %+v %v", token, session, member, err)
+		}
+		if !session.ExpiresAt.Equal(f.clock.now.Add(domain.DefaultSessionTTLMinutes * time.Minute)) {
+			t.Fatalf("badge session expires at %v", session.ExpiresAt)
+		}
+	})
+
+	t.Run("wrong PIN", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "9999", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("got %v, want ErrSignInFailed", err)
+		}
+	})
+
+	t.Run("lockout after five and unlock after 15 minutes", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+		for i := 0; i < domain.MaxPinFailures; i++ {
+			if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "9999", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+				t.Fatalf("failure %d: got %v", i+1, err)
+			}
+		}
+		// Even the right PIN is refused while locked.
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("while locked: got %v, want ErrSignInFailed", err)
+		}
+		f.clock.now = f.clock.now.Add(domain.PinLockDuration)
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); err != nil {
+			t.Fatalf("after the lock: %v", err)
+		}
+	})
+
+	t.Run("NFC normalisation", func(t *testing.T) {
+		f := newAuthFixture(t)
+		_, kiosk := issue(t, f, "m-3")
+		owner := principalFor(t, f.members, "m-1")
+		if _, err := f.svc.SetBadgeNFC(ctx, owner, "m-3", "04:A1:B2:C3:D4"); err != nil {
+			t.Fatalf("SetBadgeNFC: %v", err)
+		}
+		in := app.SignInInput{Method: "badge_nfc", NFCUID: "04:a1:b2:c3:d4", PIN: "1234", KioskDevice: kiosk}
+		if _, _, member, err := f.svc.SignIn(ctx, in); err != nil || member.ID != "m-3" {
+			t.Fatalf("NFC sign-in = %+v, %v", member, err)
+		}
+		if _, err := f.svc.IssueBadge(ctx, owner, "m-4", "1234"); err != nil {
+			t.Fatal(err)
+		}
+		var ve domain.ValidationError
+		if _, err := f.svc.SetBadgeNFC(ctx, owner, "m-4", "04A1B2C3D4"); !errors.As(err, &ve) || ve.Field != "uid" {
+			t.Fatalf("reusing a tag: got %v, want ValidationError{uid}", err)
+		}
+	})
+
+	t.Run("missing kiosk", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, _ := issue(t, f, "m-3")
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", "")); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("got %v, want ErrSignInFailed", err)
+		}
+	})
+
+	t.Run("invalid kiosk", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, _ := issue(t, f, "m-3")
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", "not-a-token")); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("got %v, want ErrSignInFailed", err)
+		}
+	})
+
+	t.Run("revoked kiosk", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+		owner := principalFor(t, f.members, "m-1")
+		devices, err := f.svc.ListKioskDevices(ctx, owner)
+		if err != nil || len(devices) != 1 {
+			t.Fatalf("ListKioskDevices = %+v, %v", devices, err)
+		}
+		if _, err := f.svc.RevokeKioskDevice(ctx, owner, devices[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("got %v, want ErrSignInFailed", err)
+		}
+	})
+
+	t.Run("revoked badge", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+		owner := principalFor(t, f.members, "m-1")
+		if _, err := f.svc.RevokeBadge(ctx, owner, "m-3"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("got %v, want ErrSignInFailed", err)
+		}
+	})
+
+	t.Run("method disabled for role", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+		owner := principalFor(t, f.members, "m-1")
+		policy, err := f.svc.GetPolicy(ctx, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		policy.Methods[domain.RoleEmployee] = []domain.AuthMethod{domain.AuthMethodPassword}
+		if _, err := f.svc.UpdatePolicy(ctx, owner, policy); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("got %v, want ErrSignInFailed", err)
+		}
+	})
+
+	t.Run("rotation invalidates the old code", func(t *testing.T) {
+		f := newAuthFixture(t)
+		oldCode, kiosk := issue(t, f, "m-3")
+		owner := principalFor(t, f.members, "m-1")
+		rotated, err := f.svc.IssueBadge(ctx, owner, "m-3", "4321")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rotated.Code == oldCode {
+			t.Fatal("rotation reused the old code")
+		}
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", oldCode, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("old code: got %v, want ErrSignInFailed", err)
+		}
+		if _, _, member, err := f.svc.SignIn(ctx, badgeIn("badge_qr", rotated.Code, "4321", kiosk)); err != nil || member.ID != "m-3" {
+			t.Fatalf("new code = %+v, %v", member, err)
+		}
+	})
+
+	t.Run("badge management permissions", func(t *testing.T) {
+		f := newAuthFixture(t)
+		supervisor := principalFor(t, f.members, "m-2")
+		if _, err := f.svc.IssueBadge(ctx, supervisor, "m-3", "1234"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("supervisor issues badge: got %v", err)
+		}
+		owner := principalFor(t, f.members, "m-1")
+		var ve domain.ValidationError
+		if _, err := f.svc.IssueBadge(ctx, owner, "m-3", "12"); !errors.As(err, &ve) {
+			t.Fatalf("short PIN: got %v", err)
+		}
+		if _, err := f.svc.RegisterKioskDevice(ctx, supervisor, "Tablet"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("supervisor registers kiosk: got %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, owner, "m-3"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("revoking a badge that was never issued: got %v", err)
+		}
+	})
+}
+
+func TestBadgeAndKioskAreAudited(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+	owner := principalFor(t, f.members, "m-1")
+
+	if _, err := f.svc.IssueBadge(ctx, owner, "m-3", "1234"); err != nil {
+		t.Fatal(err)
+	}
+	device, err := f.svc.RegisterKioskDevice(ctx, owner, "Line 1 tablet")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.RevokeBadge(ctx, owner, "m-3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.RevokeKioskDevice(ctx, owner, device.Device.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	seen := map[domain.AuditAction]bool{}
+	for _, e := range f.audit.Entries {
+		seen[e.Action] = true
+	}
+	for _, want := range []domain.AuditAction{
+		domain.AuditBadgeIssued, domain.AuditBadgeRevoked,
+		domain.AuditKioskDeviceRegistered, domain.AuditKioskDeviceRevoked,
+	} {
+		if !seen[want] {
+			t.Errorf("audit missing %s: %+v", want, f.audit.Entries)
 		}
 	}
 }
@@ -245,12 +461,12 @@ func TestAuthPolicyUseCase(t *testing.T) {
 		t.Fatalf("GetPolicy = %+v, %v", policy, err)
 	}
 
-	policy.Methods[domain.RoleEmployee] = append(policy.Methods[domain.RoleEmployee], domain.AuthMethodBadgeQR)
+	policy.Methods[domain.RoleSupervisor] = append(policy.Methods[domain.RoleSupervisor], domain.AuthMethodBadgeQR)
 	if _, err := f.svc.UpdatePolicy(ctx, employee, policy); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("employee updates policy: got %v, want ErrForbidden", err)
 	}
 	updated, err := f.svc.UpdatePolicy(ctx, owner, policy)
-	if err != nil || !updated.Allowed(domain.RoleEmployee, domain.AuthMethodBadgeQR) {
+	if err != nil || !updated.Allowed(domain.RoleSupervisor, domain.AuthMethodBadgeQR) {
 		t.Fatalf("UpdatePolicy = %+v, %v", updated, err)
 	}
 	if got := f.audit.Entries[len(f.audit.Entries)-1]; got.Action != domain.AuditAuthPolicyUpdated || got.ActorID != "m-1" {
