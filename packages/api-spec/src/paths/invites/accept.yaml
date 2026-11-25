@@ -5,7 +5,7 @@ post:
   operationId: acceptInvite
   summary: Accept an invitation
   description: |
-    Marks the one-time token used and sets the new member's name (UC-OAM-05). The member
+    Marks the one-time token used and sets the new member's name (UC-OAM-10). The member
     stays Pending until the owner approves them. A password, when sent, is stored as the
     member's sign-in credential. Unknown, used and revoked tokens answer 404; an expired
     one answers 409.

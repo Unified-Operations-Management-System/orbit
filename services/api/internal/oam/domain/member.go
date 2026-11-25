@@ -174,7 +174,7 @@ func (m *Member) Deactivate() error {
 	}
 }
 
-// Revoke withdraws a Pending invitation (UC-OAM-06). The membership stays in the
+// Revoke withdraws a Pending invitation (UC-OAM-11). The membership stays in the
 // list with status Revoked for the audit history; any other status yields
 // ErrInvalidTransition. The caller makes sure the invited person never accepted
 // (no used invite token) — accepting also keeps the member Pending.

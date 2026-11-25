@@ -241,7 +241,7 @@ func (s *Server) ListAuditEntries(ctx context.Context, req oapi.ListAuditEntries
 	return out, nil
 }
 
-// RevokeInvite withdraws a pending invitation (UC-OAM-06).
+// RevokeInvite withdraws a pending invitation (UC-OAM-11).
 func (s *Server) RevokeInvite(ctx context.Context, req oapi.RevokeInviteRequestObject) (oapi.RevokeInviteResponseObject, error) {
 	p, ok := PrincipalFrom(ctx)
 	if !ok {
@@ -262,7 +262,7 @@ func (s *Server) RevokeInvite(ctx context.Context, req oapi.RevokeInviteRequestO
 	}
 }
 
-// ResendInvite issues a fresh invite token and re-sends the email (UC-OAM-05).
+// ResendInvite issues a fresh invite token and re-sends the email (UC-OAM-11).
 func (s *Server) ResendInvite(ctx context.Context, req oapi.ResendInviteRequestObject) (oapi.ResendInviteResponseObject, error) {
 	p, ok := PrincipalFrom(ctx)
 	if !ok {

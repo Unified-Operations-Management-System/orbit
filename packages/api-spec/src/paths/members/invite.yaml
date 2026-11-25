@@ -5,7 +5,7 @@ delete:
   operationId: revokeInvite
   summary: Revoke a pending invitation
   description: |
-    Withdraws a Pending member's invitation (UC-OAM-06). The member becomes Revoked —
+    Withdraws a Pending member's invitation (UC-OAM-11). The member becomes Revoked —
     kept in the list for the audit history — and their invite link stops working. Refused
     with 409 when the member is not pending or the invitation was already accepted. Only
     the owner and HR administrators may do this.

@@ -15,5 +15,5 @@ properties:
     $ref: MemberRole.yaml
   expired:
     type: boolean
-    description: Whether the invitation has expired (UC-OAM-05, 7 days).
+    description: Whether the invitation has expired (UC-OAM-10, 7 days).
     examples: [false]

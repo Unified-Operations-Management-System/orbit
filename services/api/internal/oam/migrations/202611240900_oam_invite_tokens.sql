@@ -1,4 +1,4 @@
--- One-time invite tokens (UC-OAM-01, UC-OAM-05, UC-OAM-06) and the Revoked
+-- One-time invite tokens (UC-OAM-01, UC-OAM-10, UC-OAM-11) and the Revoked
 -- membership status: a withdrawn invitation stays listed for the audit history.
 -- Times are UTC RFC 3339 text, e.g. 2026-11-24T17:00:00Z.
 
@@ -53,7 +53,7 @@ CREATE INDEX members_by_org ON members (org_id, invited_at);
 
 -- The invitation email carries the plain token; only its SHA-256 hash is stored,
 -- so a leaked database leaks no usable links. A token stops working when it is
--- used, revoked or expired (UC-OAM-05: a resend issues a fresh token).
+-- used, revoked or expired (UC-OAM-11: a resend issues a fresh token).
 CREATE TABLE oam_invites (
     id         TEXT PRIMARY KEY,
     org_id     TEXT NOT NULL REFERENCES organizations (id),

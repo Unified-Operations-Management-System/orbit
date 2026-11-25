@@ -5,7 +5,7 @@ post:
   operationId: resendInvite
   summary: Re-send a pending invitation
   description: |
-    Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-05); the
+    Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-11); the
     member's 7-day approval window restarts. The invitation email is sent after the change
     is saved: a failed email leaves the invitation in place, to resend again. Only the owner
     and HR administrators may do this.

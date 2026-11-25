@@ -288,7 +288,7 @@ export interface paths {
         post?: never;
         /**
          * Revoke a pending invitation
-         * @description Withdraws a Pending member's invitation (UC-OAM-06). The member becomes Revoked —
+         * @description Withdraws a Pending member's invitation (UC-OAM-11). The member becomes Revoked —
          *     kept in the list for the audit history — and their invite link stops working. Refused
          *     with 409 when the member is not pending or the invitation was already accepted. Only
          *     the owner and HR administrators may do this.
@@ -316,7 +316,7 @@ export interface paths {
         put?: never;
         /**
          * Re-send a pending invitation
-         * @description Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-05); the
+         * @description Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-11); the
          *     member's 7-day approval window restarts. The invitation email is sent after the change
          *     is saved: a failed email leaves the invitation in place, to resend again. Only the owner
          *     and HR administrators may do this.
@@ -343,7 +343,7 @@ export interface paths {
         };
         /**
          * Look up an invitation link
-         * @description What an invited person sees before accepting (UC-OAM-05): the company, the invited
+         * @description What an invited person sees before accepting (UC-OAM-10): the company, the invited
          *     email and role, and whether the invitation has expired. The link is public but works
          *     only once. Unknown, used and revoked tokens answer 404, so a dead link is never
          *     distinguishable from a wrong one; an expired one answers 200 with expired set.
@@ -374,7 +374,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation
-         * @description Marks the one-time token used and sets the new member's name (UC-OAM-05). The member
+         * @description Marks the one-time token used and sets the new member's name (UC-OAM-10). The member
          *     stays Pending until the owner approves them. A password, when sent, is stored as the
          *     member's sign-in credential. Unknown, used and revoked tokens answer 404; an expired
          *     one answers 409.
@@ -867,7 +867,7 @@ export interface components {
             email: string;
             role: components["schemas"]["MemberRole"];
             /**
-             * @description Whether the invitation has expired (UC-OAM-05, 7 days).
+             * @description Whether the invitation has expired (UC-OAM-10, 7 days).
              * @example false
              */
             expired: boolean;

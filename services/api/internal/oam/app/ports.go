@@ -34,7 +34,7 @@ var _ CredentialSetter = NoopCredentialSetter{}
 func (NoopCredentialSetter) SetPassword(context.Context, domain.MemberID, string) error { return nil }
 
 // MailError reports that an invitation email could not be delivered after the
-// invitation itself was saved (UC-OAM-05). The invitation stays valid; a resend
+// invitation itself was saved (UC-OAM-01). The invitation stays valid; a resend
 // retries the email.
 type MailError struct{ Err error }
 

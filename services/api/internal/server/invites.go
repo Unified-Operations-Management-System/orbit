@@ -12,7 +12,7 @@ import (
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oapi"
 )
 
-// Public invitation-link operations (UC-OAM-05): an anonymous caller holding the
+// Public invitation-link operations (UC-OAM-10): an anonymous caller holding the
 // one-time token looks an invitation up or accepts it. Each handler delegates to
 // app.MemberService and maps domain errors to problem responses; no business
 // rules live here.

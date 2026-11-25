@@ -126,7 +126,7 @@ func (s *MemberService) ListMembers(ctx context.Context, p Principal) ([]domain.
 // SHA-256 hash is stored, expiring InviteTTL after now) and the audit entry
 // commit together. The invitation email goes out after the commit, so a mail
 // failure leaves the invitation in place; it is reported as a *MailError and a
-// resend retries the email (UC-OAM-01, UC-OAM-05).
+// resend retries the email (UC-OAM-01, UC-OAM-11).
 func (s *MemberService) InviteMember(ctx context.Context, p Principal, in InviteInput) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionInviteMember); err != nil {
 		return domain.Member{}, err
@@ -169,7 +169,7 @@ func (s *MemberService) InviteMember(ctx context.Context, p Principal, in Invite
 	return m, nil
 }
 
-// RevokeInvite withdraws a Pending member's invitation (UC-OAM-06): the
+// RevokeInvite withdraws a Pending member's invitation (UC-OAM-11): the
 // membership becomes Revoked, kept in the list for the audit history, and every
 // outstanding invite token stops working. A member who already accepted — their
 // token is used, which also keeps them Pending — or any other non-pending member
@@ -217,7 +217,7 @@ func (s *MemberService) RevokeInvite(ctx context.Context, p Principal, id domain
 
 // ResendInvite issues a fresh one-time invite token for a Pending member and
 // invalidates the previous one; the member's InviteTTL approval window restarts
-// (UC-OAM-05). The email goes out after the commit: a failure is reported as a
+// (UC-OAM-11). The email goes out after the commit: a failure is reported as a
 // *MailError, the invitation stays and a further resend retries it.
 func (s *MemberService) ResendInvite(ctx context.Context, p Principal, id domain.MemberID) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionInviteMember); err != nil {
@@ -276,7 +276,7 @@ type AcceptInput struct {
 // GetInvite is what an invited person sees before accepting: the inviting
 // company, the invited email and role, and whether the invitation has expired.
 // An unknown, used or revoked token yields ErrNotFound — a dead link is never
-// distinguishable from a wrong one (UC-OAM-05).
+// distinguishable from a wrong one (UC-OAM-10).
 func (s *MemberService) GetInvite(ctx context.Context, token string) (domain.InviteSummary, error) {
 	inv, err := s.invites.GetByTokenHash(ctx, domain.HashInviteToken(token))
 	if err != nil {
@@ -302,7 +302,7 @@ func (s *MemberService) GetInvite(ctx context.Context, token string) (domain.Inv
 }
 
 // AcceptInvite marks a one-time invite token used and sets the member's name
-// (UC-OAM-05). The membership stays Pending for owner approval (ApproveMember).
+// (UC-OAM-10). The membership stays Pending for owner approval (ApproveMember).
 // An unknown, used or revoked token yields ErrNotFound — a dead link is never
 // distinguishable from a wrong one — an expired one ErrInviteExpired. A request
 // that carries a password stores it through the CredentialSetter.

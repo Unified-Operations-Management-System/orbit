@@ -293,7 +293,7 @@ func TestResendActiveMemberIsConflict(t *testing.T) {
 }
 
 // The public invite link, end to end: look it up anonymously, accept it, and the
-// token is dead afterwards (UC-OAM-05). Unknown and used tokens answer 404, an
+// token is dead afterwards (UC-OAM-10). Unknown and used tokens answer 404, an
 // expired one answers 200 with expired set but refuses accepting with 409.
 func TestInviteLinkLifecycle(t *testing.T) {
 	a := newTestAPI(t)

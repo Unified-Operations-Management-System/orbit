@@ -70,7 +70,7 @@ func (b *Badge) SetNFCUIDHash(hash string) {
 	b.NFCUIDHash = hash
 }
 
-// The PIN rules and lockout (UC-OAM-08): 4 to 6 digits, five wrong tries lock
+// The PIN rules and lockout (UC-OAM-12): 4 to 6 digits, five wrong tries lock
 // the badge for 15 minutes.
 const (
 	MinPINLength    = 4
