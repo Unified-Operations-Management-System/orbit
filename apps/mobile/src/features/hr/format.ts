@@ -71,3 +71,9 @@ export function atMinutes(day: Date | string, minutes: number): Date {
   const t = toDate(day);
   return new Date(t.getFullYear(), t.getMonth(), t.getDate(), Math.floor(minutes / 60), minutes % 60);
 }
+
+/** "Wed Dec 2" for one day, "Wed Dec 2 – Fri Dec 4" for more. The end is exclusive. */
+export function formatDays(start: Date | string, endExclusive: Date | string): string {
+  const last = new Date(toDate(endExclusive).getTime() - 1);
+  return sameDay(start, last) ? formatDay(start) : `${formatDay(start)} – ${formatDay(last)}`;
+}

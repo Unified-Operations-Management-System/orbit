@@ -1,21 +1,28 @@
 import { router } from "expo-router";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { Alert, Button, EmptyState, ListRow, T } from "@/components/ui";
-import { problemMessage } from "@/features/hr/api";
-import { formatDay, formatTime } from "@/features/hr/format";
+import { problemMessage, useRefreshHr } from "@/features/hr/api";
+import { formatDay, formatDays, formatTime } from "@/features/hr/format";
 import { HrScreen, Tag, hrStyles } from "@/features/hr/hr-screen";
 import { $api } from "@/lib/api";
-import { colors } from "@/theme";
+import { colors, fonts, space } from "@/theme";
 
-// Supervisor approvals on mobile, the same queue as the web HR page: correction requests
-// waiting for review, scoped by the API (a supervisor's team, the owner's company).
+// Supervisor approvals on mobile, the same queues as the web HR page: correction requests
+// and time-off requests waiting for review, scoped by the API (a supervisor's team, the
+// owner's company).
 export default function Approvals() {
   const queue = $api.useQuery("get", "/hr/time-corrections", { params: { query: { status: "Pending" } } });
   const items = queue.data ?? [];
+  const leave = $api.useQuery("get", "/hr/time-off", { params: { query: { status: "Pending" } } });
+  const refresh = useRefreshHr();
+  const approve = $api.useMutation("post", "/hr/time-off/{timeOffId}/approve", { onSuccess: refresh });
+  const reject = $api.useMutation("post", "/hr/time-off/{timeOffId}/reject", { onSuccess: refresh });
+  const deciding = approve.isPending || reject.isPending;
+  const decideError = approve.error ?? reject.error;
 
   return (
-    <HrScreen eyebrow="Time corrections" title="Approvals" backLabel="Home">
+    <HrScreen eyebrow="HR" title="Approvals" backLabel="Home">
       {queue.isPending ? (
         <T style={hrStyles.muted}>Loading…</T>
       ) : queue.isError ? (
@@ -43,6 +50,51 @@ export default function Approvals() {
           </View>
         </>
       )}
+
+      <T variant="h2" style={{ marginTop: 24 }}>
+        Time off
+      </T>
+      {decideError ? <Alert tone="error" title="Not saved" message={problemMessage(decideError)} /> : null}
+      {leave.isPending ? (
+        <T style={hrStyles.muted}>Loading…</T>
+      ) : leave.isError ? (
+        <Alert tone="error" title="Couldn't load time off" message={problemMessage(leave.error)} />
+      ) : !leave.data.length ? (
+        <EmptyState area="hr" title="No time off to review" body="Time-off requests from your team show up here." />
+      ) : (
+        <View style={hrStyles.rule}>
+          {leave.data.map((t) => (
+            <View key={t.id} style={styles.item}>
+              <T style={styles.bold}>
+                {t.memberName} · {formatDays(t.startsAt, t.endsAt)}
+              </T>
+              <T style={hrStyles.muted}>
+                {t.kind}
+                {t.note ? ` · ${t.note}` : ""}
+              </T>
+              {/* Approving doesn't move shifts; reassign them on the web schedule. */}
+              {t.shiftsAffected ? (
+                <Tag shape="triangle" color={colors.yellow} label={`${t.shiftsAffected} scheduled shift${t.shiftsAffected === 1 ? "" : "s"} to cover`} />
+              ) : null}
+              <View style={styles.actions}>
+                <View style={styles.flex}>
+                  <Button variant="secondary" title="Reject" disabled={deciding} onPress={() => reject.mutate({ params: { path: { timeOffId: t.id } } })} />
+                </View>
+                <View style={styles.flex}>
+                  <Button title="Approve" disabled={deciding} onPress={() => approve.mutate({ params: { path: { timeOffId: t.id } } })} />
+                </View>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
     </HrScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { gap: space[1], paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: colors.line },
+  bold: { fontFamily: fonts.bold },
+  actions: { flexDirection: "row", gap: space[2], marginTop: space[1] },
+  flex: { flex: 1 },
+});

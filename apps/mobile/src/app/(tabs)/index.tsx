@@ -19,6 +19,8 @@ export default function Home() {
   // Supervisors and the owner also review their team's correction requests.
   const canReview = role === "owner" || role === "supervisor";
   const { data: queue } = $api.useQuery("get", "/hr/time-corrections", { params: { query: { status: "Pending" } } }, { enabled: canReview });
+  const { data: leave } = $api.useQuery("get", "/hr/time-off", { params: { query: { status: "Pending" } } }, { enabled: canReview });
+  const waiting = queue && leave ? queue.length + leave.length : undefined;
 
   return (
     <SafeAreaView edges={["top"]} style={styles.flex}>
@@ -39,10 +41,11 @@ export default function Home() {
             right={<T>→</T>}
             onPress={() => router.push("/hr/timecard")}
           />
+          <ListRow title="Time off" subtitle="Ask for days off and see your requests" right={<T>→</T>} onPress={() => router.push("/hr/time-off")} />
           {canReview ? (
             <ListRow
               title="Approvals"
-              subtitle={queue ? `${queue.length} correction ${queue.length === 1 ? "request" : "requests"} waiting` : "Correction requests from your team"}
+              subtitle={waiting !== undefined ? `${waiting} ${waiting === 1 ? "request" : "requests"} waiting` : "Corrections and time off from your team"}
               right={<T>→</T>}
               onPress={() => router.push("/hr/approvals")}
             />

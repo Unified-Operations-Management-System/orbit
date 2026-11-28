@@ -4,6 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 // HR Time and Attendance on the Go API (/hr/*). Types come from the OpenAPI contract.
 export type Shift = components["schemas"]["Shift"];
 export type TimeOff = components["schemas"]["TimeOff"];
+export type TimeOffStatus = components["schemas"]["TimeOffStatus"];
+export type TimeOffKind = TimeOff["kind"];
+export const timeOffKinds: TimeOffKind[] = ["Vacation", "Sick", "Personal"];
 export type TimeEntry = components["schemas"]["TimeEntry"];
 export type TimeCorrection = components["schemas"]["TimeCorrection"];
 export type Timecard = components["schemas"]["Timecard"];
@@ -18,7 +21,7 @@ export function problemMessage(err: unknown): string {
   if (err instanceof Error) return "Not saved. Check your connection and try again.";
   if (err && typeof err === "object") {
     const p = err as { detail?: string; errors?: { message: string }[] };
-    if (p.errors?.length) return p.errors.map((e) => e.message).join(" ");
+    if (p.errors?.length) return p.errors.map((e) => e.message.charAt(0).toUpperCase() + e.message.slice(1)).join(" ");
     if (p.detail) return p.detail.charAt(0).toUpperCase() + p.detail.slice(1) + ".";
   }
   return "Something went wrong. Try again.";
