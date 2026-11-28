@@ -141,7 +141,16 @@ export function ScheduleView() {
                   return (
                     <td key={d.toISOString()} className="py-2 pr-2">
                       <div className="flex flex-col gap-1.5">
-                        {off ? <div className="bg-surface px-2 py-1 text-sm font-bold text-blue">{off.kind}</div> : null}
+                        {off ? (
+                          // Pending requests show so nobody books over them, but don't block a shift yet.
+                          <div
+                            title={off.note || undefined}
+                            className={`bg-surface px-2 py-1 text-sm font-bold ${off.status === "Pending" ? "border border-dashed border-line text-muted" : "text-blue"}`}
+                          >
+                            {off.kind}
+                            {off.status === "Pending" ? " (asked)" : ""}
+                          </div>
+                        ) : null}
                         {shiftsOn(p.id, d).map((s) => {
                           const started = new Date(s.startsAt) <= today;
                           return (

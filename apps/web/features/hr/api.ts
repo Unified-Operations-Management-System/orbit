@@ -8,8 +8,16 @@ export type PayPeriod = components["schemas"]["PayPeriod"];
 export type Timecard = components["schemas"]["Timecard"];
 export type Shift = components["schemas"]["Shift"];
 export type Schedule = components["schemas"]["Schedule"];
+export type TimeOff = components["schemas"]["TimeOff"];
+export type TimeOffStatus = components["schemas"]["TimeOffStatus"];
+export type TimeOffKind = TimeOff["kind"];
 
 export const correctionStatuses: CorrectionStatus[] = ["Pending", "Approved", "Rejected", "Withdrawn"];
+export const timeOffStatuses: TimeOffStatus[] = ["Pending", "Approved", "Rejected", "Withdrawn"];
+export const timeOffKinds: TimeOffKind[] = ["Vacation", "Sick", "Personal"];
 
-/** First field error, else the problem's detail. */
-export const problemMessage = (p: Problem | undefined) => p?.errors?.[0]?.message ?? p?.detail ?? "Something went wrong.";
+/** First field error, else the problem's detail, as a sentence. */
+export const problemMessage = (p: Problem | undefined) => {
+  const m = p?.errors?.[0]?.message ?? p?.detail ?? "Something went wrong.";
+  return m.charAt(0).toUpperCase() + m.slice(1);
+};

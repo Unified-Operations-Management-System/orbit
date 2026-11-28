@@ -6,16 +6,19 @@ import { useRole } from "@/lib/role";
 import { CorrectionsView } from "./corrections-view";
 import { EmployeesView } from "./employees-view";
 import { ScheduleView } from "./schedule-view";
+import { TimeOffView } from "./time-off-view";
 import { TimecardView } from "./timecard-view";
 
 const reviewerTabs = [
   { id: "schedule", label: "Schedule" },
   { id: "corrections", label: "Time corrections" },
+  { id: "timeoff", label: "Time off" },
   { id: "employees", label: "Employees" },
 ];
 const employeeTabs = [
   { id: "timecard", label: "My timecard" },
   { id: "corrections", label: "My requests" },
+  { id: "timeoff", label: "Time off" },
 ];
 
 // HR Management on the web, matching the mobile app: employees see their own time here,
@@ -49,6 +52,8 @@ export function HrView() {
         <ScheduleView />
       ) : canReview && tab === "employees" ? (
         <EmployeesView onReviewCorrections={reviewCorrections} />
+      ) : tab === "timeoff" ? (
+        <TimeOffView />
       ) : !canReview && tab === "timecard" ? (
         <TimecardView />
       ) : (
