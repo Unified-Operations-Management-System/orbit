@@ -136,7 +136,7 @@ func (s *Service) PublishShifts(ctx context.Context, p Principal, q PublishQuery
 }
 
 // checkAndSave applies the shift rules that need the database (no overlap with the same
-// employee's other shifts) and saves.
+// employee's other shifts, not during their approved time off) and saves.
 func (s *Service) checkAndSave(ctx context.Context, p Principal, sh domain.Shift, now time.Time) error {
 	settings, err := s.d.Settings.Get(ctx, p.OrgID)
 	if err != nil {
@@ -155,6 +155,9 @@ func (s *Service) checkAndSave(ctx context.Context, p Principal, sh domain.Shift
 		if o.ID != sh.ID && domain.ShiftsOverlap(sh.StartsAt, sh.EndsAt, o.StartsAt, o.EndsAt) {
 			return domain.ShiftOverlapError{With: o, Loc: settings.Timezone}
 		}
+	}
+	if err := s.checkTimeOff(ctx, p, sh, settings.Timezone); err != nil {
+		return err
 	}
 	return s.d.Shifts.Save(ctx, sh)
 }

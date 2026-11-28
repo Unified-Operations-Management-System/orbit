@@ -102,7 +102,8 @@ func TestSchedule_ScopeAndDrafts(t *testing.T) {
 	if slices.Contains(ids, "sh-jor-w0-mon") {
 		t.Fatalf("employee must not see the supervisor's shifts: %v", ids)
 	}
-	if len(sam.TimeOff) != 1 || sam.TimeOff[0].Kind != "Vacation" {
+	// The approved vacation and the pending personal day, both Sam's.
+	if len(sam.TimeOff) != 2 || sam.TimeOff[0].Kind != "Vacation" || sam.TimeOff[1].Status != "Pending" {
 		t.Fatalf("time off: %+v", sam.TimeOff)
 	}
 

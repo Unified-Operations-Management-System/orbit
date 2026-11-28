@@ -68,10 +68,18 @@ SELECT v.id, 'org-invex', v.member_id, 'team-line-1',
 FROM v, base;
 
 -- Sam's vacation day next Wednesday (whole local day).
-INSERT INTO hr_time_off (id, org_id, member_id, starts_at, ends_at, kind, status, note)
+INSERT INTO hr_time_off (id, org_id, member_id, starts_at, ends_at, kind, status, note, submitted_at, reviewer_id, reviewed_at)
 SELECT 'to-sam-w1-wed', 'org-invex', 'm-3',
        strftime('%Y-%m-%dT05:00:00Z', d, '+9 days'), strftime('%Y-%m-%dT05:00:00Z', d, '+10 days'),
-       'Vacation', 'Approved', 'Approved vacation day.'
+       'Vacation', 'Approved', 'Approved vacation day.',
+       strftime('%Y-%m-%dT14:00:00Z', d, '-10 days'), 'm-2', strftime('%Y-%m-%dT15:30:00Z', d, '-9 days')
+FROM (SELECT date('now', '-6 days', 'weekday 1') AS d);
+
+-- A request waiting for Jordan: Sam asks for the Friday after next off.
+INSERT INTO hr_time_off (id, org_id, member_id, starts_at, ends_at, kind, status, note, submitted_at)
+SELECT 'to-sam-w2-fri', 'org-invex', 'm-3',
+       strftime('%Y-%m-%dT05:00:00Z', d, '+18 days'), strftime('%Y-%m-%dT05:00:00Z', d, '+19 days'),
+       'Personal', 'Pending', 'Family appointment in the afternoon.', strftime('%Y-%m-%dT13:00:00Z', d, '-1 days')
 FROM (SELECT date('now', '-6 days', 'weekday 1') AS d);
 
 -- Punches, only for days before today. Last Wednesday has no punch at all (a missed shift),

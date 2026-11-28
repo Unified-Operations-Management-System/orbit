@@ -102,7 +102,11 @@ func (s *Service) Schedule(ctx context.Context, p Principal, q ScheduleQuery) (S
 	if err != nil {
 		return Schedule{}, err
 	}
-	off, err := s.d.TimeOff.List(ctx, f)
+	// Rejected and withdrawn requests don't belong on the schedule.
+	off, err := s.d.TimeOff.List(ctx, domain.TimeOffFilter{
+		Scope: f.Scope, MemberID: f.MemberID, TeamID: f.TeamID, From: from, To: to,
+		Statuses: []domain.TimeOffStatus{domain.TimeOffPending, domain.TimeOffApproved},
+	})
 	if err != nil {
 		return Schedule{}, err
 	}

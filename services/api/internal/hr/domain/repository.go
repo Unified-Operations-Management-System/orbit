@@ -65,9 +65,21 @@ type ShiftRepository interface {
 	Publish(ctx context.Context, f ShiftFilter, at time.Time) (int, error)
 }
 
-// TimeOffRepository reads hr_time_off.
+// TimeOffFilter narrows a time-off query.
+type TimeOffFilter struct {
+	Scope
+	MemberID oam.MemberID
+	TeamID   oam.TeamID
+	From, To time.Time // time off that overlaps [From, To)
+	Statuses []TimeOffStatus
+}
+
+// TimeOffRepository reads and writes hr_time_off.
 type TimeOffRepository interface {
-	List(ctx context.Context, f ShiftFilter) ([]TimeOff, error)
+	List(ctx context.Context, f TimeOffFilter) ([]TimeOff, error)
+	Get(ctx context.Context, org oam.OrgID, id TimeOffID) (TimeOff, error)
+	// Save inserts or updates a request.
+	Save(ctx context.Context, t TimeOff) error
 }
 
 // TimeEntryRepository reads and writes hr_time_entries.

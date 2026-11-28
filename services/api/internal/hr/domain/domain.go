@@ -65,17 +65,41 @@ type (
 	TimeOffStatus string
 )
 
-// TimeOff is leave shown on the schedule.
+// Time-off kinds and request statuses.
+const (
+	TimeOffVacation TimeOffKind = "Vacation"
+	TimeOffSick     TimeOffKind = "Sick"
+	TimeOffPersonal TimeOffKind = "Personal"
+
+	TimeOffPending   TimeOffStatus = "Pending"
+	TimeOffApproved  TimeOffStatus = "Approved"
+	TimeOffRejected  TimeOffStatus = "Rejected"
+	TimeOffWithdrawn TimeOffStatus = "Withdrawn"
+)
+
+// TimeOff is a leave request, shown on the schedule while pending or approved.
 type TimeOff struct {
-	ID       TimeOffID
-	OrgID    oam.OrgID
-	MemberID oam.MemberID
-	StartsAt time.Time
-	EndsAt   time.Time
-	Kind     TimeOffKind
-	Status   TimeOffStatus
-	Note     string
+	ID          TimeOffID
+	OrgID       oam.OrgID
+	MemberID    oam.MemberID
+	MemberName  string // read-only, from members
+	StartsAt    time.Time
+	EndsAt      time.Time
+	Kind        TimeOffKind
+	Status      TimeOffStatus
+	Note        string
+	SubmittedAt time.Time
+	ReviewerID  oam.MemberID
+	ReviewedAt  *time.Time
+
+	// ShiftsAffected is how many of the employee's shifts fall in the time off; filled in
+	// for reviewers, not stored.
+	ShiftsAffected int
 }
+
+// Active reports whether the request still stands: pending or approved. Active requests
+// show on the schedule and can't overlap another active request of the same employee.
+func (t TimeOff) Active() bool { return t.Status == TimeOffPending || t.Status == TimeOffApproved }
 
 // EntrySource says how a time entry was created.
 type EntrySource string
