@@ -1,0 +1,29 @@
+parameters:
+  - $ref: ../../components/parameters/TimeOffId.yaml
+
+post:
+  operationId: approveTimeOff
+  summary: Approve a time-off request
+  description: |
+    The employee's supervisor, an HR administrator or the owner approves it; never their own
+    (403). Approved time off keeps the employee off the schedule. 409 if it is no longer pending.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The request.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/TimeOff.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

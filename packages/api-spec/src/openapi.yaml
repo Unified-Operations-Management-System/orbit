@@ -73,6 +73,14 @@ paths:
     $ref: paths/hr/time-correction-approve.yaml
   /hr/time-corrections/{correctionId}/reject:
     $ref: paths/hr/time-correction-reject.yaml
+  /hr/time-off:
+    $ref: paths/hr/time-off.yaml
+  /hr/time-off/{timeOffId}/withdraw:
+    $ref: paths/hr/time-off-withdraw.yaml
+  /hr/time-off/{timeOffId}/approve:
+    $ref: paths/hr/time-off-approve.yaml
+  /hr/time-off/{timeOffId}/reject:
+    $ref: paths/hr/time-off-reject.yaml
   /hr/employees:
     $ref: paths/hr/employees.yaml
 

@@ -913,6 +913,172 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /hr/time-off:
+    get:
+      operationId: listTimeOff
+      summary: List time-off requests
+      description: |
+        Requests the caller may see, by start date: an employee's own, a supervisor's team, or the
+        whole company for the owner and HR administrators (SCRUM-16). Reviewers also get how many
+        of the employee's shifts each request covers.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Only this status.
+          schema:
+            $ref: '#/components/schemas/TimeOffStatus'
+        - name: from
+          in: query
+          required: false
+          description: Only time off that ends after this.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Only time off that starts before this.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Time-off requests.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeOff'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: requestTimeOff
+      summary: Request time off
+      description: |
+        Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
+        invalid, already over, longer than 30 days, or overlap another pending or approved request.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestTimeOffRequest'
+      responses:
+        '201':
+          description: The pending request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/time-off/{timeOffId}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/TimeOffId'
+    post:
+      operationId: withdrawTimeOff
+      summary: Withdraw a time-off request
+      description: |
+        The employee cancels their own pending request. 404 for someone else's, 409 if it is no
+        longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/time-off/{timeOffId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/TimeOffId'
+    post:
+      operationId: approveTimeOff
+      summary: Approve a time-off request
+      description: |
+        The employee's supervisor, an HR administrator or the owner approves it; never their own
+        (403). Approved time off keeps the employee off the schedule. 409 if it is no longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/time-off/{timeOffId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/TimeOffId'
+    post:
+      operationId: rejectTimeOff
+      summary: Reject a time-off request
+      description: |
+        Same reviewers as approving. 409 if it is no longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /hr/employees:
     get:
       operationId: listHrEmployees
@@ -1493,18 +1659,34 @@ components:
           $ref: '#/components/schemas/PayPeriod'
         settings:
           $ref: '#/components/schemas/HrSettings'
+    TimeOffStatus:
+      title: TimeOffStatus
+      type: string
+      description: Pending until the supervisor decides; the employee can withdraw a pending request.
+      enum:
+        - Pending
+        - Approved
+        - Rejected
+        - Withdrawn
+      x-enum-varnames:
+        - TimeOffPending
+        - TimeOffApproved
+        - TimeOffRejected
+        - TimeOffWithdrawn
     TimeOff:
       title: TimeOff
       type: object
-      description: Leave shown on the schedule.
+      description: A time-off request. Pending and approved requests also show on the schedule.
       required:
         - id
         - memberId
+        - memberName
         - startsAt
         - endsAt
         - kind
         - status
         - note
+        - submittedAt
       properties:
         id:
           type: string
@@ -1514,12 +1696,17 @@ components:
           type: string
           examples:
             - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
         startsAt:
           type: string
           format: date-time
         endsAt:
           type: string
           format: date-time
+          description: Exclusive; a one-day request ends at midnight the next day.
         kind:
           type: string
           enum:
@@ -1527,17 +1714,22 @@ components:
             - Sick
             - Personal
         status:
-          type: string
-          enum:
-            - Pending
-            - Approved
-            - Rejected
-          x-enum-varnames:
-            - TimeOffPending
-            - TimeOffApproved
-            - TimeOffRejected
+          $ref: '#/components/schemas/TimeOffStatus'
         note:
           type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reviewerId:
+          type: string
+          description: Who approved or rejected it.
+        reviewedAt:
+          type: string
+          format: date-time
+        shiftsAffected:
+          type: integer
+          minimum: 0
+          description: For reviewers, how many of the employee's shifts fall in the time off.
     Schedule:
       title: Schedule
       type: object
@@ -1837,6 +2029,31 @@ components:
         acknowledgeAdjustment:
           type: boolean
           description: Required for a closed pay period; the employee accepts an adjustment in the current one.
+    RequestTimeOffRequest:
+      title: RequestTimeOffRequest
+      type: object
+      description: Time off for the caller. Whole days end at midnight after the last day off.
+      required:
+        - startsAt
+        - endsAt
+        - kind
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        kind:
+          type: string
+          enum:
+            - Vacation
+            - Sick
+            - Personal
+        note:
+          type: string
+          maxLength: 500
+          description: Anything the supervisor should know.
     HrEmployeeList:
       title: HrEmployeeList
       type: object
@@ -1954,3 +2171,13 @@ components:
         minLength: 1
         maxLength: 64
       example: tc-sam-w-1-fri
+    TimeOffId:
+      name: timeOffId
+      in: path
+      required: true
+      description: Time-off request ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: to-sam-w2-fri

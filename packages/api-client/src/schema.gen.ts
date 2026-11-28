@@ -556,6 +556,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List time-off requests
+         * @description Requests the caller may see, by start date: an employee's own, a supervisor's team, or the
+         *     whole company for the owner and HR administrators (SCRUM-16). Reviewers also get how many
+         *     of the employee's shifts each request covers.
+         */
+        get: operations["listTimeOff"];
+        put?: never;
+        /**
+         * Request time off
+         * @description Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
+         *     invalid, already over, longer than 30 days, or overlap another pending or approved request.
+         */
+        post: operations["requestTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/{timeOffId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a time-off request
+         * @description The employee cancels their own pending request. 404 for someone else's, 409 if it is no
+         *     longer pending.
+         */
+        post: operations["withdrawTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/{timeOffId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a time-off request
+         * @description The employee's supervisor, an HR administrator or the owner approves it; never their own
+         *     (403). Approved time off keeps the employee off the schedule. 409 if it is no longer pending.
+         */
+        post: operations["approveTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/{timeOffId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a time-off request
+         * @description Same reviewers as approving. 409 if it is no longer pending.
+         */
+        post: operations["rejectTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/employees": {
         parameters: {
             query?: never;
@@ -925,23 +1032,41 @@ export interface components {
             settings: components["schemas"]["HrSettings"];
         };
         /**
+         * TimeOffStatus
+         * @description Pending until the supervisor decides; the employee can withdraw a pending request.
+         * @enum {string}
+         */
+        TimeOffStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        /**
          * TimeOff
-         * @description Leave shown on the schedule.
+         * @description A time-off request. Pending and approved requests also show on the schedule.
          */
         TimeOff: {
             /** @example to-sam-w1-wed */
             id: string;
             /** @example m-3 */
             memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
             /** Format: date-time */
             startsAt: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Exclusive; a one-day request ends at midnight the next day.
+             */
             endsAt: string;
             /** @enum {string} */
             kind: "Vacation" | "Sick" | "Personal";
-            /** @enum {string} */
-            status: "Pending" | "Approved" | "Rejected";
+            status: components["schemas"]["TimeOffStatus"];
             note: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** @description Who approved or rejected it. */
+            reviewerId?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            /** @description For reviewers, how many of the employee's shifts fall in the time off. */
+            shiftsAffected?: number;
         };
         /**
          * Schedule
@@ -1125,6 +1250,20 @@ export interface components {
             /** @description Required for a closed pay period; the employee accepts an adjustment in the current one. */
             acknowledgeAdjustment?: boolean;
         };
+        /**
+         * RequestTimeOffRequest
+         * @description Time off for the caller. Whole days end at midnight after the last day off.
+         */
+        RequestTimeOffRequest: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            kind: "Vacation" | "Sick" | "Personal";
+            /** @description Anything the supervisor should know. */
+            note?: string;
+        };
         /** HrEmployeeList */
         HrEmployeeList: {
             payPeriod?: components["schemas"]["PayPeriod"];
@@ -1256,6 +1395,11 @@ export interface components {
          * @example tc-sam-w-1-fri
          */
         CorrectionId: string;
+        /**
+         * @description Time-off request ID.
+         * @example to-sam-w2-fri
+         */
+        TimeOffId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2102,6 +2246,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeCorrection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listTimeOff: {
+        parameters: {
+            query?: {
+                /** @description Only this status. */
+                status?: components["schemas"]["TimeOffStatus"];
+                /** @description Only time off that ends after this. */
+                from?: string;
+                /** @description Only time off that starts before this. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Time-off requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    requestTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestTimeOffRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    withdrawTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
                 };
             };
             401: components["responses"]["Unauthorized"];

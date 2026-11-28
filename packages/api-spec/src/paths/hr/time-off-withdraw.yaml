@@ -1,0 +1,29 @@
+parameters:
+  - $ref: ../../components/parameters/TimeOffId.yaml
+
+post:
+  operationId: withdrawTimeOff
+  summary: Withdraw a time-off request
+  description: |
+    The employee cancels their own pending request. 404 for someone else's, 409 if it is no
+    longer pending.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The request.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/TimeOff.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

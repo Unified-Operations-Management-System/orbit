@@ -24,6 +24,8 @@ func classify(err error) (int, oapi.Problem) {
 		early   domain.TooEarlyError
 		overlap domain.OverlapError
 		clash   domain.ShiftOverlapError
+		leave   domain.TimeOffOverlapError
+		away    domain.OnTimeOffError
 	)
 	field := func(loc, msg string) oapi.Problem {
 		p := problem(http.StatusUnprocessableEntity, errors.New("validation failed"))
@@ -45,6 +47,10 @@ func classify(err error) (int, oapi.Problem) {
 		return http.StatusUnprocessableEntity, field("body.clockIn", overlap.Error())
 	case errors.As(err, &clash):
 		return http.StatusUnprocessableEntity, field("body.startsAt", clash.Error())
+	case errors.As(err, &leave):
+		return http.StatusUnprocessableEntity, field("body.startsAt", leave.Error())
+	case errors.As(err, &away):
+		return http.StatusUnprocessableEntity, field("body.startsAt", away.Error())
 	case errors.Is(err, domain.ErrAdjustmentNotAcked):
 		return http.StatusUnprocessableEntity, field("body.acknowledgeAdjustment", err.Error())
 	}
@@ -128,8 +134,7 @@ func (s *Server) ListShifts(ctx context.Context, req oapi.ListShiftsRequestObjec
 		out.Shifts[i] = toShift(sh)
 	}
 	for i, t := range sched.TimeOff {
-		out.TimeOff[i] = oapi.TimeOff{Id: string(t.ID), MemberId: string(t.MemberID), StartsAt: t.StartsAt, EndsAt: t.EndsAt,
-			Kind: oapi.TimeOffKind(t.Kind), Status: oapi.TimeOffStatus(t.Status), Note: t.Note}
+		out.TimeOff[i] = toTimeOff(t)
 	}
 	return oapi.ListShifts200JSONResponse(out), nil
 }
