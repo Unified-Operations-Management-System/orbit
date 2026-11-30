@@ -18,12 +18,14 @@ export function KioskView() {
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState<KioskSession | null>(null);
 
+  // Reload the stored device whenever we're not ready: on start, and after setup saves one.
   useEffect(() => {
+    if (ready) return;
     void loadDevice().then((d) => {
       setDevice(d);
       setReady(true);
     });
-  }, []);
+  }, [ready]);
 
   const submitPin = async (pin: string) => {
     if (!device || !badge) return;
