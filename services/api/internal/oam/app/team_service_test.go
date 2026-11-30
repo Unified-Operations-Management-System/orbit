@@ -66,8 +66,8 @@ func TestListTeamsWithoutTeam(t *testing.T) {
 
 func TestListTeamsSeedsDemoTeams(t *testing.T) {
 	teams := infra.DemoTeams()
-	if len(teams) != 2 || teams[0].Name != "Line 1" || teams[1].Name != "Line 2" {
-		t.Fatalf("demo teams = %+v, want Line 1 and Line 2", teams)
+	if len(teams) != 2 || teams[0].Name != "Production line 1" || teams[1].Name != "Production line 2" {
+		t.Fatalf("demo teams = %+v, want Production line 1 and 2", teams)
 	}
 	if teams[0].SupervisorID != "m-2" || teams[1].SupervisorID != "" {
 		t.Fatalf("demo supervisors = %q %q, want m-2 and none", teams[0].SupervisorID, teams[1].SupervisorID)

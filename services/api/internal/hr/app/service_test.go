@@ -372,7 +372,7 @@ func TestEmployees_Filters(t *testing.T) {
 	if err != nil || period == nil || period.ID != "pp-now" || len(all) != 1 {
 		t.Fatalf("sam: %+v %v", all, err)
 	}
-	if s := all[0]; s.ClockedInSince == nil || s.HoursThisPeriod <= 0 || s.PendingCorrections != 1 || s.TeamName != "Line 1" {
+	if s := all[0]; s.ClockedInSince == nil || s.HoursThisPeriod <= 0 || s.PendingCorrections != 1 || s.TeamName != "Production line 1" {
 		t.Fatalf("summary: %+v", s)
 	}
 }

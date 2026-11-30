@@ -209,10 +209,10 @@ func TestTeamRepositories(t *testing.T) {
 			if err != nil || len(teams) != 2 {
 				t.Fatalf("demo teams: %+v %v", teams, err)
 			}
-			if teams[0].ID != infra.DemoTeamLine1 || teams[0].Name != "Line 1" || teams[0].SupervisorID != "m-2" {
+			if teams[0].ID != infra.DemoTeamLine1 || teams[0].Name != "Production line 1" || teams[0].SupervisorID != "m-2" {
 				t.Fatalf("line 1: %+v", teams[0])
 			}
-			if teams[1].ID != infra.DemoTeamLine2 || teams[1].Name != "Line 2" || teams[1].SupervisorID != "" {
+			if teams[1].ID != infra.DemoTeamLine2 || teams[1].Name != "Production line 2" || teams[1].SupervisorID != "" {
 				t.Fatalf("line 2: %+v", teams[1])
 			}
 			if other, err := repo.ListByOrg(ctx, "other-org"); err != nil || len(other) != 0 {

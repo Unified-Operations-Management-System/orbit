@@ -25,8 +25,8 @@ const (
 // SQL dev seed. Jordan Lee leads line 1; line 2 has no supervisor.
 func DemoTeams() []domain.Team {
 	return []domain.Team{
-		{ID: DemoTeamLine1, OrgID: DemoOrg, Name: "Line 1", SupervisorID: "m-2"},
-		{ID: DemoTeamLine2, OrgID: DemoOrg, Name: "Line 2"},
+		{ID: DemoTeamLine1, OrgID: DemoOrg, Name: "Production line 1", SupervisorID: "m-2"},
+		{ID: DemoTeamLine2, OrgID: DemoOrg, Name: "Production line 2"},
 	}
 }
 

@@ -33,8 +33,8 @@ func TestTeamsFollowContract(t *testing.T) {
 	}
 
 	all := list("dev:owner")
-	if len(all) != 2 || all[0].Name != "Line 1" || all[1].Name != "Line 2" {
-		t.Fatalf("owner sees %+v, want Line 1 and Line 2", all)
+	if len(all) != 2 || all[0].Name != "Production line 1" || all[1].Name != "Production line 2" {
+		t.Fatalf("owner sees %+v, want Production line 1 and 2", all)
 	}
 	if all[0].Id != "team-line-1" || all[0].SupervisorId == nil || *all[0].SupervisorId != "m-2" || all[0].MemberCount != 3 {
 		t.Fatalf("Line 1 = %+v, want supervisor m-2 and 3 members", all[0])
