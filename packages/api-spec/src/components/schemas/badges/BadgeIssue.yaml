@@ -1,0 +1,12 @@
+title: BadgeIssue
+type: object
+required: [badgeCode, qrPayload]
+properties:
+  badgeCode:
+    type: string
+    description: The badge secret, shown once. Store it nowhere; print the QR payload.
+    examples: [dev-badge-jordan]
+  qrPayload:
+    type: string
+    description: The exact string to encode in the printed QR code.
+    examples: ["orbit-badge:dev-badge-jordan"]

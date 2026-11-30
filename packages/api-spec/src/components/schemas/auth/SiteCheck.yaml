@@ -1,0 +1,5 @@
+title: SiteCheck
+type: string
+enum: [network, location, kiosk_device]
+description: A condition on where a sign-in happens.
+examples: [network]

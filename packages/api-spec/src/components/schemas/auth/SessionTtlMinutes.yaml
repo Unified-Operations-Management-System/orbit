@@ -1,0 +1,14 @@
+title: SessionTtlMinutes
+type: object
+additionalProperties: false
+description: Session lifetime per method, in minutes. Omitted methods last one 12-hour shift.
+properties:
+  password:
+    type: integer
+    minimum: 1
+  badge_qr:
+    type: integer
+    minimum: 1
+  badge_nfc:
+    type: integer
+    minimum: 1

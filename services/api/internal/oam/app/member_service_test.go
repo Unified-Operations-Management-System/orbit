@@ -2,10 +2,14 @@ package app_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/infra"
@@ -17,12 +21,18 @@ type fakeClock struct {
 
 func (c *fakeClock) Now() time.Time { return c.now }
 
-type recordingMailer struct {
-	sent []domain.Member
+// sentInvite is one invitation email: the member and the plain one-time token.
+type sentInvite struct {
+	member domain.Member
+	token  string
 }
 
-func (m *recordingMailer) SendInvite(_ context.Context, member domain.Member) error {
-	m.sent = append(m.sent, member)
+type recordingMailer struct {
+	sent []sentInvite
+}
+
+func (m *recordingMailer) SendInvite(_ context.Context, member domain.Member, token string) error {
+	m.sent = append(m.sent, sentInvite{member: member, token: token})
 	return nil
 }
 
@@ -30,19 +40,43 @@ type failingMailer struct {
 	err error
 }
 
-func (m failingMailer) SendInvite(context.Context, domain.Member) error { return m.err }
+func (m failingMailer) SendInvite(context.Context, domain.Member, string) error { return m.err }
 
-func fixture(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *recordingMailer, *fakeClock) {
+// sqliteMailer stands in for the email provider over SQLite: it records that the
+// invited member is already committed when the message goes out.
+type sqliteMailer struct {
+	repo         domain.MemberRepository
+	err          error
+	sawCommitted bool
+}
+
+func (m *sqliteMailer) SendInvite(ctx context.Context, member domain.Member, _ string) error {
+	_, err := m.repo.GetByEmail(ctx, member.OrgID, member.Email)
+	m.sawCommitted = err == nil
+	return m.err
+}
+
+func fixture(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *recordingMailer, *fakeClock, *infra.MemoryInviteRepository) {
 	t.Helper()
 	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
 	clock := &fakeClock{now: now}
 	mailer := &recordingMailer{}
+	invites := infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"})
+	n := 0
 	svc := app.NewMemberService(app.Deps{
 		Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
-		Tx: app.NoTx{}, Mailer: mailer, Clock: clock, NewID: func() domain.MemberID { return "m-new" },
+		Tx: app.NoTx{}, Mailer: mailer, Clock: clock,
+		NewID: func() domain.MemberID {
+			n++
+			if n == 1 {
+				return "m-new"
+			}
+			return domain.MemberID("m-new-" + strconv.Itoa(n))
+		},
+		Invites: invites, NewToken: infra.NewInviteTokenGenerator(),
 	})
-	return svc, repo, mailer, clock
+	return svc, repo, mailer, clock, invites
 }
 
 func principalFor(t *testing.T, repo domain.MemberRepository, id domain.MemberID) app.Principal {
@@ -67,7 +101,7 @@ func TestInviteMember(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ok", func(t *testing.T) {
-		svc, repo, mailer, _ := fixture(t)
+		svc, repo, mailer, clock, invites := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		m, err := svc.InviteMember(ctx, owner, app.InviteInput{
@@ -90,8 +124,23 @@ func TestInviteMember(t *testing.T) {
 		if m.Role != domain.RoleEmployee || m.Status != domain.StatusPending {
 			t.Errorf("Role/Status = %q/%q, want Employee/Pending", m.Role, m.Status)
 		}
-		if len(mailer.sent) != 1 || mailer.sent[0].ID != "m-new" {
+		if len(mailer.sent) != 1 || mailer.sent[0].member.ID != "m-new" {
 			t.Fatalf("mailer sent = %v, want the invited member", mailer.sent)
+		}
+		token := mailer.sent[0].token
+		raw, err := base64.RawURLEncoding.DecodeString(token)
+		if err != nil || len(raw) != 32 {
+			t.Errorf("invite token = %q, want 32 random bytes base64url", token)
+		}
+		invite, err := invites.GetByTokenHash(ctx, domain.HashInviteToken(token))
+		if err != nil {
+			t.Fatalf("stored invite: %v", err)
+		}
+		if invite.MemberID != m.ID || invite.UsedAt != nil || invite.RevokedAt != nil {
+			t.Errorf("stored invite = %+v, want an unused one for the invited member", invite)
+		}
+		if want := clock.now.Add(domain.InviteTTL); !invite.ExpiresAt.Equal(want) {
+			t.Errorf("invite ExpiresAt = %v, want %v", invite.ExpiresAt, want)
 		}
 		stored, err := repo.GetByID(ctx, infra.DemoOrg, "m-new")
 		if err != nil {
@@ -107,7 +156,7 @@ func TestInviteMember(t *testing.T) {
 
 	for _, id := range []domain.MemberID{"m-2", "m-3"} {
 		t.Run("forbidden for "+string(id), func(t *testing.T) {
-			svc, repo, mailer, _ := fixture(t)
+			svc, repo, mailer, _, _ := fixture(t)
 			caller := principalFor(t, repo, id)
 
 			_, err := svc.InviteMember(ctx, caller, app.InviteInput{
@@ -126,7 +175,7 @@ func TestInviteMember(t *testing.T) {
 	}
 
 	t.Run("duplicate email", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		_, err := svc.InviteMember(ctx, owner, app.InviteInput{
@@ -138,7 +187,7 @@ func TestInviteMember(t *testing.T) {
 	})
 
 	t.Run("invalid email", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		_, err := svc.InviteMember(ctx, owner, app.InviteInput{
@@ -150,25 +199,258 @@ func TestInviteMember(t *testing.T) {
 		}
 	})
 
-	t.Run("mail failure keeps member saved", func(t *testing.T) {
-		now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
-		repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+	// A mail failure must not fail the invite: the email goes out after the
+	// transaction commits, so the invitation stays and a resend can retry. Needs
+	// a TxRunner that really commits, so SQLite.
+	t.Run("mail failure keeps the invite; the email goes out after the commit", func(t *testing.T) {
+		ctx := context.Background()
+		conn, err := db.Open(ctx, ":memory:")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		if err := db.Setup(ctx, conn, db.Dev, oam.Schema); err != nil {
+			t.Fatal(err)
+		}
+		repo := infra.NewSQLiteMemberRepository(conn)
+		audit := infra.NewSQLiteAuditLog(conn)
 		sendErr := errors.New("smtp down")
+		mailer := &sqliteMailer{repo: repo, err: sendErr}
 		svc := app.NewMemberService(app.Deps{
-			Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
-			Tx: app.NoTx{}, Mailer: failingMailer{err: sendErr}, Clock: &fakeClock{now: now},
-			NewID: func() domain.MemberID { return "m-new" },
+			Members: repo, Permissions: infra.NewSQLitePermissionRepository(conn), Audit: audit,
+			Tx: infra.SQLiteTx{DB: conn}, Mailer: mailer,
+			Clock:   &fakeClock{now: time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)},
+			NewID:   func() domain.MemberID { return "m-new" },
+			Invites: infra.NewSQLiteInviteRepository(conn), NewToken: infra.NewInviteTokenGenerator(),
 		})
-		owner := principalFor(t, repo, "m-1")
+		owner := app.Principal{MemberID: "m-1", OrgID: infra.DemoOrg, Role: domain.RoleOwner, Email: "riley@example.com", Name: "Riley Chen"}
 
-		_, err := svc.InviteMember(ctx, owner, app.InviteInput{
+		m, err := svc.InviteMember(ctx, owner, app.InviteInput{
 			Name: "New Hire", Email: "new.hire@example.com", Role: "Employee",
 		})
-		if !errors.Is(err, sendErr) {
-			t.Fatalf("got %v, want wrapped mail error", err)
+		var mailErr *app.MailError
+		if !errors.As(err, &mailErr) || !errors.Is(err, sendErr) {
+			t.Fatalf("got %v, want a *MailError wrapping the send error", err)
 		}
-		if _, err := repo.GetByID(ctx, infra.DemoOrg, "m-new"); err != nil {
-			t.Fatalf("member was not saved: %v", err)
+		if !mailer.sawCommitted {
+			t.Fatal("the invitation email was sent before the transaction committed")
+		}
+		stored, err := repo.GetByEmail(ctx, infra.DemoOrg, "new.hire@example.com")
+		if err != nil || stored.ID != m.ID || stored.Status != domain.StatusPending {
+			t.Fatalf("invite kept after mail failure: %+v, %v", stored, err)
+		}
+		entries, err := audit.List(ctx, infra.DemoOrg, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 || entries[0].Action != domain.AuditMemberInvited {
+			t.Errorf("audit entries = %+v, want the invited entry", entries)
+		}
+	})
+}
+
+func TestRevokeInvite(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		svc, repo, mailer, clock, invites := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatalf("InviteMember: %v", err)
+		}
+		clock.now = clock.now.Add(time.Hour)
+
+		m, err := svc.RevokeInvite(ctx, owner, invited.ID)
+		if err != nil {
+			t.Fatalf("RevokeInvite: %v", err)
+		}
+		if m.Status != domain.StatusRevoked {
+			t.Fatalf("Status = %q, want Revoked", m.Status)
+		}
+		stored, err := repo.GetByID(ctx, infra.DemoOrg, invited.ID)
+		if err != nil || stored.Status != domain.StatusRevoked {
+			t.Fatalf("stored = %+v, %v; want Revoked", stored.Status, err)
+		}
+		// The invite link stops working and the mailer saw the token before that.
+		token := mailer.sent[0].token
+		invite, err := invites.GetByTokenHash(ctx, domain.HashInviteToken(token))
+		if err != nil || invite.RevokedAt == nil {
+			t.Fatalf("stored invite = %+v, %v; want revoked", invite, err)
+		}
+	})
+
+	t.Run("ok without a stored token", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		m, err := svc.RevokeInvite(ctx, owner, "m-5")
+		if err != nil || m.Status != domain.StatusRevoked {
+			t.Fatalf("RevokeInvite: %+v, %v", m, err)
+		}
+	})
+
+	t.Run("accepted invitation", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Fox"}); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.RevokeInvite(ctx, owner, invited.ID); !errors.Is(err, domain.ErrInvalidTransition) {
+			t.Fatalf("got %v, want ErrInvalidTransition (the invitation was accepted)", err)
+		}
+	})
+
+	t.Run("not pending", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		for _, id := range []domain.MemberID{"m-3", "m-6"} { // Active, Deactivated
+			if _, err := svc.RevokeInvite(ctx, owner, id); !errors.Is(err, domain.ErrInvalidTransition) {
+				t.Fatalf("RevokeInvite(%s): got %v, want ErrInvalidTransition", id, err)
+			}
+		}
+	})
+
+	t.Run("unknown member", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.RevokeInvite(ctx, owner, "m-nope"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("forbidden", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		supervisor := principalFor(t, repo, "m-2")
+
+		if _, err := svc.RevokeInvite(ctx, supervisor, "m-5"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("got %v, want ErrForbidden", err)
+		}
+	})
+}
+
+func TestResendInvite(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		svc, repo, mailer, clock, invites := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := mailer.sent[0].token
+		clock.now = clock.now.Add(24 * time.Hour)
+
+		m, err := svc.ResendInvite(ctx, owner, invited.ID)
+		if err != nil {
+			t.Fatalf("ResendInvite: %v", err)
+		}
+		if m.Status != domain.StatusPending {
+			t.Fatalf("Status = %q, want Pending", m.Status)
+		}
+		if got := len(mailer.sent); got != 2 {
+			t.Fatalf("emails sent = %d, want 2", got)
+		}
+		second := mailer.sent[1].token
+		if second == first {
+			t.Fatal("resend issued the same token again")
+		}
+		// The old token is revoked, the new one is the only live one.
+		firstInvite, err := invites.GetByTokenHash(ctx, domain.HashInviteToken(first))
+		if err != nil || firstInvite.RevokedAt == nil {
+			t.Fatalf("old invite = %+v, %v; want revoked", firstInvite, err)
+		}
+		secondInvite, err := invites.GetByTokenHash(ctx, domain.HashInviteToken(second))
+		if err != nil || secondInvite.RevokedAt != nil || secondInvite.UsedAt != nil {
+			t.Fatalf("new invite = %+v, %v; want live", secondInvite, err)
+		}
+		if !secondInvite.ExpiresAt.Equal(clock.now.Add(domain.InviteTTL)) {
+			t.Errorf("new invite ExpiresAt = %v, want %v", secondInvite.ExpiresAt, clock.now.Add(domain.InviteTTL))
+		}
+		stored, _ := repo.GetByID(ctx, infra.DemoOrg, invited.ID)
+		if !stored.ExpiresAt.Equal(clock.now.Add(domain.InviteTTL)) {
+			t.Errorf("member ExpiresAt = %v, want %v (approval window restarted)", stored.ExpiresAt, clock.now.Add(domain.InviteTTL))
+		}
+	})
+
+	t.Run("mail failure keeps the fresh invitation", func(t *testing.T) {
+		now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+		repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+		invites := infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"})
+		svc := app.NewMemberService(app.Deps{
+			Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
+			Tx: app.NoTx{}, Mailer: failingMailer{err: errors.New("smtp down")}, Clock: &fakeClock{now: now},
+			NewID:   func() domain.MemberID { return "m-new" },
+			Invites: invites, NewToken: infra.NewInviteTokenGenerator(), Credentials: app.NoopCredentialSetter{},
+		})
+		owner := app.Principal{MemberID: "m-1", OrgID: infra.DemoOrg, Role: domain.RoleOwner, Email: "alex@example.com", Name: "Alex Morgan"}
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		var inviteMailErr *app.MailError
+		if !errors.As(err, &inviteMailErr) {
+			t.Fatalf("InviteMember: got %v, want a *MailError (the invite itself saved)", err)
+		}
+
+		m, err := svc.ResendInvite(ctx, owner, invited.ID)
+		var mailErr *app.MailError
+		if !errors.As(err, &mailErr) {
+			t.Fatalf("got %v, want a *MailError", err)
+		}
+		if m.Status != domain.StatusPending {
+			t.Fatalf("Status = %q, want Pending (the invitation stays)", m.Status)
+		}
+		live, err := invites.ListByMember(ctx, infra.DemoOrg, invited.ID)
+		if err != nil || len(live) != 1 {
+			t.Fatalf("invites = %+v, %v; want the single fresh one", live, err)
+		}
+		if live[0].RevokedAt != nil {
+			t.Errorf("fresh invite revoked: %+v", live[0])
+		}
+	})
+
+	t.Run("not pending", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.ResendInvite(ctx, owner, "m-3"); !errors.Is(err, domain.ErrInvalidTransition) {
+			t.Fatalf("got %v, want ErrInvalidTransition", err)
+		}
+	})
+
+	t.Run("unknown member", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.ResendInvite(ctx, owner, "m-nope"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("forbidden", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		employee := principalFor(t, repo, "m-3")
+
+		if _, err := svc.ResendInvite(ctx, employee, "m-5"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("got %v, want ErrForbidden", err)
 		}
 	})
 }
@@ -177,7 +459,7 @@ func TestApproveMember(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ok", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		m, err := svc.ApproveMember(ctx, owner, "m-5")
@@ -194,7 +476,7 @@ func TestApproveMember(t *testing.T) {
 	})
 
 	t.Run("expired", func(t *testing.T) {
-		svc, repo, _, clock := fixture(t)
+		svc, repo, _, clock, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 		clock.now = clock.now.Add(8 * 24 * time.Hour)
 
@@ -208,7 +490,7 @@ func TestApproveMember(t *testing.T) {
 	})
 
 	t.Run("forbidden", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		supervisor := principalFor(t, repo, "m-2")
 
 		if _, err := svc.ApproveMember(ctx, supervisor, "m-5"); !errors.Is(err, domain.ErrForbidden) {
@@ -221,7 +503,7 @@ func TestDeactivateMember(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("ok", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		hr := principalFor(t, repo, "m-4")
 
 		m, err := svc.DeactivateMember(ctx, hr, "m-3")
@@ -234,7 +516,7 @@ func TestDeactivateMember(t *testing.T) {
 	})
 
 	t.Run("owner protected", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		if _, err := svc.DeactivateMember(ctx, owner, "m-1"); !errors.Is(err, domain.ErrOwnerProtected) {
@@ -243,7 +525,7 @@ func TestDeactivateMember(t *testing.T) {
 	})
 
 	t.Run("forbidden", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		supervisor := principalFor(t, repo, "m-2")
 
 		if _, err := svc.DeactivateMember(ctx, supervisor, "m-3"); !errors.Is(err, domain.ErrForbidden) {
@@ -256,7 +538,7 @@ func TestSession(t *testing.T) {
 	ctx := context.Background()
 
 	t.Run("active", func(t *testing.T) {
-		svc, repo, _, _ := fixture(t)
+		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
 		m, err := svc.Session(ctx, owner)
@@ -270,7 +552,7 @@ func TestSession(t *testing.T) {
 
 	for _, id := range []domain.MemberID{"m-5", "m-6"} {
 		t.Run("not active "+string(id), func(t *testing.T) {
-			svc, repo, _, _ := fixture(t)
+			svc, repo, _, _, _ := fixture(t)
 			p := principalFor(t, repo, id)
 
 			if _, err := svc.Session(ctx, p); !errors.Is(err, app.ErrUnauthenticated) {
@@ -282,7 +564,7 @@ func TestSession(t *testing.T) {
 
 func TestListMembers(t *testing.T) {
 	ctx := context.Background()
-	svc, repo, _, _ := fixture(t)
+	svc, repo, _, _, _ := fixture(t)
 	owner := principalFor(t, repo, "m-1") // company scope; see TestListMembersScope
 
 	members, err := svc.ListMembers(ctx, owner)
@@ -302,7 +584,7 @@ func TestListMembers(t *testing.T) {
 // BR-OAM-R09: owner and HR admin see the company, a supervisor their own team,
 // an employee only themselves.
 func TestListMembersScope(t *testing.T) {
-	svc, repo, _, _ := fixture(t)
+	svc, repo, _, _, _ := fixture(t)
 	noTeamSupervisor := principalFor(t, repo, "m-2")
 	noTeamSupervisor.TeamID = ""
 
@@ -337,4 +619,260 @@ func TestListMembersScope(t *testing.T) {
 			}
 		})
 	}
+}
+
+// recordingCredentials stands in for the password sign-in feature's credential
+// store, recording every SetPassword call.
+type recordingCredentials struct {
+	memberID domain.MemberID
+	password string
+	calls    int
+}
+
+func (c *recordingCredentials) SetPassword(_ context.Context, id domain.MemberID, plain string) error {
+	c.calls++
+	c.memberID, c.password = id, plain
+	return nil
+}
+
+// serviceWithCredentials is fixture with a recorded credential setter.
+func serviceWithCredentials(t *testing.T, creds *recordingCredentials) (*app.MemberService, *infra.MemoryMemberRepository, *recordingMailer, *fakeClock) {
+	t.Helper()
+	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+	repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+	clock := &fakeClock{now: now}
+	mailer := &recordingMailer{}
+	svc := app.NewMemberService(app.Deps{
+		Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
+		Tx: app.NoTx{}, Mailer: mailer, Clock: clock,
+		NewID:    func() domain.MemberID { return "m-new" },
+		Invites:  infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
+		NewToken: infra.NewInviteTokenGenerator(), Credentials: creds,
+	})
+	return svc, repo, mailer, clock
+}
+
+func TestGetInvite(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		info, err := svc.GetInvite(ctx, mailer.sent[0].token)
+		if err != nil {
+			t.Fatalf("GetInvite: %v", err)
+		}
+		if info.Organization != "INVEX Foods (demo)" {
+			t.Errorf("Organization = %q, want the demo company", info.Organization)
+		}
+		if info.Email != invited.Email || info.Role != invited.Role {
+			t.Errorf("Email/Role = %q/%q, want the invited member's", info.Email, info.Role)
+		}
+		if info.Expired {
+			t.Error("Expired = true, want false")
+		}
+	})
+
+	t.Run("expired", func(t *testing.T) {
+		svc, repo, mailer, clock, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		clock.now = clock.now.Add(8 * 24 * time.Hour)
+
+		// An expired invitation still answers: the holder sees it is too late.
+		info, err := svc.GetInvite(ctx, mailer.sent[0].token)
+		if err != nil {
+			t.Fatalf("GetInvite: %v", err)
+		}
+		if !info.Expired {
+			t.Error("Expired = false, want true")
+		}
+	})
+
+	t.Run("unknown, used and revoked all answer not found", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.GetInvite(ctx, "no-such-token"); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("unknown token: got %v, want ErrNotFound", err)
+		}
+
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		token := mailer.sent[0].token
+
+		if _, err := svc.AcceptInvite(ctx, token, app.AcceptInput{Name: "Dana Fox"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.GetInvite(ctx, token); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("used token: got %v, want ErrNotFound", err)
+		}
+
+		invited2, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Rene Diaz", Email: "rene@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.RevokeInvite(ctx, owner, invited2.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.GetInvite(ctx, mailer.sent[1].token); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("revoked token: got %v, want ErrNotFound", err)
+		}
+	})
+}
+
+func TestAcceptInvite(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("ok", func(t *testing.T) {
+		svc, repo, mailer, _, invites := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		m, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "  Dana A. Fox  "})
+		if err != nil {
+			t.Fatalf("AcceptInvite: %v", err)
+		}
+		if m.ID != invited.ID || m.Name != "Dana A. Fox" || m.Status != domain.StatusPending {
+			t.Fatalf("member = %+v, want the invited one, renamed, still Pending", m)
+		}
+		invite, err := invites.GetByTokenHash(ctx, domain.HashInviteToken(mailer.sent[0].token))
+		if err != nil || invite.UsedAt == nil {
+			t.Fatalf("invite = %+v, %v; want used", invite, err)
+		}
+	})
+
+	t.Run("unknown token", func(t *testing.T) {
+		svc, _, _, _, _ := fixture(t)
+
+		if _, err := svc.AcceptInvite(ctx, "no-such-token", app.AcceptInput{Name: "Dana Fox"}); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("used token", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Fox"}); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Again"}); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("revoked token", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.RevokeInvite(ctx, owner, invited.ID); err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Fox"}); !errors.Is(err, domain.ErrNotFound) {
+			t.Fatalf("got %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("expired token", func(t *testing.T) {
+		svc, repo, mailer, clock, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		clock.now = clock.now.Add(8 * 24 * time.Hour)
+
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Fox"}); !errors.Is(err, domain.ErrInviteExpired) {
+			t.Fatalf("got %v, want ErrInviteExpired", err)
+		}
+	})
+
+	t.Run("invalid name", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		_, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "   "})
+		var ve domain.ValidationError
+		if !errors.As(err, &ve) || ve.Field != "name" {
+			t.Fatalf("got %v, want ValidationError{Field: name}", err)
+		}
+	})
+
+	t.Run("stores a password only when the request carries one", func(t *testing.T) {
+		creds := &recordingCredentials{}
+		svc, repo, mailer, _ := serviceWithCredentials(t, creds)
+		owner := principalFor(t, repo, "m-1")
+
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		password := "correct-horse-battery-staple"
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Fox", Password: &password}); err != nil {
+			t.Fatal(err)
+		}
+		if creds.calls != 1 || creds.memberID != "m-new" || creds.password != password {
+			t.Fatalf("SetPassword calls = %d (%s, %q), want 1 for m-new with the request's password", creds.calls, creds.memberID, creds.password)
+		}
+
+		// Without a password in the request, no credential is stored.
+		if _, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Rene Diaz", Email: "rene@example.com", Role: "Employee",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[1].token, app.AcceptInput{Name: "Rene Diaz"}); err != nil {
+			t.Fatal(err)
+		}
+		if creds.calls != 1 {
+			t.Fatalf("SetPassword calls = %d, want 1 (no password in the request)", creds.calls)
+		}
+	})
 }

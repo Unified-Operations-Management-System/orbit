@@ -1,0 +1,33 @@
+parameters:
+  - $ref: ../../components/parameters/MemberId.yaml
+
+put:
+  operationId: setBadgeNFC
+  summary: Map an NFC tag to a member's badge
+  description: |
+    Stores the hash of the tag UID on the member's existing badge. UIDs are
+    normalised, so upper- or lower-case hex with or without colons is the same tag.
+    The owner and HR administrators may do this; the change is recorded in the audit
+    history.
+  tags: [members]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/badges/BadgeNFCRequest.yaml
+  responses:
+    "204":
+      description: The tag is mapped to the badge.
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

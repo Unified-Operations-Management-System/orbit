@@ -17,14 +17,15 @@ import (
 type Server struct {
 	store   *store
 	members *app.MemberService
+	auth    *app.AuthService
 	hr      *hrapp.Service
 }
 
 // Compile-time check that every operation in the spec is implemented.
 var _ oapi.StrictServerInterface = (*Server)(nil)
 
-func New(members *app.MemberService, hr *hrapp.Service) *Server {
-	return &Server{store: newStore(), members: members, hr: hr}
+func New(members *app.MemberService, auth *app.AuthService, hr *hrapp.Service) *Server {
+	return &Server{store: newStore(), members: members, auth: auth, hr: hr}
 }
 
 func (s *Server) GetHealth(ctx context.Context, _ oapi.GetHealthRequestObject) (oapi.GetHealthResponseObject, error) {

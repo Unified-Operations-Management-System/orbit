@@ -1,0 +1,59 @@
+parameters:
+  - $ref: ../../components/parameters/MemberId.yaml
+
+post:
+  operationId: issueBadge
+  summary: Issue or rotate a member's badge
+  description: |
+    Creates the member's badge or rotates the old one: the previous QR secret and
+    NFC tag stop working immediately. Returns the QR secret once — only its hash is
+    stored — and the payload to print. The owner and HR administrators may do this;
+    the change is recorded in the audit history.
+  tags: [members]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/badges/BadgeIssueRequest.yaml
+  responses:
+    "201":
+      description: The new badge and its one-time QR values.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/badges/BadgeIssue.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+
+delete:
+  operationId: revokeBadge
+  summary: Revoke a member's badge
+  description: |
+    Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
+    owner and HR administrators may do this; the change is recorded in the audit
+    history.
+  tags: [members]
+  security:
+    - bearerAuth: []
+  responses:
+    "204":
+      description: The badge is revoked.
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

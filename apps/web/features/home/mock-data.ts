@@ -20,6 +20,11 @@ export const statsByRole: Record<Role, Stat[]> = {
     { label: "Tasks today", value: "5", accent: "yellow" },
     { label: "Hours this week", value: "24", accent: "red" },
   ],
+  "hr-admin": [
+    { label: "Members", value: "6", accent: "blue" },
+    { label: "Pending approval", value: "1", accent: "yellow", alert: true },
+    { label: "Invitations open", value: "1", accent: "red" },
+  ],
 };
 
 export const processRuns: { name: string; status: Status }[] = [

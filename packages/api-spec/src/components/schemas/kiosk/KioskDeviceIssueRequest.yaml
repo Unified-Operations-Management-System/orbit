@@ -1,0 +1,11 @@
+title: KioskDeviceIssueRequest
+type: object
+additionalProperties: false
+required: [name]
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Human-readable label for the tablet, e.g. "Line 1 tablet".
+    examples: [Line 1 tablet]

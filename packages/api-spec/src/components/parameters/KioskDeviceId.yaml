@@ -1,0 +1,6 @@
+name: id
+in: path
+required: true
+description: Kiosk device ID.
+schema:
+  type: string

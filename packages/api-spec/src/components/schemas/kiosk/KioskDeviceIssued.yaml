@@ -1,0 +1,15 @@
+title: KioskDeviceIssued
+type: object
+required: [id, name, deviceToken]
+properties:
+  id:
+    type: string
+    description: Device ID.
+    examples: [k-dev-line-1]
+  name:
+    type: string
+    description: Human-readable label.
+    examples: [Line 1 tablet]
+  deviceToken:
+    type: string
+    description: The token shown once. The tablet sends it as X-Orbit-Kiosk.

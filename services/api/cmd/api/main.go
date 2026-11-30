@@ -51,7 +51,7 @@ func main() {
 	}
 	slog.Info("database ready", "env", env, "path", dbPath)
 
-	handler, err := app.NewHandler(origins, conn)
+	handler, err := app.NewHandler(origins, conn, env)
 	if err != nil {
 		slog.Error("startup failed", "err", err)
 		os.Exit(1)

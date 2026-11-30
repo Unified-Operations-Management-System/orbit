@@ -1,0 +1,23 @@
+title: Geofence
+type: object
+additionalProperties: false
+required: [lat, lng, radiusM]
+description: A circle a sign-in must happen inside. Client-reported location can be spoofed.
+properties:
+  lat:
+    type: number
+    minimum: -90
+    maximum: 90
+    description: Latitude of the centre, in decimal degrees.
+    examples: [43.2557]
+  lng:
+    type: number
+    minimum: -180
+    maximum: 180
+    description: Longitude of the centre, in decimal degrees.
+    examples: [-79.8711]
+  radiusM:
+    type: number
+    exclusiveMinimum: 0
+    description: Radius in metres.
+    examples: [250]

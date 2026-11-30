@@ -42,6 +42,14 @@ export default function SignIn() {
               <T variant="h2">→</T>
             </Pressable>
           ))}
+          <Pressable role="button" onPress={() => router.push("/kiosk")} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
+            <Shape shape="bar" color={colors.ink} size={24} />
+            <View style={styles.flex}>
+              <T variant="h2">Kiosk mode</T>
+              <T style={{ color: colors.muted }}>Shared tablet at the line: badge sign-in</T>
+            </View>
+            <T variant="h2">→</T>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -42,11 +42,12 @@ func ParseRole(s string) (Role, error) {
 // Status is the lifecycle state of a membership.
 type Status string
 
-// The three membership states.
+// The four membership states.
 const (
 	StatusPending     Status = "Pending"
 	StatusActive      Status = "Active"
 	StatusDeactivated Status = "Deactivated"
+	StatusRevoked     Status = "Revoked"
 )
 
 // Email is a normalised email address.
@@ -90,9 +91,9 @@ type Member struct {
 // The name is trimmed and must be 1..100 characters. Inviting someone as Owner
 // is not allowed. The invitation expires InviteTTL after now.
 func NewInvitedMember(id MemberID, org OrgID, name string, email Email, role Role, now time.Time) (Member, error) {
-	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n < 1 || n > 100 {
-		return Member{}, ValidationError{Field: "name", Message: "must be between 1 and 100 characters"}
+	name, err := validName(name)
+	if err != nil {
+		return Member{}, err
 	}
 	if role == RoleOwner {
 		return Member{}, ValidationError{Field: "role", Message: "cannot invite an owner"}
@@ -107,6 +108,26 @@ func NewInvitedMember(id MemberID, org OrgID, name string, email Email, role Rol
 		InvitedAt: now,
 		ExpiresAt: now.Add(InviteTTL),
 	}, nil
+}
+
+// validName trims name and checks it is 1..100 characters.
+func validName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if n := utf8.RuneCountInString(name); n < 1 || n > 100 {
+		return "", ValidationError{Field: "name", Message: "must be between 1 and 100 characters"}
+	}
+	return name, nil
+}
+
+// SetName replaces the member's name — the invited person's first change, when
+// they accept their invitation.
+func (m *Member) SetName(name string) error {
+	name, err := validName(name)
+	if err != nil {
+		return err
+	}
+	m.Name = name
+	return nil
 }
 
 // Approve moves a Pending member to Active. An invitation whose ExpiresAt has
@@ -151,4 +172,26 @@ func (m *Member) Deactivate() error {
 	default:
 		return ErrInvalidTransition
 	}
+}
+
+// Revoke withdraws a Pending invitation (UC-OAM-11). The membership stays in the
+// list with status Revoked for the audit history; any other status yields
+// ErrInvalidTransition. The caller makes sure the invited person never accepted
+// (no used invite token) — accepting also keeps the member Pending.
+func (m *Member) Revoke() error {
+	if m.Status != StatusPending {
+		return ErrInvalidTransition
+	}
+	m.Status = StatusRevoked
+	return nil
+}
+
+// ExtendInvitation restarts the InviteTTL approval window of a Pending member —
+// their invitation was resent. Any other status yields ErrInvalidTransition.
+func (m *Member) ExtendInvitation(now time.Time) error {
+	if m.Status != StatusPending {
+		return ErrInvalidTransition
+	}
+	m.ExpiresAt = now.Add(InviteTTL)
+	return nil
 }
