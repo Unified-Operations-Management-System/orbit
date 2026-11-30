@@ -13,13 +13,14 @@ const (
 	ActionPublishSchedules Action = "schedules.publish"
 	ActionApproveTimecards Action = "timecards.approve"
 	ActionViewCosts        Action = "costs.view"
+	ActionReceiveGoods     Action = "goods.receive" // record a goods receipt on the dock (UC-CA-13); no prices shown
 	ActionClockIn          Action = "shift.clock"
 )
 
 // MatrixActions is every editable action, in display order.
 var MatrixActions = []Action{
 	ActionEditCompany, ActionManageMembers, ActionAssignRoles, ActionPublishSchedules,
-	ActionApproveTimecards, ActionViewCosts, ActionClockIn,
+	ActionApproveTimecards, ActionViewCosts, ActionReceiveGoods, ActionClockIn,
 }
 
 // OwnerLocked actions always include the Owner so nobody locks the company out of
@@ -38,6 +39,7 @@ func DefaultMatrix() Matrix {
 		ActionPublishSchedules: {RoleOwner, RoleSupervisor},
 		ActionApproveTimecards: {RoleSupervisor, RoleHRAdmin},
 		ActionViewCosts:        {RoleOwner},
+		ActionReceiveGoods:     {RoleOwner, RoleSupervisor},
 		ActionClockIn:          {RoleOwner, RoleSupervisor, RoleEmployee, RoleHRAdmin},
 	}
 }
