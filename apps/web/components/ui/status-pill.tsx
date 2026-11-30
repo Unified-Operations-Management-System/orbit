@@ -1,12 +1,14 @@
-import { colors, statuses, type Status } from "@orbit/design-tokens";
-import { Shape } from "./area-icon";
+import { statuses, type Status, type Tone } from "@orbit/design-tokens";
+import { StatusTag } from "./status-tag";
+
+// The four process statuses rendered through the shared StatusTag.
+const statusTone: Record<Status, Tone> = {
+  onTrack: "positive",
+  slowed: "attention",
+  stalled: "negative",
+  done: "done",
+};
 
 export function StatusPill({ status }: { status: Status }) {
-  const s = statuses[status];
-  return (
-    <span className="inline-flex items-center gap-1.5 text-sm font-bold">
-      {s.shape === "check" ? <span aria-hidden>✓</span> : <Shape shape={s.shape} color={colors[s.color]} size={10} />}
-      <span style={{ color: colors[s.text] }}>{s.label}</span>
-    </span>
-  );
+  return <StatusTag tone={statusTone[status]} label={statuses[status].label} />;
 }

@@ -76,6 +76,27 @@ The same list is exported as `textPairs` from the tokens package and asserted by
 Status never relies on colour alone; the shape and the label are always shown. Red is shared by the
 primary button and the stalled status; the square shape and label keep them distinct.
 
+### Status vocabulary
+
+Every status label in every area is one of five tones, shared by web and mobile. Each tone has a
+shape and a colour; the label is always shown, so colour is never the only signal (rule 5). Yellow
+stays fill-only: text on it is `ink` (rule 4). A status whose meaning is "ended" also renders struck
+through (`strike`).
+
+The tones live in `packages/design-tokens` (`tones`); render them with **`StatusTag`**
+(`apps/web/components/ui/status-tag.tsx`, `apps/mobile/src/components/ui/status-tag.tsx`) — pass
+`tone` and `label` and don't hand-roll a shape.
+
+| Tone      | Shape    | Colour               | Text    | Meaning                     | Examples                                                                                      |
+|-----------|----------|----------------------|---------|-----------------------------|-----------------------------------------------------------------------------------------------|
+| positive  | circle   | `blue`               | `blue`  | live, approved, on track    | Members Active · devices Active · time off and corrections Approved · shipments Received · schedule Published |
+| attention | triangle | `yellow` (fill only) | `ink`   | waiting, degraded, flagged  | Members / time off / corrections Pending · Late, Left early · shipment discrepancy · costing Provisional |
+| negative  | square   | `red`                | `red`   | rejected, broken, overdue   | Corrections Rejected · time off Denied · Missing punch · process Stalled                       |
+| neutral   | square   | `muted`              | `muted` | inactive, ended, draft      | Members Deactivated · invites and devices Revoked (strike) · time off Withdrawn (strike) · PO Draft · shipments Awaiting receipt |
+| done      | check    | `ink`                | `ink`   | completed, final            | process Done · costing Final · PO Closed                                                       |
+
+`StatusPill` (on track / slowed / stalled / done) is `StatusTag` with the four process labels.
+
 ### Functional areas
 
 Each area has one shape and one colour, used in navigation, page headers and empty states.
@@ -131,7 +152,8 @@ Web lives in `apps/web/components/ui/`, mobile in `apps/mobile/src/components/ui
 | `Input`       | ✓   | ✓      | label, hint, error                              |
 | `Card`        | ✓   | ✓      | `accent` (area or status colour → top bar)      |
 | `StatCard`    | ✓   | ✓      | label, value, accent                            |
-| `StatusPill`  | ✓   | ✓      | `onTrack` · `slowed` · `stalled` · `done`       |
+| `StatusPill`  | ✓   | ✓      | `onTrack` · `slowed` · `stalled` · `done` — `StatusTag` with the four process labels |
+| `StatusTag`   | ✓   | ✓      | `tone` (`positive` · `attention` · `negative` · `neutral` · `done`), `label`, `strike` |
 | `PageHeader`  | ✓   | ✓      | title, eyebrow label, decorative shapes (web)   |
 | `EmptyState`  | ✓   | ✓      | area shape at large size, title, action         |
 | `AreaIcon`    | ✓   | ✓      | `area` → shape + colour (SVG / react-native-svg)|

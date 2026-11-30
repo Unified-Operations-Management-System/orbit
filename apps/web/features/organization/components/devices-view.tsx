@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, DataTable, Dialog, Input, Panel, Select } from "@/components/ui";
+import { Button, DataTable, Dialog, Input, Panel, Select, StatusTag } from "@/components/ui";
 import { deviceTeams, deviceTypes, initialDevices, pairingCode, type Device, type DeviceType } from "../devices-data";
 
 export function DevicesView() {
@@ -61,7 +61,7 @@ export function DevicesView() {
           {
             key: "status",
             header: "Status",
-            render: (d) => <Badge tone={d.status === "Active" ? "success" : "neutral"}>{d.status}</Badge>,
+            render: (d) => <StatusTag tone={d.status === "Active" ? "positive" : "neutral"} label={d.status} strike={d.status === "Revoked"} />,
           },
           {
             key: "actions",

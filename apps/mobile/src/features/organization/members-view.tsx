@@ -11,12 +11,12 @@ import {
   Input,
   SearchInput,
   Select,
-  Shape,
   Sheet,
   Skeleton,
+  StatusTag,
   T,
 } from "@/components/ui";
-import { colors, fonts, minTouch, space, type ColorToken } from "@/theme";
+import { colors, fonts, minTouch, space, type Tone } from "@/theme";
 import {
   formatDate,
   memberRoles,
@@ -37,29 +37,14 @@ import {
 } from "./api";
 import { TwoPane, useIsWide } from "./shell";
 
-// Status shapes carry meaning, never colour alone (design rule 5):
-// Active = blue circle, Pending = yellow triangle, ended = muted square.
-const statusStyles: Record<
-  MemberStatus,
-  { shape: "circle" | "triangle" | "square"; color: ColorToken; text: ColorToken; strike?: boolean }
-> = {
-  Active: { shape: "circle", color: "blue", text: "blue" },
-  Pending: { shape: "triangle", color: "yellow", text: "ink" },
-  Deactivated: { shape: "square", color: "muted", text: "muted", strike: true },
-  Revoked: { shape: "square", color: "muted", text: "muted", strike: true },
+// Every member status is the shared vocabulary tone (docs/design/README.md); ended
+// memberships render struck through.
+const statusTone: Record<MemberStatus, Tone> = {
+  Active: "positive",
+  Pending: "attention",
+  Deactivated: "neutral",
+  Revoked: "neutral",
 };
-
-function StatusTag({ status }: { status: MemberStatus }) {
-  const s = statusStyles[status];
-  return (
-    <View style={styles.tag}>
-      <Shape shape={s.shape} color={colors[s.color]} size={10} />
-      <T style={{ color: colors[s.text], fontFamily: fonts.bold, textDecorationLine: s.strike ? "line-through" : undefined }}>
-        {status}
-      </T>
-    </View>
-  );
-}
 
 // The roles a new or changed member can take; nobody can be made Owner.
 const assignableRoles = memberRoles.filter((r) => r !== "Owner");
@@ -164,7 +149,11 @@ export function MembersView() {
           <T style={styles.name}>{selected.name}</T>
           <T style={styles.muted}>{selected.email}</T>
         </View>
-        <StatusTag status={selected.status} />
+        <StatusTag
+          tone={statusTone[selected.status]}
+          label={selected.status}
+          strike={selected.status === "Deactivated" || selected.status === "Revoked"}
+        />
       </View>
       <DetailRow label="Role" value={selected.role} />
       <DetailRow label="Invited" value={formatDate.format(new Date(selected.invitedAt))} />
@@ -225,7 +214,11 @@ export function MembersView() {
                     }}
                     right={
                       isWide || m.id !== expandedId ? (
-                        <StatusTag status={m.status} />
+                        <StatusTag
+                          tone={statusTone[m.status]}
+                          label={m.status}
+                          strike={m.status === "Deactivated" || m.status === "Revoked"}
+                        />
                       ) : (
                         <View style={styles.rowActions}>{actionsFor(m)}</View>
                       )
@@ -456,7 +449,6 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   rowActive: { backgroundColor: colors.surface },
-  tag: { flexDirection: "row", alignItems: "center", gap: space[1] },
   name: { fontFamily: fonts.medium },
   muted: { color: colors.muted },
   chevron: { color: colors.muted, fontFamily: fonts.bold },

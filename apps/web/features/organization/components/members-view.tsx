@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { colors } from "@orbit/design-tokens";
+import type { Tone } from "@orbit/design-tokens";
 import type { Member, MemberRole, MemberStatus, Problem } from "@orbit/api-client";
-import { Alert, Button, Dialog, Input, Panel, Select, Shape, stickyHeadCell } from "@/components/ui";
+import { Alert, Button, Dialog, Input, Panel, Select, StatusTag, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
 import { ChangeRoleDialog } from "./change-role-dialog";
@@ -19,17 +19,13 @@ const memberRoles = Object.keys({
   "HR Admin": true,
 } satisfies Record<MemberRole, true>) as MemberRole[];
 
-const statusStyle: Record<MemberStatus, string> = {
-  Active: "text-blue",
-  Pending: "text-ink",
-  Deactivated: "text-muted line-through",
-  Revoked: "text-muted line-through",
-};
-const statusShape: Record<MemberStatus, { shape: "circle" | "triangle" | "square"; color: string }> = {
-  Active: { shape: "circle", color: colors.blue },
-  Pending: { shape: "triangle", color: colors.yellow },
-  Deactivated: { shape: "square", color: colors.muted },
-  Revoked: { shape: "square", color: colors.muted },
+// Every member status is the shared vocabulary tone (docs/design/README.md); ended
+// memberships render struck through.
+const statusTone: Record<MemberStatus, Tone> = {
+  Active: "positive",
+  Pending: "attention",
+  Deactivated: "neutral",
+  Revoked: "neutral",
 };
 
 // First field error, else the problem's detail.
@@ -146,11 +142,12 @@ export function MembersView() {
                 <div className="text-sm text-muted">{m.email}</div>
               </td>
               <td className="py-3">{m.role}</td>
-              <td className={`py-3 font-bold ${statusStyle[m.status]}`}>
-                <span className="inline-flex items-center gap-1.5">
-                  <Shape {...statusShape[m.status]} size={10} />
-                  {m.status}
-                </span>
+              <td className="py-3">
+                <StatusTag
+                  tone={statusTone[m.status]}
+                  label={m.status}
+                  strike={m.status === "Deactivated" || m.status === "Revoked"}
+                />
               </td>
               <td className="py-3 text-right">
                 {m.status === "Pending" ? <Button variant="secondary" onClick={() => void approve(m)}>Approve</Button> : null}

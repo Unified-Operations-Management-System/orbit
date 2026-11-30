@@ -55,6 +55,22 @@ export const areas: Record<Area, { label: string; shape: AreaShape; color: Color
 
 export type Status = "onTrack" | "slowed" | "stalled" | "done";
 
+// Shared status vocabulary. Every status label in every area renders as one of these
+// five tones — shape + colour + label, never colour alone (docs/design/README.md,
+// "Status vocabulary"). Apps render it with StatusTag; nothing hand-rolls a shape.
+export type Tone = "positive" | "attention" | "negative" | "neutral" | "done";
+
+export const tones: Record<
+  Tone,
+  { shape: AreaShape | "check"; color: ColorToken; text: ColorToken }
+> = {
+  positive: { shape: "circle", color: "blue", text: "blue" },
+  attention: { shape: "triangle", color: "yellow", text: "ink" },
+  negative: { shape: "square", color: "red", text: "red" },
+  neutral: { shape: "square", color: "muted", text: "muted" },
+  done: { shape: "check", color: "ink", text: "ink" },
+};
+
 // shape + label always shown together; colour is never the only signal.
 // The shape is drawn as a filled graphic (never a coloured text glyph), so yellow is never text.
 export const statuses: Record<Status, { label: string; shape: AreaShape | "check"; color: ColorToken; text: ColorToken }> = {
