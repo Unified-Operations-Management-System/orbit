@@ -1,0 +1,29 @@
+title: PurchaseOrder
+type: object
+required: [id, number, supplierId, orderDate, currency, status, lines]
+properties:
+  id:
+    type: string
+    examples: [po-1042]
+  number:
+    type: string
+    examples: [PO-1042]
+  supplierId:
+    type: string
+  orderDate:
+    type: string
+    format: date
+  expectedDelivery:
+    type: string
+    format: date
+  currency:
+    $ref: CurrencyCode.yaml
+  provisionalRate:
+    $ref: ExchangeRateValue.yaml
+    description: CAD per unit of currency on the order date (RULE-CA-10); absent for CAD orders.
+  status:
+    $ref: PurchaseOrderStatus.yaml
+  lines:
+    type: array
+    items:
+      $ref: PurchaseOrderLine.yaml

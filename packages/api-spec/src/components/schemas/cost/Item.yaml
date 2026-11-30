@@ -1,0 +1,20 @@
+title: Item
+type: object
+required: [id, code, name, unit, weightKg]
+properties:
+  id:
+    type: string
+    examples: [ITM-YAM]
+  code:
+    type: string
+    examples: [RM-1001]
+  name:
+    type: string
+    examples: [Yam flour]
+  unit:
+    type: string
+    examples: [25 kg bag]
+  weightKg:
+    type: number
+    description: Shipping weight of one unit, the basis for allocation by weight.
+    examples: [25]

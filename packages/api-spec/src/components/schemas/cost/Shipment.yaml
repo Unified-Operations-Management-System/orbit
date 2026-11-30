@@ -1,0 +1,48 @@
+title: Shipment
+type: object
+required:
+  [id, purchaseOrderId, carrier, reference, expectedArrival, allocationMethod, costingStatus, chargesComplete,
+   lines, charges, recoverableTax, landedCost, missingForFinal]
+properties:
+  id:
+    type: string
+    examples: [shp-0007]
+  purchaseOrderId:
+    type: string
+  carrier:
+    type: string
+  reference:
+    type: string
+  expectedArrival:
+    type: string
+    format: date
+  allocationMethod:
+    $ref: AllocationMethod.yaml
+  costingStatus:
+    $ref: CostingStatus.yaml
+  chargesComplete:
+    type: boolean
+  settlement:
+    $ref: Settlement.yaml
+  lines:
+    type: array
+    items:
+      $ref: ShipmentLine.yaml
+  charges:
+    type: array
+    items:
+      $ref: ShipmentCharge.yaml
+  recoverableTax:
+    type: array
+    items:
+      $ref: RecoverableTax.yaml
+  receipt:
+    $ref: GoodsReceipt.yaml
+  landedCost:
+    $ref: LandedCost.yaml
+  missingForFinal:
+    type: array
+    description: What still keeps the cost provisional (RULE-CA-11). Empty when final.
+    items:
+      type: string
+      enum: [settlement-rate, charges-complete]

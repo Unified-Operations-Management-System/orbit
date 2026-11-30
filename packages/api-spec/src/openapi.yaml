@@ -27,6 +27,8 @@ tags:
     description: History of access changes (Organization and Access Management).
   - name: hr
     description: Schedules, time and attendance and time corrections (HR Management).
+  - name: cost
+    description: Purchase orders, shipment charges and landed cost (Cost Analytics and Reporting).
 
 paths:
   /health:
@@ -73,6 +75,26 @@ paths:
     $ref: paths/hr/time-correction-reject.yaml
   /hr/employees:
     $ref: paths/hr/employees.yaml
+  /cost/suppliers:
+    $ref: paths/cost/suppliers.yaml
+  /cost/items:
+    $ref: paths/cost/items.yaml
+  /cost/exchange-rates:
+    $ref: paths/cost/exchange-rates.yaml
+  /cost/purchase-orders:
+    $ref: paths/cost/purchase-orders.yaml
+  /cost/purchase-orders/{purchaseOrderId}:
+    $ref: paths/cost/purchase-order.yaml
+  /cost/shipments:
+    $ref: paths/cost/shipments.yaml
+  /cost/shipments/{shipmentId}:
+    $ref: paths/cost/shipment.yaml
+  /cost/shipments/{shipmentId}/charges:
+    $ref: paths/cost/shipment-charges.yaml
+  /cost/shipments/{shipmentId}/allocation-method:
+    $ref: paths/cost/shipment-allocation-method.yaml
+  /cost/shipments/{shipmentId}/complete:
+    $ref: paths/cost/shipment-complete.yaml
 
 components:
   securitySchemes:

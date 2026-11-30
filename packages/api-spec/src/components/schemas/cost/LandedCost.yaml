@@ -1,0 +1,13 @@
+title: LandedCost
+type: object
+description: Landed cost under both allocation methods, so the screen can compare them (UC-CA-12 6a).
+required: [value, weight]
+properties:
+  value:
+    type: array
+    items:
+      $ref: LandedCostLine.yaml
+  weight:
+    type: array
+    items:
+      $ref: LandedCostLine.yaml

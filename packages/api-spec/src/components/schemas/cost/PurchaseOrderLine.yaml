@@ -1,0 +1,16 @@
+title: PurchaseOrderLine
+type: object
+required: [id, itemId, quantity, unitPrice]
+properties:
+  id:
+    type: string
+    examples: [POL-1]
+  itemId:
+    type: string
+    examples: [ITM-YAM]
+  quantity:
+    type: integer
+    minimum: 1
+    examples: [400]
+  unitPrice:
+    $ref: Money.yaml

@@ -537,6 +537,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cost/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List suppliers
+         * @description Suppliers available on purchase orders, by name. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listCostSuppliers"];
+        put?: never;
+        /**
+         * Add a supplier
+         * @description Adds a supplier from the purchase order form (UC-CA-11 extension 3a). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["createCostSupplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List purchasable items
+         * @description Raw materials and packaging that can be ordered, by code. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listCostItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest exchange rates
+         * @description The latest recorded rate for each foreign currency. New orders use it as their provisional rate (RULE-CA-10). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listExchangeRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List purchase orders
+         * @description Purchase orders, newest first. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listPurchaseOrders"];
+        put?: never;
+        /**
+         * Record a purchase order
+         * @description Records a purchase order (UC-CA-11). The API assigns the number and order date and stamps the
+         *     latest exchange rate as the provisional rate. 422 when the supplier or an item is unknown
+         *     (RULE-CA-03), a quantity or price is not above zero (RULE-CA-04), or an open order has no lines
+         *     or delivery date. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["createPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/purchase-orders/{purchaseOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Purchase order ID.
+                 * @example po-1042
+                 */
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a purchase order
+         * @description One purchase order with its lines. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["getPurchaseOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shipments
+         * @description Shipments with their charges and landed cost under both allocation methods, calculated on
+         *     request (UC-CA-15), by expected arrival. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listShipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a shipment with its landed cost
+         * @description One shipment with lines, charges, receipt and landed cost per line under both allocation
+         *     methods (UC-CA-14 Review Landed Cost Breakdown, UC-CA-15 Calculate Landed Cost). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["getShipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a shipment charge
+         * @description Adds a charge and returns the recalculated shipment (UC-CA-12). 422 for an amount not above
+         *     zero, duty or a supplier credit without a line (RULE-CA-08, RULE-CA-17), a currency other than
+         *     CAD or the order's, or an unknown line. 409 once the landed cost is final (RULE-CA-13). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["addShipmentCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}/allocation-method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the allocation method
+         * @description Switches how shared charges are split and returns the recalculated shipment. 409 once the
+         *     landed cost is final (RULE-CA-12). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        put: operations["setAllocationMethod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark shipment charges complete
+         * @description Marks every charge recorded and, for a foreign-currency order, records the settlement rate.
+         *     The landed cost then becomes final (RULE-CA-11). 422 when a foreign-currency order has no
+         *     settlement; 409 if already final. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["completeShipmentCosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1039,6 +1287,268 @@ export interface components {
             payPeriod?: components["schemas"]["PayPeriod"];
             employees: components["schemas"]["HrEmployee"][];
         };
+        /**
+         * CurrencyCode
+         * @description ISO 4217 code. CAD is the home currency (RULE-CA-01).
+         * @enum {string}
+         */
+        CurrencyCode: "CAD" | "USD";
+        /** Supplier */
+        Supplier: {
+            /** @example SUP-01 */
+            id: string;
+            /** @example Lagos Agro Exports Ltd */
+            name: string;
+            /** @example Nigeria */
+            country: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @example Net 30 */
+            paymentTerms: string;
+        };
+        /** CreateSupplierRequest */
+        CreateSupplierRequest: {
+            name: string;
+            country?: string;
+            currency: components["schemas"]["CurrencyCode"];
+            paymentTerms: string;
+        };
+        /** Item */
+        Item: {
+            /** @example ITM-YAM */
+            id: string;
+            /** @example RM-1001 */
+            code: string;
+            /** @example Yam flour */
+            name: string;
+            /** @example 25 kg bag */
+            unit: string;
+            /**
+             * @description Shipping weight of one unit, the basis for allocation by weight.
+             * @example 25
+             */
+            weightKg: number;
+        };
+        /**
+         * ExchangeRateValue
+         * @description CAD per one unit of a foreign currency, as a decimal string with four decimals.
+         * @example 1.3720
+         */
+        ExchangeRateValue: string;
+        /**
+         * ExchangeRate
+         * @description The latest recorded rate for a currency, used as the provisional rate on new orders.
+         */
+        ExchangeRate: {
+            currency: components["schemas"]["CurrencyCode"];
+            rate: components["schemas"]["ExchangeRateValue"];
+            /** Format: date */
+            date: string;
+        };
+        /**
+         * PurchaseOrderStatus
+         * @enum {string}
+         */
+        PurchaseOrderStatus: "draft" | "open" | "closed";
+        /**
+         * Money
+         * @description A money amount as a decimal string with exactly two decimals. Money never travels as a
+         *     float (Financial accuracy NFR). Negative only for supplier credits.
+         * @example 3200.00
+         */
+        Money: string;
+        /** PurchaseOrderLine */
+        PurchaseOrderLine: {
+            /** @example POL-1 */
+            id: string;
+            /** @example ITM-YAM */
+            itemId: string;
+            /** @example 400 */
+            quantity: number;
+            unitPrice: components["schemas"]["Money"];
+        };
+        /** PurchaseOrder */
+        PurchaseOrder: {
+            /** @example po-1042 */
+            id: string;
+            /** @example PO-1042 */
+            number: string;
+            supplierId: string;
+            /** Format: date */
+            orderDate: string;
+            /** Format: date */
+            expectedDelivery?: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @description CAD per unit of currency on the order date (RULE-CA-10); absent for CAD orders. */
+            provisionalRate?: components["schemas"]["ExchangeRateValue"];
+            status: components["schemas"]["PurchaseOrderStatus"];
+            lines: components["schemas"]["PurchaseOrderLine"][];
+        };
+        /**
+         * CreatePurchaseOrderRequest
+         * @description A new purchase order (UC-CA-11). Drafts may leave out lines and the delivery date.
+         */
+        CreatePurchaseOrderRequest: {
+            supplierId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** Format: date */
+            expectedDelivery?: string;
+            /** @enum {string} */
+            status: "draft" | "open";
+            lines: {
+                itemId: string;
+                quantity: number;
+                unitPrice: components["schemas"]["Money"];
+            }[];
+        };
+        /**
+         * AllocationMethod
+         * @description How shared charges are split across a shipment's lines (RULE-CA-06).
+         * @enum {string}
+         */
+        AllocationMethod: "value" | "weight";
+        /**
+         * CostingStatus
+         * @description Provisional until settled and complete, then final (RULE-CA-10, RULE-CA-11).
+         * @enum {string}
+         */
+        CostingStatus: "provisional" | "final";
+        /** Settlement */
+        Settlement: {
+            /** Format: date */
+            date: string;
+            rate: components["schemas"]["ExchangeRateValue"];
+        };
+        /** ShipmentLine */
+        ShipmentLine: {
+            /** @example L1 */
+            id: string;
+            /** @example POL-1 */
+            purchaseOrderLineId: string;
+            /** @example 400 */
+            quantityShipped: number;
+        };
+        /**
+         * ChargeType
+         * @description Kind of shipment charge. A supplier credit is negative and always line-specific.
+         * @enum {string}
+         */
+        ChargeType: "freight" | "insurance" | "duty" | "brokerage" | "port" | "drayage" | "delivery" | "supplier-credit" | "other";
+        /** ShipmentCharge */
+        ShipmentCharge: {
+            /** @example C1 */
+            id: string;
+            type: components["schemas"]["ChargeType"];
+            amount: components["schemas"]["Money"];
+            currency: components["schemas"]["CurrencyCode"];
+            /** @example FWD-88231 */
+            invoiceRef: string;
+            /** @description The shipment line this charge belongs to; absent when it is shared across lines. */
+            lineId?: string;
+        };
+        /**
+         * RecoverableTax
+         * @description GST/HST paid on import. Shown, but never part of landed cost (RULE-CA-09).
+         */
+        RecoverableTax: {
+            id: string;
+            label: string;
+            amount: components["schemas"]["Money"];
+        };
+        /** ReceiptLine */
+        ReceiptLine: {
+            shipmentLineId: string;
+            received: number;
+            damaged: number;
+            rejected: number;
+            reason?: string;
+        };
+        /**
+         * GoodsReceipt
+         * @description What arrived (UC-CA-13), recorded on the mobile app.
+         */
+        GoodsReceipt: {
+            /** Format: date-time */
+            receivedAt: string;
+            receivedBy: string;
+            lines: components["schemas"]["ReceiptLine"][];
+            discrepancy?: string;
+        };
+        /**
+         * LandedCostLine
+         * @description One line's landed cost (RULE-CA-05), calculated by the API (UC-CA-15).
+         */
+        LandedCostLine: {
+            lineId: string;
+            purchaseValueCad: components["schemas"]["Money"];
+            /** @description CAD allocated to this line, keyed by charge id. Every charge on the shipment appears. */
+            charges: {
+                [key: string]: components["schemas"]["Money"];
+            };
+            total: components["schemas"]["Money"];
+            /**
+             * @description Total divided by the quantity shipped, four decimals.
+             * @example 31.5717
+             */
+            perOrderedUnit: string;
+            /**
+             * @description Total divided by units received in usable condition, four decimals; absent until goods are received.
+             * @example 32.0524
+             */
+            perUsableUnit?: string;
+        };
+        /**
+         * LandedCost
+         * @description Landed cost under both allocation methods, so the screen can compare them (UC-CA-12 6a).
+         */
+        LandedCost: {
+            value: components["schemas"]["LandedCostLine"][];
+            weight: components["schemas"]["LandedCostLine"][];
+        };
+        /** Shipment */
+        Shipment: {
+            /** @example shp-0007 */
+            id: string;
+            purchaseOrderId: string;
+            carrier: string;
+            reference: string;
+            /** Format: date */
+            expectedArrival: string;
+            allocationMethod: components["schemas"]["AllocationMethod"];
+            costingStatus: components["schemas"]["CostingStatus"];
+            chargesComplete: boolean;
+            settlement?: components["schemas"]["Settlement"];
+            lines: components["schemas"]["ShipmentLine"][];
+            charges: components["schemas"]["ShipmentCharge"][];
+            recoverableTax: components["schemas"]["RecoverableTax"][];
+            receipt?: components["schemas"]["GoodsReceipt"];
+            landedCost: components["schemas"]["LandedCost"];
+            /** @description What still keeps the cost provisional (RULE-CA-11). Empty when final. */
+            missingForFinal: ("settlement-rate" | "charges-complete")[];
+        };
+        /**
+         * AddShipmentChargeRequest
+         * @description A charge to add (UC-CA-12). Amounts are positive; a supplier credit is stored as negative.
+         */
+        AddShipmentChargeRequest: {
+            type: components["schemas"]["ChargeType"];
+            /** @example 650.00 */
+            amount: string;
+            currency: components["schemas"]["CurrencyCode"];
+            invoiceRef?: string;
+            /** @description Charge only this line. Required for duty (RULE-CA-08) and supplier credits (RULE-CA-17). */
+            lineId?: string;
+        };
+        /** SetAllocationMethodRequest */
+        SetAllocationMethodRequest: {
+            method: components["schemas"]["AllocationMethod"];
+        };
+        /**
+         * CompleteShipmentCostsRequest
+         * @description Marks charges complete. Foreign-currency orders must also give the settlement (RULE-CA-11).
+         */
+        CompleteShipmentCostsRequest: {
+            settlement?: components["schemas"]["Settlement"];
+        };
     };
     responses: {
         /** @description Unexpected error. */
@@ -1165,6 +1675,16 @@ export interface components {
          * @example tc-sam-w-1-fri
          */
         CorrectionId: string;
+        /**
+         * @description Purchase order ID.
+         * @example po-1042
+         */
+        PurchaseOrderId: string;
+        /**
+         * @description Shipment ID.
+         * @example shp-0007
+         */
+        ShipmentId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1927,6 +2447,347 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCostSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createCostSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierRequest"];
+            };
+        };
+        responses: {
+            /** @description The new supplier. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCostItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listExchangeRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPurchaseOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Purchase orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePurchaseOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved purchase order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Purchase order ID.
+                 * @example po-1042
+                 */
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchase order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listShipments: {
+        parameters: {
+            query?: {
+                /** @description Only shipments for this purchase order. */
+                purchaseOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getShipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shipment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    addShipmentCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddShipmentChargeRequest"];
+            };
+        };
+        responses: {
+            /** @description The shipment with the new charge. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setAllocationMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAllocationMethodRequest"];
+            };
+        };
+        responses: {
+            /** @description The recalculated shipment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeShipmentCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteShipmentCostsRequest"];
+            };
+        };
+        responses: {
+            /** @description The shipment, now final. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };

@@ -1,9 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonClass, DataTable } from "@/components/ui";
 import { centsToAmount, formatDate, formatMoney, formatQuantity, toCents } from "../format";
-import { getItems, getPurchaseOrder, getPurchaseOrders, getShipmentsForPurchaseOrder, getSuppliers } from "../queries";
-import type { PurchaseOrder } from "../data/cost-capture";
+import type { PurchaseOrder } from "../api";
+import { useCost } from "../cost-data";
 import {
   AnalyticsPage,
   CostingStatusMark,
@@ -29,8 +31,7 @@ const newOrderLink = (
 
 // W-CA-02: purchase order list (UC-CA-11 step 1).
 export function PurchaseOrderList() {
-  const orders = getPurchaseOrders();
-  const suppliers = getSuppliers();
+  const { purchaseOrders: orders, suppliers } = useCost();
 
   return (
     <AnalyticsPage
@@ -54,7 +55,7 @@ export function PurchaseOrderList() {
           },
           { key: "supplier", header: "Supplier", render: (po) => suppliers.find((s) => s.id === po.supplierId)?.name },
           { key: "ordered", header: "Ordered", render: (po) => formatDate(po.orderDate) },
-          { key: "expected", header: "Expected", render: (po) => formatDate(po.expectedDelivery) },
+          { key: "expected", header: "Expected", render: (po) => (po.expectedDelivery ? formatDate(po.expectedDelivery) : "—") },
           { key: "status", header: "Status", render: (po) => <PurchaseOrderStatusMark status={po.status} /> },
           {
             key: "total",
@@ -70,12 +71,13 @@ export function PurchaseOrderList() {
 
 // Purchase order detail (UC-CA-11 step 10, and the entry point to UC-CA-12 step 1).
 export function PurchaseOrderDetail({ id }: { id: string }) {
-  const po = getPurchaseOrder(id);
+  const cost = useCost();
+  const po = cost.getPurchaseOrder(id);
   if (!po) notFound();
 
-  const supplier = getSuppliers().find((s) => s.id === po.supplierId);
-  const items = getItems();
-  const shipments = getShipmentsForPurchaseOrder(po.id);
+  const supplier = cost.suppliers.find((s) => s.id === po.supplierId);
+  const items = cost.items;
+  const shipments = cost.getShipmentsForPurchaseOrder(po.id);
 
   return (
     <AnalyticsPage
@@ -86,7 +88,7 @@ export function PurchaseOrderDetail({ id }: { id: string }) {
     >
       <dl className="grid gap-4 sm:grid-cols-4">
         <Field label="Ordered" value={formatDate(po.orderDate)} />
-        <Field label="Expected delivery" value={formatDate(po.expectedDelivery)} />
+        <Field label="Expected delivery" value={po.expectedDelivery ? formatDate(po.expectedDelivery) : "Not set (draft)"} />
         <Field label="Currency" value={po.currency} />
         <Field
           label="Provisional rate"
