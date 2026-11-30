@@ -1,6 +1,6 @@
 // Package app is the Cost Analytics application layer: the Cost Capture use cases
-// (UC-CA-11 Record Purchase Order, UC-CA-12 Record Shipment Costs, UC-CA-14 Review Landed
-// Cost Breakdown, UC-CA-15 Calculate Landed Cost). It checks the caller's permission,
+// (UC-CA-11 Record Purchase Order, UC-CA-12 Record Shipment Costs, UC-CA-13 Record Goods
+// Receipt, UC-CA-14 Review Landed Cost Breakdown, UC-CA-15 Calculate Landed Cost). It checks the caller's permission,
 // orchestrates the domain and reaches the database only through domain repositories.
 package app
 
@@ -48,11 +48,16 @@ func NewService(d Deps) *Service {
 // authorize lets the caller in if the roles matrix grants costs.view to their role.
 // Cost figures are company-wide, so there is no team scoping (BR-OAM-R09).
 func (s *Service) authorize(ctx context.Context, p Principal) error {
+	return s.allow(ctx, p, oam.ActionViewCosts)
+}
+
+// allow checks one row of the roles matrix for the caller's role.
+func (s *Service) allow(ctx context.Context, p Principal, a oam.Action) error {
 	m, err := s.d.Permissions.Get(ctx, p.OrgID)
 	if err != nil {
 		return err
 	}
-	return m.Can(p.Role, oam.ActionViewCosts)
+	return m.Can(p.Role, a)
 }
 
 // ShipmentView is a shipment with its order and landed cost under both methods.

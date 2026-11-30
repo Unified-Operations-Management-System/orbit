@@ -105,6 +105,10 @@ paths:
     $ref: paths/cost/shipment-allocation-method.yaml
   /cost/shipments/{shipmentId}/complete:
     $ref: paths/cost/shipment-complete.yaml
+  /cost/shipments/{shipmentId}/receipt:
+    $ref: paths/cost/shipment-receipt.yaml
+  /cost/receiving:
+    $ref: paths/cost/receiving.yaml
 
 components:
   securitySchemes:

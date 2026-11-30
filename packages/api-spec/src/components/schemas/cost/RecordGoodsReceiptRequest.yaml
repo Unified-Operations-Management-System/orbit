@@ -1,0 +1,10 @@
+title: RecordGoodsReceiptRequest
+type: object
+required: [lines]
+properties:
+  lines:
+    type: array
+    description: One entry for every line on the shipment.
+    minItems: 1
+    items:
+      $ref: NewReceiptLine.yaml
