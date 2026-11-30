@@ -26,6 +26,8 @@ tags:
     description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
     description: The editable roles matrix (Organization and Access Management).
+  - name: teams
+    description: Teams and their supervisors (Organization and Access Management).
   - name: audit
     description: History of access changes (Organization and Access Management).
   - name: hr
@@ -802,6 +804,28 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /teams:
+    get:
+      operationId: listTeams
+      summary: List teams
+      description: |
+        Teams in the caller's company, by name. The owner and HR administrators see every
+        team; a supervisor or employee sees only their own team.
+      tags:
+        - teams
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The teams the caller may see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /audit:
@@ -2854,6 +2878,45 @@ components:
           description: One row per action, in display order.
           items:
             $ref: '#/components/schemas/PermissionRow'
+    Team:
+      title: Team
+      type: object
+      required:
+        - id
+        - name
+        - memberCount
+      properties:
+        id:
+          type: string
+          description: Team ID.
+          examples:
+            - team-line-1
+        name:
+          type: string
+          description: Display name.
+          examples:
+            - Line 1
+        supervisorId:
+          type: string
+          description: Member who leads the team. Absent when nobody leads it.
+          examples:
+            - m-2
+        memberCount:
+          type: integer
+          minimum: 0
+          description: Members assigned to the team.
+          examples:
+            - 3
+    TeamList:
+      title: TeamList
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Team'
     AuditAction:
       title: AuditAction
       type: string
@@ -2874,6 +2937,19 @@ components:
         - device.registered
         - device.revoked
         - settings.updated
+        - cost.purchase_order_recorded
+        - cost.landed_cost_finalised
+        - cost.receipt_recorded
+        - hr.schedule_published
+        - hr.timecard_corrected
+        - hr.correction_reviewed
+        - hr.time_off_reviewed
+        - process.design_saved
+        - process.design_published
+        - sim.run_started
+        - sim.run_failed
+        - task.assigned
+        - task.completed
       description: What kind of change was recorded.
       examples:
         - member.invited

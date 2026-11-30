@@ -1,5 +1,5 @@
 title: AuditAction
 type: string
-enum: [member.invited, member.approved, member.deactivated, role.changed, permissions.updated, auth.signed_in, auth.sign_in_failed, auth.policy_updated, badge.issued, badge.revoked, badge.nfc_updated, kiosk.device_registered, kiosk.device_revoked, device.registered, device.revoked, settings.updated]
+enum: [member.invited, member.approved, member.deactivated, role.changed, permissions.updated, auth.signed_in, auth.sign_in_failed, auth.policy_updated, badge.issued, badge.revoked, badge.nfc_updated, kiosk.device_registered, kiosk.device_revoked, device.registered, device.revoked, settings.updated, cost.purchase_order_recorded, cost.landed_cost_finalised, cost.receipt_recorded, hr.schedule_published, hr.timecard_corrected, hr.correction_reviewed, hr.time_off_reviewed, process.design_saved, process.design_published, sim.run_started, sim.run_failed, task.assigned, task.completed]
 description: What kind of change was recorded.
 examples: [member.invited]

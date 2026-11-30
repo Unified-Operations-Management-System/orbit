@@ -26,6 +26,25 @@ const (
 	AuditBadgeNFCUpdated       AuditAction = "badge.nfc_updated"
 	AuditKioskDeviceRegistered AuditAction = "kiosk.device_registered"
 	AuditKioskDeviceRevoked    AuditAction = "kiosk.device_revoked"
+
+	// Cost and inventory.
+	AuditPurchaseOrderRecorded AuditAction = "cost.purchase_order_recorded"
+	AuditLandedCostFinalised   AuditAction = "cost.landed_cost_finalised"
+	AuditReceiptRecorded       AuditAction = "cost.receipt_recorded"
+
+	// HR: schedules, timecards and requests.
+	AuditHRSchedulePublished  AuditAction = "hr.schedule_published"
+	AuditHRTimecardCorrected  AuditAction = "hr.timecard_corrected"
+	AuditHRCorrectionReviewed AuditAction = "hr.correction_reviewed"
+	AuditHRTimeOffReviewed    AuditAction = "hr.time_off_reviewed"
+
+	// Process design, simulation runs and tasks.
+	AuditProcessDesignSaved     AuditAction = "process.design_saved"
+	AuditProcessDesignPublished AuditAction = "process.design_published"
+	AuditSimRunStarted          AuditAction = "sim.run_started"
+	AuditSimRunFailed           AuditAction = "sim.run_failed"
+	AuditTaskAssigned           AuditAction = "task.assigned"
+	AuditTaskCompleted          AuditAction = "task.completed"
 )
 
 // AuditEntry is one change: who did what, when.

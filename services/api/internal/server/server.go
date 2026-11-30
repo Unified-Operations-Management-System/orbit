@@ -18,6 +18,7 @@ import (
 type Server struct {
 	store   *store
 	members *app.MemberService
+	teams   *app.TeamService
 	auth    *app.AuthService
 	hr      *hrapp.Service
 	cost    *costapp.Service
@@ -26,8 +27,8 @@ type Server struct {
 // Compile-time check that every operation in the spec is implemented.
 var _ oapi.StrictServerInterface = (*Server)(nil)
 
-func New(members *app.MemberService, auth *app.AuthService, hr *hrapp.Service, cost *costapp.Service) *Server {
-	return &Server{store: newStore(), members: members, auth: auth, hr: hr, cost: cost}
+func New(members *app.MemberService, teams *app.TeamService, auth *app.AuthService, hr *hrapp.Service, cost *costapp.Service) *Server {
+	return &Server{store: newStore(), members: members, teams: teams, auth: auth, hr: hr, cost: cost}
 }
 
 func (s *Server) GetHealth(ctx context.Context, _ oapi.GetHealthRequestObject) (oapi.GetHealthResponseObject, error) {

@@ -62,6 +62,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		NewToken:    infra.NewInviteTokenGenerator(),
 		Credentials: authService,
 	})
+	teamService := oam.NewTeamService(infra.NewSQLiteTeamRepository(conn), members)
 
 	// HR Management: schedules, time and attendance and corrections over the same database.
 	hrStore := hrinfra.NewStore(conn)
@@ -79,7 +80,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		Permissions: infra.NewSQLitePermissionRepository(conn), Tx: costinfra.Tx{DB: conn}, Clock: clock, NewID: costinfra.NewID,
 	})
 
-	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, authService, hrService, costService), nil, oapi.StrictHTTPServerOptions{
+	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, teamService, authService, hrService, costService), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

@@ -553,6 +553,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List teams
+         * @description Teams in the caller's company, by name. The owner and HR administrators see every
+         *     team; a supervisor or employee sees only their own team.
+         */
+        get: operations["listTeams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -1839,13 +1860,40 @@ export interface components {
             /** @description One row per action, in display order. */
             rows: components["schemas"]["PermissionRow"][];
         };
+        /** Team */
+        Team: {
+            /**
+             * @description Team ID.
+             * @example team-line-1
+             */
+            id: string;
+            /**
+             * @description Display name.
+             * @example Line 1
+             */
+            name: string;
+            /**
+             * @description Member who leads the team. Absent when nobody leads it.
+             * @example m-2
+             */
+            supervisorId?: string;
+            /**
+             * @description Members assigned to the team.
+             * @example 3
+             */
+            memberCount: number;
+        };
+        /** TeamList */
+        TeamList: {
+            items: components["schemas"]["Team"][];
+        };
         /**
          * AuditAction
          * @description What kind of change was recorded.
          * @example member.invited
          * @enum {string}
          */
-        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
+        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated" | "cost.purchase_order_recorded" | "cost.landed_cost_finalised" | "cost.receipt_recorded" | "hr.schedule_published" | "hr.timecard_corrected" | "hr.correction_reviewed" | "hr.time_off_reviewed" | "process.design_saved" | "process.design_published" | "sim.run_started" | "sim.run_failed" | "task.assigned" | "task.completed";
         /** AuditEntry */
         AuditEntry: {
             /**
@@ -3580,6 +3628,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The teams the caller may see. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             default: components["responses"]["UnexpectedError"];
         };
     };

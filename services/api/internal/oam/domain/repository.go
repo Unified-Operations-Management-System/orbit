@@ -17,6 +17,12 @@ type MemberRepository interface {
 	Save(ctx context.Context, m Member) error
 }
 
+// TeamRepository persists teams, scoped per organization.
+type TeamRepository interface {
+	// ListByOrg returns every team of org sorted by name.
+	ListByOrg(ctx context.Context, org OrgID) ([]Team, error)
+}
+
 // CredentialStore persists each member's password hash.
 type CredentialStore interface {
 	// GetPasswordHash returns the hash for member, or ErrNotFound.

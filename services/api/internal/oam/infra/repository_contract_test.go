@@ -181,6 +181,47 @@ func inviteRepositoryContract(t *testing.T, newRepo func(t *testing.T) domain.In
 	})
 }
 
+// Both team repositories must behave the same; the suite runs against each,
+// starting from the demo teams (Go seed for memory, the SQL dev seed for SQLite).
+func TestTeamRepositories(t *testing.T) {
+	repos := map[string]func(t *testing.T) domain.TeamRepository{
+		"memory": func(t *testing.T) domain.TeamRepository {
+			return infra.NewMemoryTeamRepository(infra.DemoTeams()...)
+		},
+		"sqlite": func(t *testing.T) domain.TeamRepository {
+			ctx := context.Background()
+			conn, err := db.Open(ctx, ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { conn.Close() })
+			if err := db.Setup(ctx, conn, db.Dev, oam.Schema); err != nil {
+				t.Fatal(err)
+			}
+			return infra.NewSQLiteTeamRepository(conn)
+		},
+	}
+	for name, newRepo := range repos {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			repo := newRepo(t)
+			teams, err := repo.ListByOrg(ctx, infra.DemoOrg)
+			if err != nil || len(teams) != 2 {
+				t.Fatalf("demo teams: %+v %v", teams, err)
+			}
+			if teams[0].ID != infra.DemoTeamLine1 || teams[0].Name != "Line 1" || teams[0].SupervisorID != "m-2" {
+				t.Fatalf("line 1: %+v", teams[0])
+			}
+			if teams[1].ID != infra.DemoTeamLine2 || teams[1].Name != "Line 2" || teams[1].SupervisorID != "" {
+				t.Fatalf("line 2: %+v", teams[1])
+			}
+			if other, err := repo.ListByOrg(ctx, "other-org"); err != nil || len(other) != 0 {
+				t.Fatalf("other org: %+v %v", other, err)
+			}
+		})
+	}
+}
+
 func TestSQLiteEnforcesBusinessRules(t *testing.T) {
 	ctx := context.Background()
 	conn, _ := db.Open(ctx, ":memory:")

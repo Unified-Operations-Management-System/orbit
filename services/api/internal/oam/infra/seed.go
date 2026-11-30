@@ -21,6 +21,15 @@ const (
 	DemoTeamLine2 domain.TeamID = "team-line-2"
 )
 
+// DemoTeams returns the demo organization's two production lines, mirroring the
+// SQL dev seed. Jordan Lee leads line 1; line 2 has no supervisor.
+func DemoTeams() []domain.Team {
+	return []domain.Team{
+		{ID: DemoTeamLine1, OrgID: DemoOrg, Name: "Line 1", SupervisorID: "m-2"},
+		{ID: DemoTeamLine2, OrgID: DemoOrg, Name: "Line 2"},
+	}
+}
+
 // DemoMembers returns the demo organization's six members. Invitations are a
 // day apart and the most recent is at now; each expires InviteTTL after it was
 // sent.
