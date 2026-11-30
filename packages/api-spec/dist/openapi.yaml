@@ -1501,6 +1501,78 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments/{shipmentId}/receipt:
+    parameters:
+      - $ref: '#/components/parameters/ShipmentId'
+    post:
+      operationId: recordGoodsReceipt
+      summary: Record a goods receipt
+      description: |
+        Records what arrived for every line of the shipment (UC-CA-13 Record Goods Receipt), with the
+        time and the signed-in receiver. 422 when a line is missing or repeated, damaged plus rejected
+        exceeds received (RULE-CA-14), damaged or rejected goods have no reason, an overage is not
+        confirmed, or a difference of more than 2% has no note (RULE-CA-16). A difference over 2% is
+        recorded as the receipt's discrepancy for the bookkeeper. 409 if the shipment was already
+        received (extension 8b). The landed cost per usable unit follows from the receipt (UC-CA-15).
+        Requires the goods.receive permission in the roles matrix (owner and supervisor by default);
+        403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordGoodsReceiptRequest'
+      responses:
+        '201':
+          description: The shipment with its new receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivingShipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/receiving:
+    get:
+      operationId: listReceivingShipments
+      summary: List shipments to receive
+      description: |
+        Shipments for the receiving dock by expected arrival, with each line's item, unit and shipped
+        quantity and the goods receipt once recorded (UC-CA-13 steps 1–2). Carries no prices or charges,
+        so supervisors can receive without seeing costs. Requires the goods.receive permission in the
+        roles matrix (owner and supervisor by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Shipments to receive, and those already received.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReceivingShipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
 components:
   securitySchemes:
     bearerAuth:
@@ -1738,6 +1810,7 @@ components:
         - schedules.publish
         - timecards.approve
         - costs.view
+        - goods.receive
         - shift.clock
       description: A row of the roles matrix. members.manage covers invite, approve and deactivate.
       examples:
@@ -2958,6 +3031,122 @@ components:
       properties:
         settlement:
           $ref: '#/components/schemas/Settlement'
+    NewReceiptLine:
+      title: NewReceiptLine
+      type: object
+      description: What arrived for one shipment line, as entered on the phone (UC-CA-13 steps 5–6).
+      required:
+        - shipmentLineId
+        - received
+      properties:
+        shipmentLineId:
+          type: string
+          examples:
+            - L1
+        received:
+          type: integer
+          minimum: 0
+          examples:
+            - 300
+        damaged:
+          type: integer
+          minimum: 0
+          default: 0
+        rejected:
+          type: integer
+          minimum: 0
+          default: 0
+        reason:
+          type: string
+          description: Why goods were damaged or rejected. Required when either is above zero.
+        note:
+          type: string
+          description: Explains a difference of more than 2% from the shipped quantity (RULE-CA-16).
+        overageConfirmed:
+          type: boolean
+          description: The receiver confirmed that more arrived than was shipped (extension 5c).
+        returnedToSupplier:
+          type: boolean
+          description: Rejected goods go back to the supplier for a credit (extension 6b, RULE-CA-17).
+    RecordGoodsReceiptRequest:
+      title: RecordGoodsReceiptRequest
+      type: object
+      required:
+        - lines
+      properties:
+        lines:
+          type: array
+          description: One entry for every line on the shipment.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/NewReceiptLine'
+    ReceivingLine:
+      title: ReceivingLine
+      type: object
+      required:
+        - id
+        - itemName
+        - unit
+        - quantityShipped
+      properties:
+        id:
+          type: string
+          examples:
+            - L1
+        itemName:
+          type: string
+          examples:
+            - Yam flour
+        unit:
+          type: string
+          examples:
+            - 25 kg bag
+        quantityShipped:
+          type: integer
+          examples:
+            - 300
+    ReceivingShipment:
+      title: ReceivingShipment
+      type: object
+      description: A shipment as the receiving dock sees it (UC-CA-13). No prices or charges.
+      required:
+        - id
+        - reference
+        - carrier
+        - purchaseOrderId
+        - purchaseOrderNumber
+        - supplierName
+        - expectedArrival
+        - lines
+      properties:
+        id:
+          type: string
+          examples:
+            - shp-0009
+        reference:
+          type: string
+          description: Container number or carrier reference.
+          examples:
+            - CMAU 771045-2
+        carrier:
+          type: string
+        purchaseOrderId:
+          type: string
+        purchaseOrderNumber:
+          type: string
+          examples:
+            - PO-1045
+        supplierName:
+          type: string
+        expectedArrival:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivingLine'
+        receipt:
+          $ref: '#/components/schemas/GoodsReceipt'
   responses:
     UnexpectedError:
       description: Unexpected error.
