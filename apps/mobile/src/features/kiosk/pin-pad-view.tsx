@@ -89,6 +89,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   keyPressed: { backgroundColor: colors.line },
-  keyLabel: { fontFamily: fonts.extraBold, fontSize: 28 },
+  keyLabel: { fontFamily: fonts.extraBold, fontSize: 28, lineHeight: 36 },
   actions: { flexDirection: "row", justifyContent: "center", gap: space[3] },
 });
