@@ -1,0 +1,18 @@
+title: RequestTimeOffRequest
+type: object
+description: Time off for the caller. Whole days end at midnight after the last day off.
+required: [startsAt, endsAt, kind]
+properties:
+  startsAt:
+    type: string
+    format: date-time
+  endsAt:
+    type: string
+    format: date-time
+  kind:
+    type: string
+    enum: [Vacation, Sick, Personal]
+  note:
+    type: string
+    maxLength: 500
+    description: Anything the supervisor should know.

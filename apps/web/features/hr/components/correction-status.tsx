@@ -1,6 +1,6 @@
 import { colors } from "@orbit/design-tokens";
 import { Shape } from "@/components/ui";
-import type { CorrectionStatus } from "../api";
+import type { CorrectionStatus, TimeOffStatus } from "../api";
 
 // Shape and label together, so colour is never the only signal.
 const look: Record<CorrectionStatus, { shape: "circle" | "triangle" | "square"; color: string; text: string }> = {
@@ -10,7 +10,8 @@ const look: Record<CorrectionStatus, { shape: "circle" | "triangle" | "square"; 
   Withdrawn: { shape: "square", color: colors.muted, text: "text-muted" },
 };
 
-export function CorrectionStatusLabel({ status }: { status: CorrectionStatus }) {
+// Time-off requests use the same four statuses.
+export function CorrectionStatusLabel({ status }: { status: CorrectionStatus | TimeOffStatus }) {
   const s = look[status];
   return (
     <span className={`inline-flex items-center gap-1.5 text-sm font-bold ${s.text}`}>

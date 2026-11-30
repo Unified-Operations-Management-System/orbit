@@ -303,6 +303,27 @@ func (e PurchaseOrderStatus) Valid() bool {
 	}
 }
 
+// Defines values for RequestTimeOffRequestKind.
+const (
+	RequestTimeOffRequestKindPersonal RequestTimeOffRequestKind = "Personal"
+	RequestTimeOffRequestKindSick     RequestTimeOffRequestKind = "Sick"
+	RequestTimeOffRequestKindVacation RequestTimeOffRequestKind = "Vacation"
+)
+
+// Valid indicates whether the value is a known member of the RequestTimeOffRequestKind enum.
+func (e RequestTimeOffRequestKind) Valid() bool {
+	switch e {
+	case RequestTimeOffRequestKindPersonal:
+		return true
+	case RequestTimeOffRequestKindSick:
+		return true
+	case RequestTimeOffRequestKindVacation:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ShipmentMissingForFinal.
 const (
 	ChargesComplete ShipmentMissingForFinal = "charges-complete"
@@ -365,19 +386,19 @@ func (e TimeEntrySource) Valid() bool {
 
 // Defines values for TimeOffKind.
 const (
-	Personal TimeOffKind = "Personal"
-	Sick     TimeOffKind = "Sick"
-	Vacation TimeOffKind = "Vacation"
+	TimeOffKindPersonal TimeOffKind = "Personal"
+	TimeOffKindSick     TimeOffKind = "Sick"
+	TimeOffKindVacation TimeOffKind = "Vacation"
 )
 
 // Valid indicates whether the value is a known member of the TimeOffKind enum.
 func (e TimeOffKind) Valid() bool {
 	switch e {
-	case Personal:
+	case TimeOffKindPersonal:
 		return true
-	case Sick:
+	case TimeOffKindSick:
 		return true
-	case Vacation:
+	case TimeOffKindVacation:
 		return true
 	default:
 		return false
@@ -386,9 +407,10 @@ func (e TimeOffKind) Valid() bool {
 
 // Defines values for TimeOffStatus.
 const (
-	TimeOffApproved TimeOffStatus = "Approved"
-	TimeOffPending  TimeOffStatus = "Pending"
-	TimeOffRejected TimeOffStatus = "Rejected"
+	TimeOffApproved  TimeOffStatus = "Approved"
+	TimeOffPending   TimeOffStatus = "Pending"
+	TimeOffRejected  TimeOffStatus = "Rejected"
+	TimeOffWithdrawn TimeOffStatus = "Withdrawn"
 )
 
 // Valid indicates whether the value is a known member of the TimeOffStatus enum.
@@ -399,6 +421,8 @@ func (e TimeOffStatus) Valid() bool {
 	case TimeOffPending:
 		return true
 	case TimeOffRejected:
+		return true
+	case TimeOffWithdrawn:
 		return true
 	default:
 		return false
@@ -529,6 +553,23 @@ type CreatePurchaseOrderRequest struct {
 
 // CreatePurchaseOrderRequestStatus defines model for CreatePurchaseOrderRequest.Status.
 type CreatePurchaseOrderRequestStatus string
+
+// CreateShiftRequest A new draft shift for one employee.
+type CreateShiftRequest struct {
+	EndsAt time.Time `json:"endsAt"`
+
+	// MemberId The employee (an OAM member) to schedule.
+	//
+	// Examples: m-3
+	MemberId string `json:"memberId"`
+
+	// Notes Notes for the employee, shown on the shift.
+	Notes    *string   `json:"notes,omitempty"`
+	StartsAt time.Time `json:"startsAt"`
+
+	// Station Examples: Packing Line 2
+	Station string `json:"station"`
+}
 
 // CreateSupplierRequest defines model for CreateSupplierRequest.
 type CreateSupplierRequest struct {
@@ -849,6 +890,23 @@ type Problem struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// PublishShiftsRequest Publish the drafts that start in [from, to), by default the week starting at from.
+type PublishShiftsRequest struct {
+	From time.Time `json:"from"`
+
+	// TeamId Only this team's drafts.
+	TeamId *string    `json:"teamId,omitempty"`
+	To     *time.Time `json:"to,omitempty"`
+}
+
+// PublishShiftsResult defines model for PublishShiftsResult.
+type PublishShiftsResult struct {
+	// Published How many draft shifts were published.
+	//
+	// Examples: 12
+	Published int `json:"published"`
+}
+
 // PurchaseOrder defines model for PurchaseOrder.
 type PurchaseOrder struct {
 	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
@@ -926,6 +984,19 @@ type RequestTimeCorrectionRequest struct {
 	ShiftId     *string `json:"shiftId,omitempty"`
 	TimeEntryId *string `json:"timeEntryId,omitempty"`
 }
+
+// RequestTimeOffRequest Time off for the caller. Whole days end at midnight after the last day off.
+type RequestTimeOffRequest struct {
+	EndsAt time.Time                 `json:"endsAt"`
+	Kind   RequestTimeOffRequestKind `json:"kind"`
+
+	// Note Anything the supervisor should know.
+	Note     *string   `json:"note,omitempty"`
+	StartsAt time.Time `json:"startsAt"`
+}
+
+// RequestTimeOffRequestKind defines model for RequestTimeOffRequest.Kind.
+type RequestTimeOffRequestKind string
 
 // Schedule Shifts and time off in a date range.
 type Schedule struct {
@@ -1168,8 +1239,9 @@ type TimeEntry struct {
 // TimeEntrySource Correction when an approved correction wrote these times.
 type TimeEntrySource string
 
-// TimeOff Leave shown on the schedule.
+// TimeOff A time-off request. Pending and approved requests also show on the schedule.
 type TimeOff struct {
+	// EndsAt Exclusive; a one-day request ends at midnight the next day.
 	EndsAt time.Time `json:"endsAt"`
 
 	// Id Examples: to-sam-w1-wed
@@ -1177,16 +1249,29 @@ type TimeOff struct {
 	Kind TimeOffKind `json:"kind"`
 
 	// MemberId Examples: m-3
-	MemberId string        `json:"memberId"`
-	Note     string        `json:"note"`
-	StartsAt time.Time     `json:"startsAt"`
-	Status   TimeOffStatus `json:"status"`
+	MemberId string `json:"memberId"`
+
+	// MemberName Examples: Sam Patel
+	MemberName string     `json:"memberName"`
+	Note       string     `json:"note"`
+	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
+
+	// ReviewerId Who approved or rejected it.
+	ReviewerId *string `json:"reviewerId,omitempty"`
+
+	// ShiftsAffected For reviewers, how many of the employee's shifts fall in the time off.
+	ShiftsAffected *int      `json:"shiftsAffected,omitempty"`
+	StartsAt       time.Time `json:"startsAt"`
+
+	// Status Pending until the supervisor decides; the employee can withdraw a pending request.
+	Status      TimeOffStatus `json:"status"`
+	SubmittedAt time.Time     `json:"submittedAt"`
 }
 
 // TimeOffKind defines model for TimeOff.Kind.
 type TimeOffKind string
 
-// TimeOffStatus defines model for TimeOff.Status.
+// TimeOffStatus Pending until the supervisor decides; the employee can withdraw a pending request.
 type TimeOffStatus string
 
 // Timecard One employee's pay period (UC-HR-04 steps 1-2).
@@ -1227,6 +1312,14 @@ type Todo struct {
 	Title string `json:"title"`
 }
 
+// UpdateShiftRequest Fields to change on a shift; anything left out stays as it is.
+type UpdateShiftRequest struct {
+	EndsAt   *time.Time `json:"endsAt,omitempty"`
+	Notes    *string    `json:"notes,omitempty"`
+	StartsAt *time.Time `json:"startsAt,omitempty"`
+	Station  *string    `json:"station,omitempty"`
+}
+
 // UpdateTodoRequest defines model for UpdateTodoRequest.
 type UpdateTodoRequest struct {
 	// Done The new value of the `done` flag.
@@ -1247,6 +1340,9 @@ type ShiftId = string
 
 // ShipmentId defines model for ShipmentId.
 type ShipmentId = string
+
+// TimeOffId defines model for TimeOffId.
+type TimeOffId = string
 
 // TodoId defines model for TodoId.
 type TodoId = int64
@@ -1326,6 +1422,18 @@ type ListTimeCorrectionsParams struct {
 	AssignedToMe *bool `form:"assignedToMe,omitempty" json:"assignedToMe,omitempty"`
 }
 
+// ListTimeOffParams defines parameters for ListTimeOff.
+type ListTimeOffParams struct {
+	// Status Only this status.
+	Status *TimeOffStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// From Only time off that ends after this.
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Only time off that starts before this.
+	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // GetTimecardParams defines parameters for GetTimecard.
 type GetTimecardParams struct {
 	// PayPeriodId Pay period; default the current one.
@@ -1350,8 +1458,20 @@ type CompleteShipmentCostsJSONRequestBody = CompleteShipmentCostsRequest
 // CreateCostSupplierJSONRequestBody defines body for CreateCostSupplier for application/json ContentType.
 type CreateCostSupplierJSONRequestBody = CreateSupplierRequest
 
+// CreateShiftJSONRequestBody defines body for CreateShift for application/json ContentType.
+type CreateShiftJSONRequestBody = CreateShiftRequest
+
+// PublishShiftsJSONRequestBody defines body for PublishShifts for application/json ContentType.
+type PublishShiftsJSONRequestBody = PublishShiftsRequest
+
+// UpdateShiftJSONRequestBody defines body for UpdateShift for application/json ContentType.
+type UpdateShiftJSONRequestBody = UpdateShiftRequest
+
 // RequestTimeCorrectionJSONRequestBody defines body for RequestTimeCorrection for application/json ContentType.
 type RequestTimeCorrectionJSONRequestBody = RequestTimeCorrectionRequest
+
+// RequestTimeOffJSONRequestBody defines body for RequestTimeOff for application/json ContentType.
+type RequestTimeOffJSONRequestBody = RequestTimeOffRequest
 
 // InviteMemberJSONRequestBody defines body for InviteMember for application/json ContentType.
 type InviteMemberJSONRequestBody = InviteMemberRequest
@@ -1433,9 +1553,21 @@ type ServerInterface interface {
 	// ListShifts List shifts
 	// (GET /hr/shifts)
 	ListShifts(w http.ResponseWriter, r *http.Request, params ListShiftsParams)
+	// CreateShift Schedule a shift
+	// (POST /hr/shifts)
+	CreateShift(w http.ResponseWriter, r *http.Request)
+	// PublishShifts Publish the schedule
+	// (POST /hr/shifts/publish)
+	PublishShifts(w http.ResponseWriter, r *http.Request)
+	// DeleteShift Delete a draft shift
+	// (DELETE /hr/shifts/{shiftId})
+	DeleteShift(w http.ResponseWriter, r *http.Request, shiftId ShiftId)
 	// GetShift Get a shift
 	// (GET /hr/shifts/{shiftId})
 	GetShift(w http.ResponseWriter, r *http.Request, shiftId ShiftId)
+	// UpdateShift Change a shift
+	// (PATCH /hr/shifts/{shiftId})
+	UpdateShift(w http.ResponseWriter, r *http.Request, shiftId ShiftId)
 	// ListTimeCorrections List time corrections
 	// (GET /hr/time-corrections)
 	ListTimeCorrections(w http.ResponseWriter, r *http.Request, params ListTimeCorrectionsParams)
@@ -1451,6 +1583,21 @@ type ServerInterface interface {
 	// WithdrawTimeCorrection Withdraw a time correction
 	// (POST /hr/time-corrections/{correctionId}/withdraw)
 	WithdrawTimeCorrection(w http.ResponseWriter, r *http.Request, correctionId CorrectionId)
+	// ListTimeOff List time-off requests
+	// (GET /hr/time-off)
+	ListTimeOff(w http.ResponseWriter, r *http.Request, params ListTimeOffParams)
+	// RequestTimeOff Request time off
+	// (POST /hr/time-off)
+	RequestTimeOff(w http.ResponseWriter, r *http.Request)
+	// ApproveTimeOff Approve a time-off request
+	// (POST /hr/time-off/{timeOffId}/approve)
+	ApproveTimeOff(w http.ResponseWriter, r *http.Request, timeOffId TimeOffId)
+	// RejectTimeOff Reject a time-off request
+	// (POST /hr/time-off/{timeOffId}/reject)
+	RejectTimeOff(w http.ResponseWriter, r *http.Request, timeOffId TimeOffId)
+	// WithdrawTimeOff Withdraw a time-off request
+	// (POST /hr/time-off/{timeOffId}/withdraw)
+	WithdrawTimeOff(w http.ResponseWriter, r *http.Request, timeOffId TimeOffId)
 	// GetTimecard Get a timecard
 	// (GET /hr/timecard)
 	GetTimecard(w http.ResponseWriter, r *http.Request, params GetTimecardParams)
@@ -2019,6 +2166,60 @@ func (siw *ServerInterfaceWrapper) ListShifts(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CreateShift operation middleware
+func (siw *ServerInterfaceWrapper) CreateShift(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateShift(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishShifts operation middleware
+func (siw *ServerInterfaceWrapper) PublishShifts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishShifts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteShift operation middleware
+func (siw *ServerInterfaceWrapper) DeleteShift(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shiftId" -------------
+	var shiftId ShiftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shiftId", r.PathValue("shiftId"), &shiftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shiftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteShift(w, r, shiftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetShift operation middleware
 func (siw *ServerInterfaceWrapper) GetShift(w http.ResponseWriter, r *http.Request) {
 
@@ -2036,6 +2237,32 @@ func (siw *ServerInterfaceWrapper) GetShift(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetShift(w, r, shiftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateShift operation middleware
+func (siw *ServerInterfaceWrapper) UpdateShift(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shiftId" -------------
+	var shiftId ShiftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shiftId", r.PathValue("shiftId"), &shiftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shiftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateShift(w, r, shiftId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2187,6 +2414,157 @@ func (siw *ServerInterfaceWrapper) WithdrawTimeCorrection(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WithdrawTimeCorrection(w, r, correctionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) ListTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTimeOffParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTimeOff(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) RequestTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestTimeOff(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) ApproveTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "timeOffId" -------------
+	var timeOffId TimeOffId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "timeOffId", r.PathValue("timeOffId"), &timeOffId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeOffId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveTimeOff(w, r, timeOffId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) RejectTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "timeOffId" -------------
+	var timeOffId TimeOffId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "timeOffId", r.PathValue("timeOffId"), &timeOffId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeOffId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectTimeOff(w, r, timeOffId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "timeOffId" -------------
+	var timeOffId TimeOffId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "timeOffId", r.PathValue("timeOffId"), &timeOffId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeOffId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawTimeOff(w, r, timeOffId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2594,7 +2972,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/clock/in", wrapper.ClockIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/clock/out", wrapper.ClockOut)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/shifts", wrapper.ListShifts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/shifts", wrapper.CreateShift)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/shifts/publish", wrapper.PublishShifts)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/hr/shifts/{shiftId}", wrapper.DeleteShift)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/shifts/{shiftId}", wrapper.GetShift)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/hr/shifts/{shiftId}", wrapper.UpdateShift)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/timecard", wrapper.GetTimecard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/pay-periods", wrapper.ListPayPeriods)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/time-corrections", wrapper.ListTimeCorrections)
@@ -2602,6 +2984,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-corrections/{correctionId}/withdraw", wrapper.WithdrawTimeCorrection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-corrections/{correctionId}/approve", wrapper.ApproveTimeCorrection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-corrections/{correctionId}/reject", wrapper.RejectTimeCorrection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/time-off", wrapper.ListTimeOff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-off", wrapper.RequestTimeOff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-off/{timeOffId}/withdraw", wrapper.WithdrawTimeOff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-off/{timeOffId}/approve", wrapper.ApproveTimeOff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-off/{timeOffId}/reject", wrapper.RejectTimeOff)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/employees", wrapper.ListHrEmployees)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/suppliers", wrapper.ListCostSuppliers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cost/suppliers", wrapper.CreateCostSupplier)
@@ -4243,6 +4630,309 @@ func (response ListShiftsdefaultApplicationProblemPlusJSONResponse) VisitListShi
 	return err
 }
 
+type CreateShiftRequestObject struct {
+	Body *CreateShiftJSONRequestBody
+}
+
+type CreateShiftResponseObject interface {
+	VisitCreateShiftResponse(w http.ResponseWriter) error
+}
+
+type CreateShift201JSONResponse Shift
+
+func (response CreateShift201JSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShift401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateShift401ApplicationProblemPlusJSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShift403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateShift403ApplicationProblemPlusJSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShift404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateShift404ApplicationProblemPlusJSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShift409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateShift409ApplicationProblemPlusJSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShift422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateShift422ApplicationProblemPlusJSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShiftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateShiftdefaultApplicationProblemPlusJSONResponse) VisitCreateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishShiftsRequestObject struct {
+	Body *PublishShiftsJSONRequestBody
+}
+
+type PublishShiftsResponseObject interface {
+	VisitPublishShiftsResponse(w http.ResponseWriter) error
+}
+
+type PublishShifts200JSONResponse PublishShiftsResult
+
+func (response PublishShifts200JSONResponse) VisitPublishShiftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishShifts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PublishShifts401ApplicationProblemPlusJSONResponse) VisitPublishShiftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishShifts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PublishShifts403ApplicationProblemPlusJSONResponse) VisitPublishShiftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishShifts422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response PublishShifts422ApplicationProblemPlusJSONResponse) VisitPublishShiftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishShiftsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PublishShiftsdefaultApplicationProblemPlusJSONResponse) VisitPublishShiftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShiftRequestObject struct {
+	ShiftId ShiftId `json:"shiftId"`
+}
+
+type DeleteShiftResponseObject interface {
+	VisitDeleteShiftResponse(w http.ResponseWriter) error
+}
+
+type DeleteShift204Response struct {
+}
+
+func (response DeleteShift204Response) VisitDeleteShiftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteShift401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteShift401ApplicationProblemPlusJSONResponse) VisitDeleteShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShift403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteShift403ApplicationProblemPlusJSONResponse) VisitDeleteShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShift404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteShift404ApplicationProblemPlusJSONResponse) VisitDeleteShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShift409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteShift409ApplicationProblemPlusJSONResponse) VisitDeleteShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteShiftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteShiftdefaultApplicationProblemPlusJSONResponse) VisitDeleteShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetShiftRequestObject struct {
 	ShiftId ShiftId `json:"shiftId"`
 }
@@ -4303,6 +4993,126 @@ type GetShiftdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetShiftdefaultApplicationProblemPlusJSONResponse) VisitGetShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShiftRequestObject struct {
+	ShiftId ShiftId `json:"shiftId"`
+	Body    *UpdateShiftJSONRequestBody
+}
+
+type UpdateShiftResponseObject interface {
+	VisitUpdateShiftResponse(w http.ResponseWriter) error
+}
+
+type UpdateShift200JSONResponse Shift
+
+func (response UpdateShift200JSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShift401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateShift401ApplicationProblemPlusJSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShift403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateShift403ApplicationProblemPlusJSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShift404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateShift404ApplicationProblemPlusJSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShift409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateShift409ApplicationProblemPlusJSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShift422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateShift422ApplicationProblemPlusJSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateShiftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateShiftdefaultApplicationProblemPlusJSONResponse) VisitUpdateShiftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4770,6 +5580,457 @@ type WithdrawTimeCorrectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response WithdrawTimeCorrectiondefaultApplicationProblemPlusJSONResponse) VisitWithdrawTimeCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimeOffRequestObject struct {
+	Params ListTimeOffParams
+}
+
+type ListTimeOffResponseObject interface {
+	VisitListTimeOffResponse(w http.ResponseWriter) error
+}
+
+type ListTimeOff200JSONResponse []TimeOff
+
+func (response ListTimeOff200JSONResponse) VisitListTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimeOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTimeOff401ApplicationProblemPlusJSONResponse) VisitListTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimeOff422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTimeOff422ApplicationProblemPlusJSONResponse) VisitListTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTimeOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListTimeOffdefaultApplicationProblemPlusJSONResponse) VisitListTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTimeOffRequestObject struct {
+	Body *RequestTimeOffJSONRequestBody
+}
+
+type RequestTimeOffResponseObject interface {
+	VisitRequestTimeOffResponse(w http.ResponseWriter) error
+}
+
+type RequestTimeOff201JSONResponse TimeOff
+
+func (response RequestTimeOff201JSONResponse) VisitRequestTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTimeOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestTimeOff401ApplicationProblemPlusJSONResponse) VisitRequestTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTimeOff422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestTimeOff422ApplicationProblemPlusJSONResponse) VisitRequestTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestTimeOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RequestTimeOffdefaultApplicationProblemPlusJSONResponse) VisitRequestTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveTimeOffRequestObject struct {
+	TimeOffId TimeOffId `json:"timeOffId"`
+}
+
+type ApproveTimeOffResponseObject interface {
+	VisitApproveTimeOffResponse(w http.ResponseWriter) error
+}
+
+type ApproveTimeOff200JSONResponse TimeOff
+
+func (response ApproveTimeOff200JSONResponse) VisitApproveTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveTimeOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveTimeOff401ApplicationProblemPlusJSONResponse) VisitApproveTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveTimeOff403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveTimeOff403ApplicationProblemPlusJSONResponse) VisitApproveTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveTimeOff404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveTimeOff404ApplicationProblemPlusJSONResponse) VisitApproveTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveTimeOff409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveTimeOff409ApplicationProblemPlusJSONResponse) VisitApproveTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveTimeOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApproveTimeOffdefaultApplicationProblemPlusJSONResponse) VisitApproveTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectTimeOffRequestObject struct {
+	TimeOffId TimeOffId `json:"timeOffId"`
+}
+
+type RejectTimeOffResponseObject interface {
+	VisitRejectTimeOffResponse(w http.ResponseWriter) error
+}
+
+type RejectTimeOff200JSONResponse TimeOff
+
+func (response RejectTimeOff200JSONResponse) VisitRejectTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectTimeOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectTimeOff401ApplicationProblemPlusJSONResponse) VisitRejectTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectTimeOff403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectTimeOff403ApplicationProblemPlusJSONResponse) VisitRejectTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectTimeOff404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectTimeOff404ApplicationProblemPlusJSONResponse) VisitRejectTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectTimeOff409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectTimeOff409ApplicationProblemPlusJSONResponse) VisitRejectTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectTimeOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RejectTimeOffdefaultApplicationProblemPlusJSONResponse) VisitRejectTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTimeOffRequestObject struct {
+	TimeOffId TimeOffId `json:"timeOffId"`
+}
+
+type WithdrawTimeOffResponseObject interface {
+	VisitWithdrawTimeOffResponse(w http.ResponseWriter) error
+}
+
+type WithdrawTimeOff200JSONResponse TimeOff
+
+func (response WithdrawTimeOff200JSONResponse) VisitWithdrawTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTimeOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawTimeOff401ApplicationProblemPlusJSONResponse) VisitWithdrawTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTimeOff403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawTimeOff403ApplicationProblemPlusJSONResponse) VisitWithdrawTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTimeOff404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawTimeOff404ApplicationProblemPlusJSONResponse) VisitWithdrawTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTimeOff409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawTimeOff409ApplicationProblemPlusJSONResponse) VisitWithdrawTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawTimeOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response WithdrawTimeOffdefaultApplicationProblemPlusJSONResponse) VisitWithdrawTimeOffResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5819,9 +7080,21 @@ type StrictServerInterface interface {
 	// ListShifts List shifts
 	// (GET /hr/shifts)
 	ListShifts(ctx context.Context, request ListShiftsRequestObject) (ListShiftsResponseObject, error)
+	// CreateShift Schedule a shift
+	// (POST /hr/shifts)
+	CreateShift(ctx context.Context, request CreateShiftRequestObject) (CreateShiftResponseObject, error)
+	// PublishShifts Publish the schedule
+	// (POST /hr/shifts/publish)
+	PublishShifts(ctx context.Context, request PublishShiftsRequestObject) (PublishShiftsResponseObject, error)
+	// DeleteShift Delete a draft shift
+	// (DELETE /hr/shifts/{shiftId})
+	DeleteShift(ctx context.Context, request DeleteShiftRequestObject) (DeleteShiftResponseObject, error)
 	// GetShift Get a shift
 	// (GET /hr/shifts/{shiftId})
 	GetShift(ctx context.Context, request GetShiftRequestObject) (GetShiftResponseObject, error)
+	// UpdateShift Change a shift
+	// (PATCH /hr/shifts/{shiftId})
+	UpdateShift(ctx context.Context, request UpdateShiftRequestObject) (UpdateShiftResponseObject, error)
 	// ListTimeCorrections List time corrections
 	// (GET /hr/time-corrections)
 	ListTimeCorrections(ctx context.Context, request ListTimeCorrectionsRequestObject) (ListTimeCorrectionsResponseObject, error)
@@ -5837,6 +7110,21 @@ type StrictServerInterface interface {
 	// WithdrawTimeCorrection Withdraw a time correction
 	// (POST /hr/time-corrections/{correctionId}/withdraw)
 	WithdrawTimeCorrection(ctx context.Context, request WithdrawTimeCorrectionRequestObject) (WithdrawTimeCorrectionResponseObject, error)
+	// ListTimeOff List time-off requests
+	// (GET /hr/time-off)
+	ListTimeOff(ctx context.Context, request ListTimeOffRequestObject) (ListTimeOffResponseObject, error)
+	// RequestTimeOff Request time off
+	// (POST /hr/time-off)
+	RequestTimeOff(ctx context.Context, request RequestTimeOffRequestObject) (RequestTimeOffResponseObject, error)
+	// ApproveTimeOff Approve a time-off request
+	// (POST /hr/time-off/{timeOffId}/approve)
+	ApproveTimeOff(ctx context.Context, request ApproveTimeOffRequestObject) (ApproveTimeOffResponseObject, error)
+	// RejectTimeOff Reject a time-off request
+	// (POST /hr/time-off/{timeOffId}/reject)
+	RejectTimeOff(ctx context.Context, request RejectTimeOffRequestObject) (RejectTimeOffResponseObject, error)
+	// WithdrawTimeOff Withdraw a time-off request
+	// (POST /hr/time-off/{timeOffId}/withdraw)
+	WithdrawTimeOff(ctx context.Context, request WithdrawTimeOffRequestObject) (WithdrawTimeOffResponseObject, error)
 	// GetTimecard Get a timecard
 	// (GET /hr/timecard)
 	GetTimecard(ctx context.Context, request GetTimecardRequestObject) (GetTimecardResponseObject, error)
@@ -6471,6 +7759,94 @@ func (sh *strictHandler) ListShifts(w http.ResponseWriter, r *http.Request, para
 	}
 }
 
+// CreateShift operation middleware
+func (sh *strictHandler) CreateShift(w http.ResponseWriter, r *http.Request) {
+	var request CreateShiftRequestObject
+
+	var body CreateShiftJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateShift(ctx, request.(CreateShiftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateShift")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateShiftResponseObject); ok {
+		if err := validResponse.VisitCreateShiftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishShifts operation middleware
+func (sh *strictHandler) PublishShifts(w http.ResponseWriter, r *http.Request) {
+	var request PublishShiftsRequestObject
+
+	var body PublishShiftsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PublishShifts(ctx, request.(PublishShiftsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishShifts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishShiftsResponseObject); ok {
+		if err := validResponse.VisitPublishShiftsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteShift operation middleware
+func (sh *strictHandler) DeleteShift(w http.ResponseWriter, r *http.Request, shiftId ShiftId) {
+	var request DeleteShiftRequestObject
+
+	request.ShiftId = shiftId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteShift(ctx, request.(DeleteShiftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteShift")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteShiftResponseObject); ok {
+		if err := validResponse.VisitDeleteShiftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetShift operation middleware
 func (sh *strictHandler) GetShift(w http.ResponseWriter, r *http.Request, shiftId ShiftId) {
 	var request GetShiftRequestObject
@@ -6490,6 +7866,39 @@ func (sh *strictHandler) GetShift(w http.ResponseWriter, r *http.Request, shiftI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetShiftResponseObject); ok {
 		if err := validResponse.VisitGetShiftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateShift operation middleware
+func (sh *strictHandler) UpdateShift(w http.ResponseWriter, r *http.Request, shiftId ShiftId) {
+	var request UpdateShiftRequestObject
+
+	request.ShiftId = shiftId
+
+	var body UpdateShiftJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateShift(ctx, request.(UpdateShiftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateShift")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateShiftResponseObject); ok {
+		if err := validResponse.VisitUpdateShiftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6625,6 +8034,141 @@ func (sh *strictHandler) WithdrawTimeCorrection(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WithdrawTimeCorrectionResponseObject); ok {
 		if err := validResponse.VisitWithdrawTimeCorrectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTimeOff operation middleware
+func (sh *strictHandler) ListTimeOff(w http.ResponseWriter, r *http.Request, params ListTimeOffParams) {
+	var request ListTimeOffRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListTimeOff(ctx, request.(ListTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTimeOffResponseObject); ok {
+		if err := validResponse.VisitListTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestTimeOff operation middleware
+func (sh *strictHandler) RequestTimeOff(w http.ResponseWriter, r *http.Request) {
+	var request RequestTimeOffRequestObject
+
+	var body RequestTimeOffJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestTimeOff(ctx, request.(RequestTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestTimeOffResponseObject); ok {
+		if err := validResponse.VisitRequestTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveTimeOff operation middleware
+func (sh *strictHandler) ApproveTimeOff(w http.ResponseWriter, r *http.Request, timeOffId TimeOffId) {
+	var request ApproveTimeOffRequestObject
+
+	request.TimeOffId = timeOffId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveTimeOff(ctx, request.(ApproveTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveTimeOffResponseObject); ok {
+		if err := validResponse.VisitApproveTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectTimeOff operation middleware
+func (sh *strictHandler) RejectTimeOff(w http.ResponseWriter, r *http.Request, timeOffId TimeOffId) {
+	var request RejectTimeOffRequestObject
+
+	request.TimeOffId = timeOffId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RejectTimeOff(ctx, request.(RejectTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectTimeOffResponseObject); ok {
+		if err := validResponse.VisitRejectTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawTimeOff operation middleware
+func (sh *strictHandler) WithdrawTimeOff(w http.ResponseWriter, r *http.Request, timeOffId TimeOffId) {
+	var request WithdrawTimeOffRequestObject
+
+	request.TimeOffId = timeOffId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.WithdrawTimeOff(ctx, request.(WithdrawTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawTimeOffResponseObject); ok {
+		if err := validResponse.VisitWithdrawTimeOffResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6972,195 +8516,218 @@ func (sh *strictHandler) UpdateTodo(w http.ResponseWriter, r *http.Request, id T
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"vwEA",
+	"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",
+	"/YTVEosnxuvBaOgn/v8HAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

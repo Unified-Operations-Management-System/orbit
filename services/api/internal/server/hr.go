@@ -23,6 +23,9 @@ func classify(err error) (int, oapi.Problem) {
 		ve      domain.ValidationError
 		early   domain.TooEarlyError
 		overlap domain.OverlapError
+		clash   domain.ShiftOverlapError
+		leave   domain.TimeOffOverlapError
+		away    domain.OnTimeOffError
 	)
 	field := func(loc, msg string) oapi.Problem {
 		p := problem(http.StatusUnprocessableEntity, errors.New("validation failed"))
@@ -35,12 +38,19 @@ func classify(err error) (int, oapi.Problem) {
 	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrSelfApproval):
 		return http.StatusForbidden, problem(http.StatusForbidden, err)
 	case errors.As(err, &early), errors.Is(err, domain.ErrAlreadyClockedIn), errors.Is(err, domain.ErrNotClockedIn),
-		errors.Is(err, domain.ErrPeriodClosed), errors.Is(err, domain.ErrPendingExists), errors.Is(err, domain.ErrNotPending):
+		errors.Is(err, domain.ErrPeriodClosed), errors.Is(err, domain.ErrPendingExists), errors.Is(err, domain.ErrNotPending),
+		errors.Is(err, domain.ErrShiftStarted), errors.Is(err, domain.ErrShiftPublished), errors.Is(err, domain.ErrNotSchedulable):
 		return http.StatusConflict, problem(http.StatusConflict, err)
 	case errors.As(err, &ve):
 		return http.StatusUnprocessableEntity, field("body."+ve.Field, ve.Message)
 	case errors.As(err, &overlap):
 		return http.StatusUnprocessableEntity, field("body.clockIn", overlap.Error())
+	case errors.As(err, &clash):
+		return http.StatusUnprocessableEntity, field("body.startsAt", clash.Error())
+	case errors.As(err, &leave):
+		return http.StatusUnprocessableEntity, field("body.startsAt", leave.Error())
+	case errors.As(err, &away):
+		return http.StatusUnprocessableEntity, field("body.startsAt", away.Error())
 	case errors.Is(err, domain.ErrAdjustmentNotAcked):
 		return http.StatusUnprocessableEntity, field("body.acknowledgeAdjustment", err.Error())
 	}
@@ -124,8 +134,7 @@ func (s *Server) ListShifts(ctx context.Context, req oapi.ListShiftsRequestObjec
 		out.Shifts[i] = toShift(sh)
 	}
 	for i, t := range sched.TimeOff {
-		out.TimeOff[i] = oapi.TimeOff{Id: string(t.ID), MemberId: string(t.MemberID), StartsAt: t.StartsAt, EndsAt: t.EndsAt,
-			Kind: oapi.TimeOffKind(t.Kind), Status: oapi.TimeOffStatus(t.Status), Note: t.Note}
+		out.TimeOff[i] = toTimeOff(t)
 	}
 	return oapi.ListShifts200JSONResponse(out), nil
 }

@@ -1,7 +1,7 @@
 title: TimeOff
 type: object
-description: Leave shown on the schedule.
-required: [id, memberId, startsAt, endsAt, kind, status, note]
+description: A time-off request. Pending and approved requests also show on the schedule.
+required: [id, memberId, memberName, startsAt, endsAt, kind, status, note, submittedAt]
 properties:
   id:
     type: string
@@ -9,18 +9,33 @@ properties:
   memberId:
     type: string
     examples: [m-3]
+  memberName:
+    type: string
+    examples: [Sam Patel]
   startsAt:
     type: string
     format: date-time
   endsAt:
     type: string
     format: date-time
+    description: Exclusive; a one-day request ends at midnight the next day.
   kind:
     type: string
     enum: [Vacation, Sick, Personal]
   status:
-    type: string
-    enum: [Pending, Approved, Rejected]
-    x-enum-varnames: [TimeOffPending, TimeOffApproved, TimeOffRejected]
+    $ref: ./TimeOffStatus.yaml
   note:
     type: string
+  submittedAt:
+    type: string
+    format: date-time
+  reviewerId:
+    type: string
+    description: Who approved or rejected it.
+  reviewedAt:
+    type: string
+    format: date-time
+  shiftsAffected:
+    type: integer
+    minimum: 0
+    description: For reviewers, how many of the employee's shifts fall in the time off.

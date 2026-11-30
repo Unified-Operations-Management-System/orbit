@@ -172,11 +172,100 @@ func (r shiftRepo) Get(ctx context.Context, org oam.OrgID, id domain.ShiftID) (d
 	return sh, err
 }
 
+func (r shiftRepo) Save(ctx context.Context, sh domain.Shift) error {
+	_, err := db.Q(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO hr_shifts (id, org_id, member_id, team_id, starts_at, ends_at, station, notes, published_at, change_note, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			member_id = excluded.member_id, team_id = excluded.team_id, starts_at = excluded.starts_at,
+			ends_at = excluded.ends_at, station = excluded.station, notes = excluded.notes,
+			published_at = excluded.published_at, change_note = excluded.change_note, updated_at = excluded.updated_at`,
+		string(sh.ID), string(sh.OrgID), string(sh.MemberID), nullStr(string(sh.TeamID)), ts(sh.StartsAt), ts(sh.EndsAt),
+		strings.TrimSpace(sh.Station), strings.TrimSpace(sh.Notes), nullTS(sh.PublishedAt), nullStr(sh.ChangeNote), ts(sh.UpdatedAt))
+	if err != nil {
+		return fmt.Errorf("save shift: %w", err)
+	}
+	return nil
+}
+
+func (r shiftRepo) Delete(ctx context.Context, org oam.OrgID, id domain.ShiftID) error {
+	res, err := db.Q(ctx, r.db).ExecContext(ctx, `DELETE FROM hr_shifts WHERE org_id = ? AND id = ?`, string(org), string(id))
+	if err != nil {
+		return fmt.Errorf("delete shift: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// Publish uses the same scope and filters as List, limited to drafts.
+func (r shiftRepo) Publish(ctx context.Context, f domain.ShiftFilter, at time.Time) (int, error) {
+	var w where
+	w.scope(f.Scope)
+	if f.TeamID != "" {
+		w.add("s.team_id = ?", string(f.TeamID))
+	}
+	if !f.From.IsZero() {
+		w.add("s.starts_at >= ?", ts(f.From))
+	}
+	if !f.To.IsZero() {
+		w.add("s.starts_at < ?", ts(f.To))
+	}
+	w.add("s.published_at IS NULL")
+	res, err := db.Q(ctx, r.db).ExecContext(ctx, `
+		UPDATE hr_shifts SET published_at = ?, updated_at = ?
+		WHERE id IN (SELECT s.id FROM hr_shifts s JOIN members m ON m.id = s.member_id AND m.org_id = s.org_id WHERE `+w.sql()+`)`,
+		append([]any{ts(at), ts(at)}, w.args...)...)
+	if err != nil {
+		return 0, fmt.Errorf("publish shifts: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return int(n), err
+}
+
 // ---------- time off ----------
 
 type timeOffRepo struct{ db *sql.DB }
 
-func (r timeOffRepo) List(ctx context.Context, f domain.ShiftFilter) ([]domain.TimeOff, error) {
+const timeOffSelect = `
+	SELECT t.id, t.org_id, t.member_id, m.name, t.starts_at, t.ends_at, t.kind, t.status, t.note,
+	       t.submitted_at, COALESCE(t.reviewer_id, ''), t.reviewed_at
+	FROM hr_time_off t JOIN members m ON m.id = t.member_id AND m.org_id = t.org_id`
+
+func scanTimeOff(r scanner) (domain.TimeOff, error) {
+	var (
+		t                                      domain.TimeOff
+		id, org, member, start, end, submitted string
+		kind, status, reviewer                 string
+		reviewed                               sql.NullString
+	)
+	if err := r.Scan(&id, &org, &member, &t.MemberName, &start, &end, &kind, &status, &t.Note, &submitted, &reviewer, &reviewed); err != nil {
+		return t, err
+	}
+	t.ID, t.OrgID, t.MemberID, t.ReviewerID = domain.TimeOffID(id), oam.OrgID(org), oam.MemberID(member), oam.MemberID(reviewer)
+	t.Kind, t.Status = domain.TimeOffKind(kind), domain.TimeOffStatus(status)
+	var err error
+	if t.StartsAt, err = parseTS(start); err != nil {
+		return t, err
+	}
+	if t.EndsAt, err = parseTS(end); err != nil {
+		return t, err
+	}
+	if t.SubmittedAt, err = parseTS(submitted); err != nil {
+		return t, err
+	}
+	if reviewed.Valid {
+		at, err := parseTS(reviewed.String)
+		if err != nil {
+			return t, err
+		}
+		t.ReviewedAt = &at
+	}
+	return t, nil
+}
+
+func (r timeOffRepo) List(ctx context.Context, f domain.TimeOffFilter) ([]domain.TimeOff, error) {
 	var w where
 	w.scope(f.Scope)
 	if f.MemberID != "" {
@@ -191,35 +280,50 @@ func (r timeOffRepo) List(ctx context.Context, f domain.ShiftFilter) ([]domain.T
 	if !f.To.IsZero() {
 		w.add("t.starts_at < ?", ts(f.To))
 	}
-	rows, err := db.Q(ctx, r.db).QueryContext(ctx, `
-		SELECT t.id, t.org_id, t.member_id, t.starts_at, t.ends_at, t.kind, t.status, t.note
-		FROM hr_time_off t JOIN members m ON m.id = t.member_id AND m.org_id = t.org_id
-		WHERE `+w.sql()+` ORDER BY t.starts_at`, w.args...)
+	if len(f.Statuses) > 0 {
+		marks := make([]string, len(f.Statuses))
+		args := make([]any, len(f.Statuses))
+		for i, s := range f.Statuses {
+			marks[i], args[i] = "?", string(s)
+		}
+		w.add("t.status IN ("+strings.Join(marks, ", ")+")", args...)
+	}
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, timeOffSelect+` WHERE `+w.sql()+` ORDER BY t.starts_at`, w.args...)
 	if err != nil {
 		return nil, fmt.Errorf("list time off: %w", err)
 	}
 	defer rows.Close()
 	var out []domain.TimeOff
 	for rows.Next() {
-		var (
-			t                           domain.TimeOff
-			id, org, member, start, end string
-			kind, status                string
-		)
-		if err := rows.Scan(&id, &org, &member, &start, &end, &kind, &status, &t.Note); err != nil {
-			return nil, err
-		}
-		t.ID, t.OrgID, t.MemberID = domain.TimeOffID(id), oam.OrgID(org), oam.MemberID(member)
-		t.Kind, t.Status = domain.TimeOffKind(kind), domain.TimeOffStatus(status)
-		if t.StartsAt, err = parseTS(start); err != nil {
-			return nil, err
-		}
-		if t.EndsAt, err = parseTS(end); err != nil {
+		t, err := scanTimeOff(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+func (r timeOffRepo) Get(ctx context.Context, org oam.OrgID, id domain.TimeOffID) (domain.TimeOff, error) {
+	t, err := scanTimeOff(db.Q(ctx, r.db).QueryRowContext(ctx, timeOffSelect+` WHERE t.org_id = ? AND t.id = ?`, string(org), string(id)))
+	if errors.Is(err, sql.ErrNoRows) {
+		return t, domain.ErrNotFound
+	}
+	return t, err
+}
+
+func (r timeOffRepo) Save(ctx context.Context, t domain.TimeOff) error {
+	_, err := db.Q(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO hr_time_off (id, org_id, member_id, starts_at, ends_at, kind, status, note, submitted_at, reviewer_id, reviewed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			status = excluded.status, reviewer_id = excluded.reviewer_id, reviewed_at = excluded.reviewed_at`,
+		string(t.ID), string(t.OrgID), string(t.MemberID), ts(t.StartsAt), ts(t.EndsAt), string(t.Kind), string(t.Status),
+		strings.TrimSpace(t.Note), ts(t.SubmittedAt), nullStr(string(t.ReviewerID)), nullTS(t.ReviewedAt))
+	if err != nil {
+		return fmt.Errorf("save time off: %w", err)
+	}
+	return nil
 }
 
 // ---------- time entries ----------

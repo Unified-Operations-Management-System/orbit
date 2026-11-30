@@ -24,5 +24,18 @@ export const formatPeriod = (startsAt: string, endsAt: string) =>
 /** Hours between two instants, to one decimal. */
 export const hoursBetween = (from: string, to: string) => Math.round(((new Date(to).getTime() - new Date(from).getTime()) / 36e5) * 10) / 10;
 
+/** "38.5", always one decimal so columns line up. */
+export const roundHours = (h: number) => h.toFixed(1);
+
 /** "38.5 h" */
-export const formatHours = (h: number) => `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+export const formatHours = (h: number) => `${roundHours(h)} h`;
+
+/** "Wed, Dec 2" for one day, "Wed, Dec 2 – Fri, Dec 4" for more. The end is exclusive. */
+export const formatDays = (startsAt: string, endsAt: string) => {
+  const last = new Date(new Date(endsAt).getTime() - 1).toISOString();
+  return formatDay(startsAt) === formatDay(last) ? formatDay(startsAt) : `${formatDay(startsAt)} – ${formatDay(last)}`;
+};
+
+/** Whole days covered, counting a part day as one. */
+export const daysBetween = (startsAt: string, endsAt: string) =>
+  Math.max(1, Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 864e5));

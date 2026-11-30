@@ -34,6 +34,14 @@ export function Tag({ shape, color, label, textColor = colors.ink }: { shape: "c
   );
 }
 
+/** A request's status (corrections and time off share the four). */
+export function StatusTag({ status }: { status: "Pending" | "Approved" | "Rejected" | "Withdrawn" }) {
+  if (status === "Pending") return <Tag shape="triangle" color={colors.yellow} label="Pending" />;
+  if (status === "Approved") return <Tag shape="circle" color={colors.blue} textColor={colors.blue} label="Approved" />;
+  if (status === "Rejected") return <Tag shape="square" color={colors.red} textColor={colors.red} label="Rejected" />;
+  return <Tag shape="square" color={colors.muted} textColor={colors.muted} label="Withdrawn" />;
+}
+
 /** Small grey line under a screen that explains what is mocked. */
 export function PrototypeNote({ children }: { children: string }) {
   return <T style={styles.note}>{children}</T>;
