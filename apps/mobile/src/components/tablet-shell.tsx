@@ -38,7 +38,7 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <Pressable
       role="link"
       accessibilityState={{ selected: active }}
-      onPress={() => router.push(item.href)}
+      onPress={() => router.replace(item.href)}
       style={({ pressed }) => [styles.link, pressed && { backgroundColor: colors.surface }]}
     >
       <View style={[styles.activeBar, active && { backgroundColor: colors.red }]} />

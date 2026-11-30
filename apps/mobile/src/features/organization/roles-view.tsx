@@ -155,7 +155,7 @@ export function RolesView() {
   // Wide: matrix left, notes and controls right. Phone: the card follows the matrix.
   return (
     <>
-      <TwoPane wide={isWide} left={matrix} right={isWide ? info : undefined} />
+      <TwoPane wide={isWide} left={matrix} right={isWide ? info : undefined} leftFlex={2} />
       {!isWide ? info : null}
     </>
   );

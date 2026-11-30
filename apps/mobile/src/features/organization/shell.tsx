@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { PageHeader, T } from "@/components/ui";
 import { colors, fonts, minTouch, space } from "@/theme";
+import { useIsTablet } from "@/lib/device";
 
 /** Width at which an organization screen splits into two panes (iPad landscape). */
 export const SPLIT_AT = 900;
@@ -18,11 +19,11 @@ export function useIsWide(): boolean {
  * Two panes side by side on a wide screen, stacked otherwise. On phones the
  * right pane simply doesn't render, so screens behave exactly as single-column.
  */
-export function TwoPane({ wide, left, right }: { wide: boolean; left: ReactNode; right?: ReactNode }) {
+export function TwoPane({ wide, left, right, leftFlex = 1 }: { wide: boolean; left: ReactNode; right?: ReactNode; leftFlex?: number }) {
   if (!wide || !right) return <>{left}</>;
   return (
     <View style={styles.split}>
-      <View style={styles.pane}>{left}</View>
+      <View style={[styles.pane, { flex: leftFlex }]}>{left}</View>
       <View style={styles.pane}>{right}</View>
     </View>
   );
@@ -33,18 +34,22 @@ export function TwoPane({ wide, left, right }: { wide: boolean; left: ReactNode;
  * draws its own back link and title (same pattern as HR).
  */
 export function OrgScreen({ eyebrow, title, backLabel = "Home", children }: { eyebrow: string; title: string; backLabel?: string; children: ReactNode }) {
+  const isTablet = useIsTablet();
   return (
     <SafeAreaView edges={["top"]} style={styles.flex}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-          <Pressable
-            role="button"
-            accessibilityLabel={backLabel}
-            onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-            style={styles.back}
-          >
-            <T style={styles.backLabel}>← {backLabel}</T>
-          </Pressable>
+          {/* On iPad the sidebar is the way around, so no back link. */}
+          {isTablet ? null : (
+            <Pressable
+              role="button"
+              accessibilityLabel={backLabel}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+              style={styles.back}
+            >
+              <T style={styles.backLabel}>← {backLabel}</T>
+            </Pressable>
+          )}
           <PageHeader eyebrow={eyebrow} title={title} />
           {children}
         </ScrollView>

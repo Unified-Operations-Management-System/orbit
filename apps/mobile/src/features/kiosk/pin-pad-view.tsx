@@ -179,5 +179,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  keyLabelTablet: { fontFamily: fonts.extraBold, fontSize: 32 },
+  keyLabelTablet: { fontFamily: fonts.extraBold, fontSize: 32, lineHeight: 40 },
 });
