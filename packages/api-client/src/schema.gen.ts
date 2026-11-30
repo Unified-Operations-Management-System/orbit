@@ -574,6 +574,437 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/clock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my clock status
+         * @description The caller's punch status, today's shift, the clock-in window and hours this week and
+         *     pay period (UC-HR-01 step 2, UC-HR-02 step 2). Times come from the server clock.
+         */
+        get: operations["getClockStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/clock/in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clock in
+         * @description Starts a punch now against today's shift (UC-HR-01). 409 if already clocked in, too early
+         *     for the shift's clock-in window, or the pay period is closed. A punch after the shift start
+         *     is marked late; a punch with no shift is flagged for review.
+         */
+        post: operations["clockIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/clock/out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clock out
+         * @description Closes the caller's open punch now (UC-HR-02). 409 if not clocked in. A punch closed before
+         *     the shift ends is marked early out.
+         */
+        post: operations["clockOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shifts
+         * @description Shifts and time off overlapping [from, to), default this week and next (UC-HR-03).
+         *     Employees see their own published shifts; supervisors see their team, drafts included;
+         *     the owner and HR administrators see the company. At most 93 days.
+         */
+        get: operations["listShifts"];
+        put?: never;
+        /**
+         * Schedule a shift
+         * @description Adds a draft shift for one employee (SCRUM-14). Supervisors schedule their own team; the
+         *     owner and HR administrators the company; employees get 403. Employees see the shift only
+         *     after it is published. 404 if the caller can't see the employee, 409 if they aren't active,
+         *     422 if the times are invalid, longer than the company's longest shift, in the past, or
+         *     overlap another shift of the same employee.
+         */
+        post: operations["createShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shifts/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the schedule
+         * @description Makes the caller's draft shifts starting in [from, to) visible to employees (SCRUM-14),
+         *     within the caller's scope and optionally one team. Returns how many were published.
+         */
+        post: operations["publishShifts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shifts/{shiftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a shift
+         * @description One shift's hours, station, supervisor notes and changes (UC-HR-03 step 4). 404 if the
+         *     caller can't see it.
+         */
+        get: operations["getShift"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a draft shift
+         * @description Removes a shift that hasn't been published. A published shift can't be deleted (409);
+         *     change it instead so the employee is told.
+         */
+        delete: operations["deleteShift"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a shift
+         * @description Changes a shift's times, station or notes until clock-in opens for it (then 409). On a
+         *     published shift the employee sees what changed, e.g. "Moved from Mon 7:00 AM – 3:00 PM to
+         *     Mon 9:00 AM – 5:00 PM". Same rules and errors as scheduling a shift.
+         */
+        patch: operations["updateShift"];
+        trace?: never;
+    };
+    "/hr/timecard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a timecard
+         * @description An employee's punches, missed shifts, correction requests and regular/overtime hours for a
+         *     pay period (UC-HR-04 steps 1-2). Defaults to the caller and the current period. 404 if the
+         *     caller can't see the employee or the period doesn't exist.
+         */
+        get: operations["getTimecard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/pay-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pay periods
+         * @description The company's pay periods, oldest first.
+         */
+        get: operations["listPayPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List time corrections
+         * @description Correction requests the caller may see, newest first: an employee's own, a supervisor's team,
+         *     or the whole company for the owner and HR administrators.
+         */
+        get: operations["listTimeCorrections"];
+        put?: never;
+        /**
+         * Request a time correction
+         * @description Saves a pending correction and routes it to the employee's supervisor, else HR (UC-HR-04).
+         *     The original punch is unchanged until approved. 422 for a missing reason, clockOut not after
+         *     clockIn, overlapping punches, or a closed period without acknowledgeAdjustment; 409 if the
+         *     punch already has a pending request.
+         */
+        post: operations["requestTimeCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-corrections/{correctionId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time correction ID.
+                 * @example tc-sam-w-1-fri
+                 */
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a time correction
+         * @description Cancels the caller's own pending request (UC-HR-04 ext 3.b). 409 if it is no longer pending.
+         */
+        post: operations["withdrawTimeCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-corrections/{correctionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time correction ID.
+                 * @example tc-sam-w-1-fri
+                 */
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a time correction
+         * @description Writes the corrected times onto the punch, or adds the missing punch, in one transaction.
+         *     The team's supervisor, an HR administrator or the owner may approve; never the requester
+         *     (403). 409 if it is no longer pending.
+         */
+        post: operations["approveTimeCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-corrections/{correctionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time correction ID.
+                 * @example tc-sam-w-1-fri
+                 */
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a time correction
+         * @description Rejects a pending request; the punch is unchanged. Same reviewers as approve.
+         */
+        post: operations["rejectTimeCorrection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List time-off requests
+         * @description Requests the caller may see, by start date: an employee's own, a supervisor's team, or the
+         *     whole company for the owner and HR administrators (SCRUM-16). Reviewers also get how many
+         *     of the employee's shifts each request covers.
+         */
+        get: operations["listTimeOff"];
+        put?: never;
+        /**
+         * Request time off
+         * @description Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
+         *     invalid, already over, longer than 30 days, or overlap another pending or approved request.
+         */
+        post: operations["requestTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/{timeOffId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a time-off request
+         * @description The employee cancels their own pending request. 404 for someone else's, 409 if it is no
+         *     longer pending.
+         */
+        post: operations["withdrawTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/{timeOffId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a time-off request
+         * @description The employee's supervisor, an HR administrator or the owner approves it; never their own
+         *     (403). Approved time off keeps the employee off the schedule. 409 if it is no longer pending.
+         */
+        post: operations["approveTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/{timeOffId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a time-off request
+         * @description Same reviewers as approving. 409 if it is no longer pending.
+         */
+        post: operations["rejectTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List employees with attendance
+         * @description Employees the caller may see with their team, clock status, hours this pay period and pending
+         *     corrections. Filters combine; status defaults to Active. One query on the server.
+         */
+        get: operations["listHrEmployees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1012,6 +1443,381 @@ export interface components {
             /** @description One line, e.g. "Invited casey@example.com as Employee". */
             summary: string;
         };
+        /**
+         * TimeEntry
+         * @description One punch pair (UC-HR-01, UC-HR-02). clockOut is absent while clocked in.
+         */
+        TimeEntry: {
+            /** @example te-sam-w0-mon */
+            id: string;
+            /** @example m-3 */
+            memberId: string;
+            /** @description The shift the punch was made against; absent for an unscheduled punch. */
+            shiftId?: string;
+            /** Format: date-time */
+            clockIn: string;
+            /** Format: date-time */
+            clockOut?: string;
+            /** @description Clocked in after the shift started. */
+            late: boolean;
+            /** @description Clocked out before the shift ended. */
+            earlyOut: boolean;
+            /** @description Clocked in with no shift scheduled; the supervisor reviews it. */
+            needsReview: boolean;
+            /**
+             * @description Correction when an approved correction wrote these times.
+             * @enum {string}
+             */
+            source: "Clock" | "Correction";
+            /**
+             * @description Hours worked; 0 while clocked in.
+             * @example 8.07
+             */
+            hours: number;
+        };
+        /**
+         * Shift
+         * @description One scheduled shift for one employee (UC-HR-03).
+         */
+        Shift: {
+            /** @example sh-sam-w0-mon */
+            id: string;
+            /**
+             * @description The employee (an OAM member).
+             * @example m-3
+             */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            /**
+             * @description Team the shift belongs to.
+             * @example team-line-1
+             */
+            teamId?: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @example Packing Line 2 */
+            station: string;
+            /** @description Notes from the supervisor; empty when there are none. */
+            notes: string;
+            /** @description False for a draft only supervisors and HR can see. */
+            published: boolean;
+            /**
+             * @description What changed after the shift was published; the app shows it as Updated.
+             * @example Moved from 7:00 AM to 11:00 AM
+             */
+            changeNote?: string;
+            /**
+             * @description Scheduled hours.
+             * @example 8
+             */
+            hours: number;
+        };
+        /**
+         * PayPeriod
+         * @description A pay period, from startsAt (inclusive) to endsAt (exclusive).
+         */
+        PayPeriod: {
+            /** @example pp-now */
+            id: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date */
+            payDate: string;
+            /**
+             * @description Closed periods are paid and locked; corrections post as adjustments.
+             * @enum {string}
+             */
+            status: "Open" | "Closed";
+        };
+        /**
+         * HrSettings
+         * @description The company's pay and time rules.
+         */
+        HrSettings: {
+            /** @example America/Toronto */
+            timezone: string;
+            /**
+             * @description How early before a shift an employee may clock in.
+             * @example 15
+             */
+            clockInWindowMinutes: number;
+            /** @example 40 */
+            overtimeWeeklyHours: number;
+            /**
+             * @description An open punch longer than this probably missed a clock-out.
+             * @example 12
+             */
+            maxShiftHours: number;
+        };
+        /**
+         * ClockStatus
+         * @description What the Time Clock screen shows (UC-HR-01 step 2, UC-HR-02 step 2).
+         */
+        ClockStatus: {
+            /**
+             * Format: date-time
+             * @description The server's time; punches use it, not the phone's clock.
+             */
+            now: string;
+            clockedIn: boolean;
+            openEntry?: components["schemas"]["TimeEntry"];
+            shift?: components["schemas"]["Shift"];
+            /**
+             * Format: date-time
+             * @description When the clock-in window for the shift opens.
+             */
+            earliestClockIn?: string;
+            /** @description The open punch is longer than a shift can be; request a correction instead (UC-HR-02 ext 2.b). */
+            missedClockOut: boolean;
+            /** @description Closed hours since Monday, before the current punch. */
+            hoursThisWeek: number;
+            hoursThisPeriod: number;
+            payPeriod?: components["schemas"]["PayPeriod"];
+            settings: components["schemas"]["HrSettings"];
+        };
+        /**
+         * TimeOffStatus
+         * @description Pending until the supervisor decides; the employee can withdraw a pending request.
+         * @enum {string}
+         */
+        TimeOffStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        /**
+         * TimeOff
+         * @description A time-off request. Pending and approved requests also show on the schedule.
+         */
+        TimeOff: {
+            /** @example to-sam-w1-wed */
+            id: string;
+            /** @example m-3 */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Exclusive; a one-day request ends at midnight the next day.
+             */
+            endsAt: string;
+            /** @enum {string} */
+            kind: "Vacation" | "Sick" | "Personal";
+            status: components["schemas"]["TimeOffStatus"];
+            note: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** @description Who approved or rejected it. */
+            reviewerId?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+            /** @description For reviewers, how many of the employee's shifts fall in the time off. */
+            shiftsAffected?: number;
+        };
+        /**
+         * Schedule
+         * @description Shifts and time off in a date range.
+         */
+        Schedule: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            shifts: components["schemas"]["Shift"][];
+            timeOff: components["schemas"]["TimeOff"][];
+        };
+        /**
+         * CreateShiftRequest
+         * @description A new draft shift for one employee.
+         */
+        CreateShiftRequest: {
+            /**
+             * @description The employee (an OAM member) to schedule.
+             * @example m-3
+             */
+            memberId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @example Packing Line 2 */
+            station: string;
+            /** @description Notes for the employee, shown on the shift. */
+            notes?: string;
+        };
+        /**
+         * PublishShiftsRequest
+         * @description Publish the drafts that start in [from, to), by default the week starting at from.
+         */
+        PublishShiftsRequest: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to?: string;
+            /** @description Only this team's drafts. */
+            teamId?: string;
+        };
+        /** PublishShiftsResult */
+        PublishShiftsResult: {
+            /**
+             * @description How many draft shifts were published.
+             * @example 12
+             */
+            published: number;
+        };
+        /**
+         * UpdateShiftRequest
+         * @description Fields to change on a shift; anything left out stays as it is.
+         */
+        UpdateShiftRequest: {
+            /** Format: date-time */
+            startsAt?: string;
+            /** Format: date-time */
+            endsAt?: string;
+            station?: string;
+            notes?: string;
+        };
+        /**
+         * HrEmployee
+         * @description An employee (OAM member) with their attendance this pay period.
+         */
+        HrEmployee: {
+            /** @example m-3 */
+            id: string;
+            /** @example Sam Patel */
+            name: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["MemberRole"];
+            status: components["schemas"]["MemberStatus"];
+            teamId?: string;
+            /** @example Production line 1 */
+            teamName?: string;
+            /**
+             * Format: date-time
+             * @description Present while the employee is clocked in.
+             */
+            clockedInSince?: string;
+            hoursThisPeriod: number;
+            pendingCorrections: number;
+        };
+        /**
+         * TimeCorrectionStatus
+         * @description Pending until a reviewer approves or rejects it, or the employee withdraws it.
+         * @example Pending
+         * @enum {string}
+         */
+        TimeCorrectionStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        /**
+         * TimeCorrection
+         * @description A request to fix a punch or add a missing one (UC-HR-04).
+         */
+        TimeCorrection: {
+            /** @example tc-sam-w-1-fri */
+            id: string;
+            /** @example m-3 */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            /** @description The punch to fix; absent when adding a missing entry. */
+            timeEntryId?: string;
+            shiftId?: string;
+            /**
+             * Format: date-time
+             * @description Requested clock-in.
+             */
+            clockIn: string;
+            /**
+             * Format: date-time
+             * @description Requested clock-out.
+             */
+            clockOut: string;
+            /**
+             * Format: date-time
+             * @description The punch's clock-in as recorded now, for reviewers to compare; absent when adding a missing entry.
+             */
+            punchClockIn?: string;
+            /**
+             * Format: date-time
+             * @description The punch's clock-out as recorded now; absent when it was never punched out or there is no punch.
+             */
+            punchClockOut?: string;
+            /**
+             * Format: date-time
+             * @description Start of the scheduled shift the request is for, when there is one.
+             */
+            shiftStartsAt?: string;
+            /**
+             * Format: date-time
+             * @description End of the scheduled shift, when there is one.
+             */
+            shiftEndsAt?: string;
+            reason: string;
+            status: components["schemas"]["TimeCorrectionStatus"];
+            /** @description The work was in a closed pay period, so it posts as an adjustment. */
+            adjustment: boolean;
+            /** @description Who must review it, the team's supervisor or else an HR administrator. */
+            assignedToId?: string;
+            reviewerId?: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+        };
+        /**
+         * Timecard
+         * @description One employee's pay period (UC-HR-04 steps 1-2).
+         */
+        Timecard: {
+            member: components["schemas"]["HrEmployee"];
+            payPeriod: components["schemas"]["PayPeriod"];
+            entries: components["schemas"]["TimeEntry"][];
+            /** @description Shifts that have ended with no punch. */
+            missedShifts: components["schemas"]["Shift"][];
+            /** @description Pending requests and requests for work in this period. */
+            corrections: components["schemas"]["TimeCorrection"][];
+            hours: number;
+            regularHours: number;
+            overtimeHours: number;
+        };
+        /**
+         * RequestTimeCorrectionRequest
+         * @description Give timeEntryId to fix a punch, or shiftId to add a punch for a shift that has none.
+         */
+        RequestTimeCorrectionRequest: {
+            timeEntryId?: string;
+            shiftId?: string;
+            /** Format: date-time */
+            clockIn: string;
+            /** Format: date-time */
+            clockOut: string;
+            /** @example Forgot to clock out after the line stopped */
+            reason: string;
+            /** @description Required for a closed pay period; the employee accepts an adjustment in the current one. */
+            acknowledgeAdjustment?: boolean;
+        };
+        /**
+         * RequestTimeOffRequest
+         * @description Time off for the caller. Whole days end at midnight after the last day off.
+         */
+        RequestTimeOffRequest: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            kind: "Vacation" | "Sick" | "Personal";
+            /** @description Anything the supervisor should know. */
+            note?: string;
+        };
+        /** HrEmployeeList */
+        HrEmployeeList: {
+            payPeriod?: components["schemas"]["PayPeriod"];
+            employees: components["schemas"]["HrEmployee"][];
+        };
     };
     responses: {
         /** @description Unexpected error. */
@@ -1137,6 +1943,21 @@ export interface components {
         InviteToken: string;
         /** @description Kiosk device ID. */
         KioskDeviceId: string;
+        /**
+         * @description Shift ID.
+         * @example sh-sam-w0-mon
+         */
+        ShiftId: string;
+        /**
+         * @description Time correction ID.
+         * @example tc-sam-w-1-fri
+         */
+        CorrectionId: string;
+        /**
+         * @description Time-off request ID.
+         * @example to-sam-w2-fri
+         */
+        TimeOffId: string;
     };
     requestBodies: never;
     headers: never;
@@ -1955,6 +2776,643 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getClockStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clock status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClockStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    clockIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open punch. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    clockOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closed punch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listShifts: {
+        parameters: {
+            query?: {
+                /** @description Start of the range (inclusive). */
+                from?: string;
+                /** @description End of the range (exclusive). */
+                to?: string;
+                /** @description Only this employee. */
+                memberId?: string;
+                /** @description Only this team. */
+                teamId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft shift. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shift"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    publishShifts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishShiftsRequest"];
+            };
+        };
+        responses: {
+            /** @description How many shifts were published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishShiftsResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shift. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shift"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description The changed shift. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shift"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getTimecard: {
+        parameters: {
+            query?: {
+                /** @description Pay period; default the current one. */
+                payPeriodId?: string;
+                /** @description Employee; default the caller. */
+                memberId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The timecard. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timecard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPayPeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pay periods. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayPeriod"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listTimeCorrections: {
+        parameters: {
+            query?: {
+                /** @description Only this status. */
+                status?: components["schemas"]["TimeCorrectionStatus"];
+                /** @description Only this employee. */
+                memberId?: string;
+                /** @description Only requests waiting on the caller. */
+                assignedToMe?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Correction requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeCorrection"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    requestTimeCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestTimeCorrectionRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeCorrection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    withdrawTimeCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time correction ID.
+                 * @example tc-sam-w-1-fri
+                 */
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeCorrection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveTimeCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time correction ID.
+                 * @example tc-sam-w-1-fri
+                 */
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeCorrection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectTimeCorrection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time correction ID.
+                 * @example tc-sam-w-1-fri
+                 */
+                correctionId: components["parameters"]["CorrectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeCorrection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listTimeOff: {
+        parameters: {
+            query?: {
+                /** @description Only this status. */
+                status?: components["schemas"]["TimeOffStatus"];
+                /** @description Only time off that ends after this. */
+                from?: string;
+                /** @description Only time off that starts before this. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Time-off requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    requestTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestTimeOffRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    withdrawTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectTimeOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Time-off request ID.
+                 * @example to-sam-w2-fri
+                 */
+                timeOffId: components["parameters"]["TimeOffId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeOff"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listHrEmployees: {
+        parameters: {
+            query?: {
+                /** @description Only this team. */
+                teamId?: string;
+                /** @description Membership status; default Active. */
+                status?: components["schemas"]["MemberStatus"];
+                /** @description Only this role. */
+                role?: components["schemas"]["MemberRole"];
+                /** @description Name or email contains (case-insensitive). */
+                q?: string;
+                /** @description Only employees who are (true) or aren't (false) clocked in. */
+                clockedIn?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Employees, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrEmployeeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };

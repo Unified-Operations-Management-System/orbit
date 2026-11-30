@@ -1,0 +1,9 @@
+name: timeOffId
+in: path
+required: true
+description: Time-off request ID.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+example: to-sam-w2-fri
