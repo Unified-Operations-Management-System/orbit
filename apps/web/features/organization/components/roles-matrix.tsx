@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PermissionMatrix, Problem } from "@orbit/api-client";
 import { Alert, Button, Panel, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
+import { useCan, usePermissions } from "@/lib/permissions";
 import { authHeaders, useRole } from "@/lib/role";
 import { memberRoles, permissionLabels, type MemberRole } from "../mock-data";
 
@@ -15,7 +16,8 @@ const problemMessage = (p: Problem | undefined) => p?.errors?.[0]?.message ?? p?
 // may do that action. Only the owner edits; the owner-locked rows keep the owner.
 export function RolesMatrix() {
   const { role } = useRole();
-  const canEdit = role === "owner";
+  const canEdit = useCan("roles.assign");
+  const { refresh } = usePermissions();
   const [saved, setSaved] = useState<Row[]>([]);
   const [draft, setDraft] = useState<Row[] | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string }>();
@@ -47,6 +49,7 @@ export function RolesMatrix() {
     setSaved(data.rows);
     setDraft(null);
     setNotice({ tone: "success", text: "Permissions saved." });
+    refresh();
   };
 
   return (

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { useRole } from "@/lib/role";
+import { useCan } from "@/lib/permissions";
 import {
   Alert,
   Avatar,
@@ -21,19 +21,16 @@ import {
   formatDate,
   memberRoles,
   problemMessage,
-  roleToMemberRole,
   useApproveMember,
   useChangeMemberRole,
   useDeactivateMember,
   useInviteMember,
   useMembers,
-  usePermissions,
   useResendInvite,
   useRevokeInvite,
   type Member,
   type MemberRole,
   type MemberStatus,
-  type PermissionAction,
 } from "./api";
 import { TwoPane, useIsWide } from "./shell";
 
@@ -51,10 +48,10 @@ const assignableRoles = memberRoles.filter((r) => r !== "Owner");
 
 /** Members the caller may see (BR-OAM-R09), with invite, approve, deactivate, role and invite actions. */
 export function MembersView() {
-  const { role } = useRole();
   const isWide = useIsWide();
   const members = useMembers();
-  const permissions = usePermissions();
+  const canManage = useCan("members.manage"); // invite, approve, deactivate, resend, revoke
+  const canAssign = useCan("roles.assign");
 
   const invite = useInviteMember();
   const approve = useApproveMember();
@@ -73,15 +70,8 @@ export function MembersView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Who may do what comes from the editable roles matrix; until it loads, fall
-  // back to the defaults in services/api/internal/oam/domain/permissions.go.
-  const caller = role ? roleToMemberRole[role] : undefined;
-  const allowed = (action: PermissionAction): boolean => {
-    if (!caller) return false;
-    return permissions.data?.rows.find((r) => r.action === action)?.allowed.includes(caller) ?? role === "owner";
-  };
-  const canManage = allowed("members.manage"); // invite, approve, deactivate, resend, revoke
-  const canAssign = allowed("roles.assign");
+  // Who may do what comes from the editable roles matrix (useCan), so edits in
+  // Organization → Roles take effect here.
   const busy =
     invite.isPending || approve.isPending || deactivate.isPending || changeRole.isPending || resend.isPending || revoke.isPending;
 

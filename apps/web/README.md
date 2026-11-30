@@ -66,6 +66,21 @@ don't create empty pages.
    sticky headers (`<DataTable stickyHeader>`, or `stickyHeadCell` on hand-built tables). See
    design rule 6 in `docs/design/README.md`.
 
+## Permissions in the UI
+
+The editable roles matrix in the API (`GET /permissions`) decides who may do what. Don't
+hard-code role lists; ask `useCan(action)` (from `@/lib/permissions`) and let the API stay
+the enforcer. It returns `false` while the matrix loads, so denied UI never flashes.
+
+```tsx
+const canInvite = useCan("members.manage");
+return canInvite ? <Button>Invite member</Button> : null;
+```
+
+Actions: `company.edit`, `members.manage`, `roles.assign`, `schedules.publish`,
+`timecards.approve`, `costs.view`, `shift.clock`. Nav items can also set `action` in
+`components/app-shell/nav-items.ts` and the sidebar hides them automatically.
+
 ## Adding a domain
 
 1. Create `features/<domain>/` with `components/`, `queries.ts`, `actions.ts` and `index.ts`.

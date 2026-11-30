@@ -1,3 +1,4 @@
+import type { PermissionAction } from "@orbit/api-client";
 import { router, usePathname, type Href } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -5,10 +6,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { T } from "@/components/ui";
 import { useIsTablet } from "@/lib/device";
+import { canPerform, useCan, usePermissions } from "@/lib/permissions";
 import { roleLabels, useRole } from "@/lib/role";
 import { colors, fonts, minTouch, space } from "@/theme";
 
-type NavItem = { label: string; href: Href };
+type NavItem = { label: string; href: Href; action?: PermissionAction };
 
 const work: NavItem[] = [
   { label: "Home", href: "/" },
@@ -20,11 +22,11 @@ const work: NavItem[] = [
 ];
 
 const organization: NavItem[] = [
-  { label: "Members", href: "/org/members" },
-  { label: "Roles", href: "/org/roles" },
-  { label: "Sign-in policy", href: "/org/policy" },
-  { label: "Devices", href: "/org/devices" },
-  { label: "Audit", href: "/org/audit" },
+  { label: "Members", href: "/org/members", action: "members.manage" },
+  { label: "Roles", href: "/org/roles", action: "roles.assign" },
+  { label: "Sign-in policy", href: "/org/policy", action: "members.manage" },
+  { label: "Devices", href: "/org/devices", action: "members.manage" },
+  { label: "Audit", href: "/org/audit", action: "members.manage" },
 ];
 
 function isActive(pathname: string, href: Href): boolean {
@@ -33,6 +35,8 @@ function isActive(pathname: string, href: Href): boolean {
 }
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const allowed = useCan(item.action);
+  if (!allowed) return null;
   const active = isActive(pathname, item.href);
   return (
     <Pressable
@@ -48,6 +52,9 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
 }
 
 function Section({ title, items, pathname }: { title: string; items: NavItem[]; pathname: string }) {
+  const { role } = useRole();
+  const { matrix } = usePermissions();
+  if (!items.some((item) => canPerform(matrix, role, item.action))) return null;
   return (
     <View style={styles.section}>
       <T variant="label" style={styles.sectionLabel}>

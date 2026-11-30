@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { components, MemberRole, Problem } from "@orbit/api-client";
 import { Alert, Button, Checkbox, Input, Panel } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
+import { useCan } from "@/lib/permissions";
 import { authHeaders, useRole } from "@/lib/role";
 import { memberRoles, methodLabels, siteCheckLabels } from "../mock-data";
 
@@ -28,7 +29,7 @@ const emptyGeofence = { lat: "", lng: "", radiusM: "" };
 // say where they may sign in from.
 export function PolicyView() {
   const { role } = useRole();
-  const canEdit = role === "owner";
+  const canEdit = useCan("company.edit");
   const [saved, setSaved] = useState<AuthPolicy | null>(null);
   const [draft, setDraft] = useState<AuthPolicy | null>(null);
   const [cidrs, setCidrs] = useState<string[]>([]);
