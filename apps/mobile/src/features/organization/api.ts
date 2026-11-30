@@ -29,6 +29,7 @@ export const roleToMemberRole: Record<Role, MemberRole> = {
   owner: "Owner",
   supervisor: "Supervisor",
   employee: "Employee",
+  "hr-admin": "HR Admin",
 };
 
 export const authMethods: AuthMethod[] = ["password", "badge_qr", "badge_nfc"];

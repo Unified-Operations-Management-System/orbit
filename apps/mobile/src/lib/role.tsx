@@ -5,8 +5,13 @@ import { queryClient } from "@/lib/query-client";
 
 // Development sign-in: the picked role is kept in memory and sent to the API as a dev:<role>
 // token, so the app shows that seeded member's data. Firebase sign-in replaces it (SCRUM-130).
-export type Role = "owner" | "supervisor" | "employee";
-export const roleLabels: Record<Role, string> = { owner: "Owner", supervisor: "Supervisor", employee: "Employee" };
+export type Role = "owner" | "supervisor" | "employee" | "hr-admin";
+export const roleLabels: Record<Role, string> = {
+  owner: "Owner",
+  supervisor: "Supervisor",
+  employee: "Employee",
+  "hr-admin": "HR Admin",
+};
 
 type RoleState = { role: Role | null; signIn: (r: Role) => void; signOut: () => void };
 const RoleContext = createContext<RoleState | null>(null);

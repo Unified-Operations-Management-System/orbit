@@ -75,7 +75,7 @@ export function TabletShell({ children }: { children: ReactNode }) {
   const { role, signOut } = useRole();
   const pathname = usePathname();
 
-  const admin = role === "owner" || role === "supervisor";
+  const admin = role === "owner" || role === "supervisor" || role === "hr-admin";
   const plain = !isTablet || !role || !admin || pathname === "/sign-in" || pathname.startsWith("/kiosk");
   if (plain) return <>{children}</>;
 

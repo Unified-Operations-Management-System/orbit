@@ -16,8 +16,8 @@ export default function Home() {
   const { data: clock } = $api.useQuery("get", "/hr/clock");
   const open = clock?.openEntry;
   const shift = clock?.shift;
-  // Supervisors and the owner also review their team's correction requests.
-  const canReview = role === "owner" || role === "supervisor";
+  // Supervisors, the owner and HR admins review corrections and time off.
+  const canReview = role === "owner" || role === "supervisor" || role === "hr-admin";
   const { data: queue } = $api.useQuery("get", "/hr/time-corrections", { params: { query: { status: "Pending" } } }, { enabled: canReview });
   const { data: leave } = $api.useQuery("get", "/hr/time-off", { params: { query: { status: "Pending" } } }, { enabled: canReview });
   const { data: swaps } = $api.useQuery("get", "/hr/shift-swaps", { params: { query: { status: "Pending" } } }, { enabled: canReview });
