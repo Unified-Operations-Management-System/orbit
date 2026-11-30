@@ -1,0 +1,3 @@
+title: PurchaseOrderStatus
+type: string
+enum: [draft, open, closed]

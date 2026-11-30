@@ -1,0 +1,12 @@
+title: ExchangeRate
+type: object
+description: The latest recorded rate for a currency, used as the provisional rate on new orders.
+required: [currency, rate, date]
+properties:
+  currency:
+    $ref: CurrencyCode.yaml
+  rate:
+    $ref: ExchangeRateValue.yaml
+  date:
+    type: string
+    format: date

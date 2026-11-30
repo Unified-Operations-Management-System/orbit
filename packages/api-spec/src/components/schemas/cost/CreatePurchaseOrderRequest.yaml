@@ -1,0 +1,31 @@
+title: CreatePurchaseOrderRequest
+type: object
+additionalProperties: false
+description: A new purchase order (UC-CA-11). Drafts may leave out lines and the delivery date.
+required: [supplierId, currency, status, lines]
+properties:
+  supplierId:
+    type: string
+    minLength: 1
+  currency:
+    $ref: CurrencyCode.yaml
+  expectedDelivery:
+    type: string
+    format: date
+  status:
+    type: string
+    enum: [draft, open]
+  lines:
+    type: array
+    maxItems: 100
+    items:
+      type: object
+      required: [itemId, quantity, unitPrice]
+      properties:
+        itemId:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+        unitPrice:
+          $ref: Money.yaml

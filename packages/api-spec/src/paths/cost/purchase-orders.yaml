@@ -1,0 +1,56 @@
+get:
+  operationId: listPurchaseOrders
+  summary: List purchase orders
+  description: |
+    Purchase orders, newest first. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: Purchase orders.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/cost/PurchaseOrder.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+
+post:
+  operationId: createPurchaseOrder
+  summary: Record a purchase order
+  description: |
+    Records a purchase order (UC-CA-11). The API assigns the number and order date and stamps the
+    latest exchange rate as the provisional rate. 422 when the supplier or an item is unknown
+    (RULE-CA-03), a quantity or price is not above zero (RULE-CA-04), or an open order has no lines
+    or delivery date. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/cost/CreatePurchaseOrderRequest.yaml
+  responses:
+    "201":
+      description: The saved purchase order.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/PurchaseOrder.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

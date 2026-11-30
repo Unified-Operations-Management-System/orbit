@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { colors, type AreaShape, type ColorToken } from "@orbit/design-tokens";
 import { Card, PageHeader, Shape, Skeleton } from "@/components/ui";
-import type { CostingStatus, PurchaseOrderStatus } from "../data/cost-capture";
+import type { CostingStatus, PurchaseOrderStatus } from "../api";
 import { AnalyticsNav } from "./analytics-nav";
 
 // Building blocks shared by the Cost Analytics screens, composed from components/ui so the

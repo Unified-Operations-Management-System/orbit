@@ -1,0 +1,35 @@
+parameters:
+  - $ref: ../../components/parameters/ShipmentId.yaml
+
+put:
+  operationId: setAllocationMethod
+  summary: Change the allocation method
+  description: |
+    Switches how shared charges are split and returns the recalculated shipment. 409 once the
+    landed cost is final (RULE-CA-12). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/cost/SetAllocationMethodRequest.yaml
+  responses:
+    "200":
+      description: The recalculated shipment.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/Shipment.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

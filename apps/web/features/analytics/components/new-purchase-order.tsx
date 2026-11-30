@@ -1,11 +1,13 @@
-import { getItems, getPurchaseOrders, getSuppliers } from "../queries";
-import { PurchaseOrderForm } from "./purchase-order-form";
-import { AnalyticsPage, PrototypeNotice } from "./ui";
+"use client";
 
-// W-CA-03 wrapper: loads the lists the form needs on the server and hands them to the
-// client form as props.
+import { useCost } from "../cost-data";
+import { PurchaseOrderForm } from "./purchase-order-form";
+import { AnalyticsPage } from "./ui";
+
+// W-CA-03 wrapper: hands the lists the form needs (from the API) to the form.
 export function NewPurchaseOrder() {
-  const lastNumber = Math.max(...getPurchaseOrders().map((po) => Number(po.number.replace("PO-", ""))));
+  const { suppliers, items, rates, purchaseOrders } = useCost();
+  const lastNumber = Math.max(1000, ...purchaseOrders.map((po) => Number(po.number.replace("PO-", "")) || 0));
 
   return (
     <AnalyticsPage
@@ -14,12 +16,11 @@ export function NewPurchaseOrder() {
       description="Record what you're buying, from whom and at what price. Freight, duty and other charges are added to the shipment later."
     >
       <PurchaseOrderForm
-        suppliers={getSuppliers()}
-        items={getItems()}
+        suppliers={suppliers}
+        items={items}
         nextNumber={`PO-${lastNumber + 1}`}
-        rates={{ USD: "1.3702" }}
+        rates={Object.fromEntries(rates.map((r) => [r.currency, r.rate]))}
       />
-      <PrototypeNotice>suppliers, items and today&apos;s rate are sample data; submitting doesn&apos;t store the order yet.</PrototypeNotice>
     </AnalyticsPage>
   );
 }

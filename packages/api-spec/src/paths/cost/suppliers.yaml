@@ -1,0 +1,53 @@
+get:
+  operationId: listCostSuppliers
+  summary: List suppliers
+  description: |
+    Suppliers available on purchase orders, by name. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: Suppliers.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/cost/Supplier.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+
+post:
+  operationId: createCostSupplier
+  summary: Add a supplier
+  description: |
+    Adds a supplier from the purchase order form (UC-CA-11 extension 3a). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/cost/CreateSupplierRequest.yaml
+  responses:
+    "201":
+      description: The new supplier.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/Supplier.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

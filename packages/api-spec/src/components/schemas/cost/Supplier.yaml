@@ -1,0 +1,18 @@
+title: Supplier
+type: object
+required: [id, name, country, currency, paymentTerms]
+properties:
+  id:
+    type: string
+    examples: [SUP-01]
+  name:
+    type: string
+    examples: [Lagos Agro Exports Ltd]
+  country:
+    type: string
+    examples: [Nigeria]
+  currency:
+    $ref: CurrencyCode.yaml
+  paymentTerms:
+    type: string
+    examples: [Net 30]

@@ -24,6 +24,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AllocationMethod.
+const (
+	Value  AllocationMethod = "value"
+	Weight AllocationMethod = "weight"
+)
+
+// Valid indicates whether the value is a known member of the AllocationMethod enum.
+func (e AllocationMethod) Valid() bool {
+	switch e {
+	case Value:
+		return true
+	case Weight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditAction.
 const (
 	DeviceRegistered   AuditAction = "device.registered"
@@ -54,6 +72,99 @@ func (e AuditAction) Valid() bool {
 	case RoleChanged:
 		return true
 	case SettingsUpdated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChargeType.
+const (
+	Brokerage      ChargeType = "brokerage"
+	Delivery       ChargeType = "delivery"
+	Drayage        ChargeType = "drayage"
+	Duty           ChargeType = "duty"
+	Freight        ChargeType = "freight"
+	Insurance      ChargeType = "insurance"
+	Other          ChargeType = "other"
+	Port           ChargeType = "port"
+	SupplierCredit ChargeType = "supplier-credit"
+)
+
+// Valid indicates whether the value is a known member of the ChargeType enum.
+func (e ChargeType) Valid() bool {
+	switch e {
+	case Brokerage:
+		return true
+	case Delivery:
+		return true
+	case Drayage:
+		return true
+	case Duty:
+		return true
+	case Freight:
+		return true
+	case Insurance:
+		return true
+	case Other:
+		return true
+	case Port:
+		return true
+	case SupplierCredit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostingStatus.
+const (
+	Final       CostingStatus = "final"
+	Provisional CostingStatus = "provisional"
+)
+
+// Valid indicates whether the value is a known member of the CostingStatus enum.
+func (e CostingStatus) Valid() bool {
+	switch e {
+	case Final:
+		return true
+	case Provisional:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreatePurchaseOrderRequestStatus.
+const (
+	CreatePurchaseOrderRequestStatusDraft CreatePurchaseOrderRequestStatus = "draft"
+	CreatePurchaseOrderRequestStatusOpen  CreatePurchaseOrderRequestStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the CreatePurchaseOrderRequestStatus enum.
+func (e CreatePurchaseOrderRequestStatus) Valid() bool {
+	switch e {
+	case CreatePurchaseOrderRequestStatusDraft:
+		return true
+	case CreatePurchaseOrderRequestStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CurrencyCode.
+const (
+	CAD CurrencyCode = "CAD"
+	USD CurrencyCode = "USD"
+)
+
+// Valid indicates whether the value is a known member of the CurrencyCode enum.
+func (e CurrencyCode) Valid() bool {
+	switch e {
+	case CAD:
+		return true
+	case USD:
 		return true
 	default:
 		return false
@@ -122,16 +233,16 @@ func (e MemberStatus) Valid() bool {
 
 // Defines values for PayPeriodStatus.
 const (
-	Closed PayPeriodStatus = "Closed"
-	Open   PayPeriodStatus = "Open"
+	PayPeriodStatusClosed PayPeriodStatus = "Closed"
+	PayPeriodStatusOpen   PayPeriodStatus = "Open"
 )
 
 // Valid indicates whether the value is a known member of the PayPeriodStatus enum.
 func (e PayPeriodStatus) Valid() bool {
 	switch e {
-	case Closed:
+	case PayPeriodStatusClosed:
 		return true
-	case Open:
+	case PayPeriodStatusOpen:
 		return true
 	default:
 		return false
@@ -171,6 +282,27 @@ func (e PermissionAction) Valid() bool {
 	}
 }
 
+// Defines values for PurchaseOrderStatus.
+const (
+	PurchaseOrderStatusClosed PurchaseOrderStatus = "closed"
+	PurchaseOrderStatusDraft  PurchaseOrderStatus = "draft"
+	PurchaseOrderStatusOpen   PurchaseOrderStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseOrderStatus enum.
+func (e PurchaseOrderStatus) Valid() bool {
+	switch e {
+	case PurchaseOrderStatusClosed:
+		return true
+	case PurchaseOrderStatusDraft:
+		return true
+	case PurchaseOrderStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RequestTimeOffRequestKind.
 const (
 	RequestTimeOffRequestKindPersonal RequestTimeOffRequestKind = "Personal"
@@ -186,6 +318,24 @@ func (e RequestTimeOffRequestKind) Valid() bool {
 	case RequestTimeOffRequestKindSick:
 		return true
 	case RequestTimeOffRequestKindVacation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ShipmentMissingForFinal.
+const (
+	ChargesComplete ShipmentMissingForFinal = "charges-complete"
+	SettlementRate  ShipmentMissingForFinal = "settlement-rate"
+)
+
+// Valid indicates whether the value is a known member of the ShipmentMissingForFinal enum.
+func (e ShipmentMissingForFinal) Valid() bool {
+	switch e {
+	case ChargesComplete:
+		return true
+	case SettlementRate:
 		return true
 	default:
 		return false
@@ -279,6 +429,25 @@ func (e TimeOffStatus) Valid() bool {
 	}
 }
 
+// AddShipmentChargeRequest A charge to add (UC-CA-12). Amounts are positive; a supplier credit is stored as negative.
+type AddShipmentChargeRequest struct {
+	// Amount Examples: 650.00
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency   CurrencyCode `json:"currency"`
+	InvoiceRef *string      `json:"invoiceRef,omitempty"`
+
+	// LineId Charge only this line. Required for duty (RULE-CA-08) and supplier credits (RULE-CA-17).
+	LineId *string `json:"lineId,omitempty"`
+
+	// Type Kind of shipment charge. A supplier credit is negative and always line-specific.
+	Type ChargeType `json:"type"`
+}
+
+// AllocationMethod How shared charges are split across a shipment's lines (RULE-CA-06).
+type AllocationMethod string
+
 // AuditAction What kind of change was recorded.
 //
 // Examples: member.invited
@@ -321,6 +490,9 @@ type ChangeRoleRequest struct {
 	Role MemberRole `json:"role"`
 }
 
+// ChargeType Kind of shipment charge. A supplier credit is negative and always line-specific.
+type ChargeType string
+
 // ClockStatus What the Time Clock screen shows (UC-HR-01 step 2, UC-HR-02 step 2).
 type ClockStatus struct {
 	ClockedIn bool `json:"clockedIn"`
@@ -351,6 +523,37 @@ type ClockStatus struct {
 	Shift *Shift `json:"shift,omitempty"`
 }
 
+// CompleteShipmentCostsRequest Marks charges complete. Foreign-currency orders must also give the settlement (RULE-CA-11).
+type CompleteShipmentCostsRequest struct {
+	Settlement *Settlement `json:"settlement,omitempty"`
+}
+
+// CostingStatus Provisional until settled and complete, then final (RULE-CA-10, RULE-CA-11).
+type CostingStatus string
+
+// CreatePurchaseOrderRequest A new purchase order (UC-CA-11). Drafts may leave out lines and the delivery date.
+type CreatePurchaseOrderRequest struct {
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency         CurrencyCode        `json:"currency"`
+	ExpectedDelivery *openapi_types.Date `json:"expectedDelivery,omitempty"`
+	Lines            []struct {
+		ItemId   string `json:"itemId"`
+		Quantity int    `json:"quantity"`
+
+		// UnitPrice A money amount as a decimal string with exactly two decimals. Money never travels as a
+		// float (Financial accuracy NFR). Negative only for supplier credits.
+		//
+		//
+		// Examples: 3200.00
+		UnitPrice Money `json:"unitPrice"`
+	} `json:"lines"`
+	Status     CreatePurchaseOrderRequestStatus `json:"status"`
+	SupplierId string                           `json:"supplierId"`
+}
+
+// CreatePurchaseOrderRequestStatus defines model for CreatePurchaseOrderRequest.Status.
+type CreatePurchaseOrderRequestStatus string
+
 // CreateShiftRequest A new draft shift for one employee.
 type CreateShiftRequest struct {
 	EndsAt time.Time `json:"endsAt"`
@@ -368,6 +571,16 @@ type CreateShiftRequest struct {
 	Station string `json:"station"`
 }
 
+// CreateSupplierRequest defines model for CreateSupplierRequest.
+type CreateSupplierRequest struct {
+	Country *string `json:"country,omitempty"`
+
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency     CurrencyCode `json:"currency"`
+	Name         string       `json:"name"`
+	PaymentTerms string       `json:"paymentTerms"`
+}
+
 // CreateTodoRequest defines model for CreateTodoRequest.
 type CreateTodoRequest struct {
 	// Title What needs doing.
@@ -375,6 +588,26 @@ type CreateTodoRequest struct {
 	// Examples: Ship it
 	Title string `json:"title"`
 }
+
+// CurrencyCode ISO 4217 code. CAD is the home currency (RULE-CA-01).
+type CurrencyCode string
+
+// ExchangeRate The latest recorded rate for a currency, used as the provisional rate on new orders.
+type ExchangeRate struct {
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency CurrencyCode       `json:"currency"`
+	Date     openapi_types.Date `json:"date"`
+
+	// Rate CAD per one unit of a foreign currency, as a decimal string with four decimals.
+	//
+	// Examples: 1.3720
+	Rate ExchangeRateValue `json:"rate"`
+}
+
+// ExchangeRateValue CAD per one unit of a foreign currency, as a decimal string with four decimals.
+//
+// Examples: 1.3720
+type ExchangeRateValue = string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -387,6 +620,14 @@ type FieldError struct {
 	//
 	// Examples: must be at least 1 character
 	Message string `json:"message"`
+}
+
+// GoodsReceipt What arrived (UC-CA-13), recorded on the mobile app.
+type GoodsReceipt struct {
+	Discrepancy *string       `json:"discrepancy,omitempty"`
+	Lines       []ReceiptLine `json:"lines"`
+	ReceivedAt  time.Time     `json:"receivedAt"`
+	ReceivedBy  string        `json:"receivedBy"`
 }
 
 // Health defines model for Health.
@@ -472,6 +713,63 @@ type InviteMemberRequest struct {
 	Role MemberRole `json:"role"`
 }
 
+// Item defines model for Item.
+type Item struct {
+	// Code Examples: RM-1001
+	Code string `json:"code"`
+
+	// Id Examples: ITM-YAM
+	Id string `json:"id"`
+
+	// Name Examples: Yam flour
+	Name string `json:"name"`
+
+	// Unit Examples: 25 kg bag
+	Unit string `json:"unit"`
+
+	// WeightKg Shipping weight of one unit, the basis for allocation by weight.
+	//
+	// Examples: 25
+	WeightKg float32 `json:"weightKg"`
+}
+
+// LandedCost Landed cost under both allocation methods, so the screen can compare them (UC-CA-12 6a).
+type LandedCost struct {
+	Value  []LandedCostLine `json:"value"`
+	Weight []LandedCostLine `json:"weight"`
+}
+
+// LandedCostLine One line's landed cost (RULE-CA-05), calculated by the API (UC-CA-15).
+type LandedCostLine struct {
+	// Charges CAD allocated to this line, keyed by charge id. Every charge on the shipment appears.
+	Charges map[string]Money `json:"charges"`
+	LineId  string           `json:"lineId"`
+
+	// PerOrderedUnit Total divided by the quantity shipped, four decimals.
+	//
+	// Examples: 31.5717
+	PerOrderedUnit string `json:"perOrderedUnit"`
+
+	// PerUsableUnit Total divided by units received in usable condition, four decimals; absent until goods are received.
+	//
+	// Examples: 32.0524
+	PerUsableUnit *string `json:"perUsableUnit,omitempty"`
+
+	// PurchaseValueCad A money amount as a decimal string with exactly two decimals. Money never travels as a
+	// float (Financial accuracy NFR). Negative only for supplier credits.
+	//
+	//
+	// Examples: 3200.00
+	PurchaseValueCad Money `json:"purchaseValueCad"`
+
+	// Total A money amount as a decimal string with exactly two decimals. Money never travels as a
+	// float (Financial accuracy NFR). Negative only for supplier credits.
+	//
+	//
+	// Examples: 3200.00
+	Total Money `json:"total"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// Email Sign-in email, unique within the company.
@@ -520,6 +818,12 @@ type MemberRole string
 //
 // Examples: Pending
 type MemberStatus string
+
+// Money A money amount as a decimal string with exactly two decimals. Money never travels as a
+// float (Financial accuracy NFR). Negative only for supplier credits.
+//
+// Examples: 3200.00
+type Money = string
 
 // PayPeriod A pay period, from startsAt (inclusive) to endsAt (exclusive).
 type PayPeriod struct {
@@ -603,6 +907,71 @@ type PublishShiftsResult struct {
 	Published int `json:"published"`
 }
 
+// PurchaseOrder defines model for PurchaseOrder.
+type PurchaseOrder struct {
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency         CurrencyCode        `json:"currency"`
+	ExpectedDelivery *openapi_types.Date `json:"expectedDelivery,omitempty"`
+
+	// Id Examples: po-1042
+	Id    string              `json:"id"`
+	Lines []PurchaseOrderLine `json:"lines"`
+
+	// Number Examples: PO-1042
+	Number    string             `json:"number"`
+	OrderDate openapi_types.Date `json:"orderDate"`
+
+	// ProvisionalRate CAD per unit of currency on the order date (RULE-CA-10); absent for CAD orders.
+	//
+	// Examples: 1.3720
+	ProvisionalRate *ExchangeRateValue  `json:"provisionalRate,omitempty"`
+	Status          PurchaseOrderStatus `json:"status"`
+	SupplierId      string              `json:"supplierId"`
+}
+
+// PurchaseOrderLine defines model for PurchaseOrderLine.
+type PurchaseOrderLine struct {
+	// Id Examples: POL-1
+	Id string `json:"id"`
+
+	// ItemId Examples: ITM-YAM
+	ItemId string `json:"itemId"`
+
+	// Quantity Examples: 400
+	Quantity int `json:"quantity"`
+
+	// UnitPrice A money amount as a decimal string with exactly two decimals. Money never travels as a
+	// float (Financial accuracy NFR). Negative only for supplier credits.
+	//
+	//
+	// Examples: 3200.00
+	UnitPrice Money `json:"unitPrice"`
+}
+
+// PurchaseOrderStatus defines model for PurchaseOrderStatus.
+type PurchaseOrderStatus string
+
+// ReceiptLine defines model for ReceiptLine.
+type ReceiptLine struct {
+	Damaged        int     `json:"damaged"`
+	Reason         *string `json:"reason,omitempty"`
+	Received       int     `json:"received"`
+	Rejected       int     `json:"rejected"`
+	ShipmentLineId string  `json:"shipmentLineId"`
+}
+
+// RecoverableTax GST/HST paid on import. Shown, but never part of landed cost (RULE-CA-09).
+type RecoverableTax struct {
+	// Amount A money amount as a decimal string with exactly two decimals. Money never travels as a
+	// float (Financial accuracy NFR). Negative only for supplier credits.
+	//
+	//
+	// Examples: 3200.00
+	Amount Money  `json:"amount"`
+	Id     string `json:"id"`
+	Label  string `json:"label"`
+}
+
 // RequestTimeCorrectionRequest Give timeEntryId to fix a punch, or shiftId to add a punch for a shift that has none.
 type RequestTimeCorrectionRequest struct {
 	// AcknowledgeAdjustment Required for a closed pay period; the employee accepts an adjustment in the current one.
@@ -635,6 +1004,22 @@ type Schedule struct {
 	Shifts  []Shift   `json:"shifts"`
 	TimeOff []TimeOff `json:"timeOff"`
 	To      time.Time `json:"to"`
+}
+
+// SetAllocationMethodRequest defines model for SetAllocationMethodRequest.
+type SetAllocationMethodRequest struct {
+	// Method How shared charges are split across a shipment's lines (RULE-CA-06).
+	Method AllocationMethod `json:"method"`
+}
+
+// Settlement defines model for Settlement.
+type Settlement struct {
+	Date openapi_types.Date `json:"date"`
+
+	// Rate CAD per one unit of a foreign currency, as a decimal string with four decimals.
+	//
+	// Examples: 1.3720
+	Rate ExchangeRateValue `json:"rate"`
 }
 
 // Shift One scheduled shift for one employee (UC-HR-03).
@@ -675,6 +1060,94 @@ type Shift struct {
 	//
 	// Examples: team-line-1
 	TeamId *string `json:"teamId,omitempty"`
+}
+
+// Shipment defines model for Shipment.
+type Shipment struct {
+	// AllocationMethod How shared charges are split across a shipment's lines (RULE-CA-06).
+	AllocationMethod AllocationMethod `json:"allocationMethod"`
+	Carrier          string           `json:"carrier"`
+	Charges          []ShipmentCharge `json:"charges"`
+	ChargesComplete  bool             `json:"chargesComplete"`
+
+	// CostingStatus Provisional until settled and complete, then final (RULE-CA-10, RULE-CA-11).
+	CostingStatus   CostingStatus      `json:"costingStatus"`
+	ExpectedArrival openapi_types.Date `json:"expectedArrival"`
+
+	// Id Examples: shp-0007
+	Id string `json:"id"`
+
+	// LandedCost Landed cost under both allocation methods, so the screen can compare them (UC-CA-12 6a).
+	LandedCost LandedCost     `json:"landedCost"`
+	Lines      []ShipmentLine `json:"lines"`
+
+	// MissingForFinal What still keeps the cost provisional (RULE-CA-11). Empty when final.
+	MissingForFinal []ShipmentMissingForFinal `json:"missingForFinal"`
+	PurchaseOrderId string                    `json:"purchaseOrderId"`
+
+	// Receipt What arrived (UC-CA-13), recorded on the mobile app.
+	Receipt        *GoodsReceipt    `json:"receipt,omitempty"`
+	RecoverableTax []RecoverableTax `json:"recoverableTax"`
+	Reference      string           `json:"reference"`
+	Settlement     *Settlement      `json:"settlement,omitempty"`
+}
+
+// ShipmentMissingForFinal defines model for Shipment.MissingForFinal.
+type ShipmentMissingForFinal string
+
+// ShipmentCharge defines model for ShipmentCharge.
+type ShipmentCharge struct {
+	// Amount A money amount as a decimal string with exactly two decimals. Money never travels as a
+	// float (Financial accuracy NFR). Negative only for supplier credits.
+	//
+	//
+	// Examples: 3200.00
+	Amount Money `json:"amount"`
+
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency CurrencyCode `json:"currency"`
+
+	// Id Examples: C1
+	Id string `json:"id"`
+
+	// InvoiceRef Examples: FWD-88231
+	InvoiceRef string `json:"invoiceRef"`
+
+	// LineId The shipment line this charge belongs to; absent when it is shared across lines.
+	LineId *string `json:"lineId,omitempty"`
+
+	// Type Kind of shipment charge. A supplier credit is negative and always line-specific.
+	Type ChargeType `json:"type"`
+}
+
+// ShipmentLine defines model for ShipmentLine.
+type ShipmentLine struct {
+	// Id Examples: L1
+	Id string `json:"id"`
+
+	// PurchaseOrderLineId Examples: POL-1
+	PurchaseOrderLineId string `json:"purchaseOrderLineId"`
+
+	// QuantityShipped Examples: 400
+	QuantityShipped int `json:"quantityShipped"`
+}
+
+// Supplier defines model for Supplier.
+type Supplier struct {
+	// Country Examples: Nigeria
+	Country string `json:"country"`
+
+	// Currency ISO 4217 code. CAD is the home currency (RULE-CA-01).
+	Currency CurrencyCode `json:"currency"`
+
+	// Id Examples: SUP-01
+	Id string `json:"id"`
+
+	// Name Examples: Lagos Agro Exports Ltd
+	Name string `json:"name"`
+
+	// PaymentTerms Examples: Net 30
+	PaymentTerms string `json:"paymentTerms"`
 }
 
 // TimeCorrection A request to fix a punch or add a missing one (UC-HR-04).
@@ -859,8 +1332,14 @@ type CorrectionId = string
 // MemberId defines model for MemberId.
 type MemberId = string
 
+// PurchaseOrderId defines model for PurchaseOrderId.
+type PurchaseOrderId = string
+
 // ShiftId defines model for ShiftId.
 type ShiftId = string
+
+// ShipmentId defines model for ShipmentId.
+type ShipmentId = string
 
 // TimeOffId defines model for TimeOffId.
 type TimeOffId = string
@@ -890,6 +1369,12 @@ type ValidationFailed = Problem
 type ListAuditEntriesParams struct {
 	// Limit Most entries to return.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListShipmentsParams defines parameters for ListShipments.
+type ListShipmentsParams struct {
+	// PurchaseOrderId Only shipments for this purchase order.
+	PurchaseOrderId *string `form:"purchaseOrderId,omitempty" json:"purchaseOrderId,omitempty"`
 }
 
 // ListHrEmployeesParams defines parameters for ListHrEmployees.
@@ -958,6 +1443,21 @@ type GetTimecardParams struct {
 	MemberId *string `form:"memberId,omitempty" json:"memberId,omitempty"`
 }
 
+// CreatePurchaseOrderJSONRequestBody defines body for CreatePurchaseOrder for application/json ContentType.
+type CreatePurchaseOrderJSONRequestBody = CreatePurchaseOrderRequest
+
+// SetAllocationMethodJSONRequestBody defines body for SetAllocationMethod for application/json ContentType.
+type SetAllocationMethodJSONRequestBody = SetAllocationMethodRequest
+
+// AddShipmentChargeJSONRequestBody defines body for AddShipmentCharge for application/json ContentType.
+type AddShipmentChargeJSONRequestBody = AddShipmentChargeRequest
+
+// CompleteShipmentCostsJSONRequestBody defines body for CompleteShipmentCosts for application/json ContentType.
+type CompleteShipmentCostsJSONRequestBody = CompleteShipmentCostsRequest
+
+// CreateCostSupplierJSONRequestBody defines body for CreateCostSupplier for application/json ContentType.
+type CreateCostSupplierJSONRequestBody = CreateSupplierRequest
+
 // CreateShiftJSONRequestBody defines body for CreateShift for application/json ContentType.
 type CreateShiftJSONRequestBody = CreateShiftRequest
 
@@ -996,6 +1496,42 @@ type ServerInterface interface {
 	// GetSession Get the signed-in member
 	// (GET /auth/session)
 	GetSession(w http.ResponseWriter, r *http.Request)
+	// ListExchangeRates Latest exchange rates
+	// (GET /cost/exchange-rates)
+	ListExchangeRates(w http.ResponseWriter, r *http.Request)
+	// ListCostItems List purchasable items
+	// (GET /cost/items)
+	ListCostItems(w http.ResponseWriter, r *http.Request)
+	// ListPurchaseOrders List purchase orders
+	// (GET /cost/purchase-orders)
+	ListPurchaseOrders(w http.ResponseWriter, r *http.Request)
+	// CreatePurchaseOrder Record a purchase order
+	// (POST /cost/purchase-orders)
+	CreatePurchaseOrder(w http.ResponseWriter, r *http.Request)
+	// GetPurchaseOrder Get a purchase order
+	// (GET /cost/purchase-orders/{purchaseOrderId})
+	GetPurchaseOrder(w http.ResponseWriter, r *http.Request, purchaseOrderId PurchaseOrderId)
+	// ListShipments List shipments
+	// (GET /cost/shipments)
+	ListShipments(w http.ResponseWriter, r *http.Request, params ListShipmentsParams)
+	// GetShipment Get a shipment with its landed cost
+	// (GET /cost/shipments/{shipmentId})
+	GetShipment(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId)
+	// SetAllocationMethod Change the allocation method
+	// (PUT /cost/shipments/{shipmentId}/allocation-method)
+	SetAllocationMethod(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId)
+	// AddShipmentCharge Add a shipment charge
+	// (POST /cost/shipments/{shipmentId}/charges)
+	AddShipmentCharge(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId)
+	// CompleteShipmentCosts Mark shipment charges complete
+	// (POST /cost/shipments/{shipmentId}/complete)
+	CompleteShipmentCosts(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId)
+	// ListCostSuppliers List suppliers
+	// (GET /cost/suppliers)
+	ListCostSuppliers(w http.ResponseWriter, r *http.Request)
+	// CreateCostSupplier Add a supplier
+	// (POST /cost/suppliers)
+	CreateCostSupplier(w http.ResponseWriter, r *http.Request)
 	// GetHealth Health check
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -1147,6 +1683,253 @@ func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExchangeRates operation middleware
+func (siw *ServerInterfaceWrapper) ListExchangeRates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExchangeRates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCostItems operation middleware
+func (siw *ServerInterfaceWrapper) ListCostItems(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCostItems(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPurchaseOrders operation middleware
+func (siw *ServerInterfaceWrapper) ListPurchaseOrders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPurchaseOrders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePurchaseOrder operation middleware
+func (siw *ServerInterfaceWrapper) CreatePurchaseOrder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePurchaseOrder(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPurchaseOrder operation middleware
+func (siw *ServerInterfaceWrapper) GetPurchaseOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "purchaseOrderId" -------------
+	var purchaseOrderId PurchaseOrderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "purchaseOrderId", r.PathValue("purchaseOrderId"), &purchaseOrderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purchaseOrderId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPurchaseOrder(w, r, purchaseOrderId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListShipments operation middleware
+func (siw *ServerInterfaceWrapper) ListShipments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListShipmentsParams
+
+	// ------------- Optional query parameter "purchaseOrderId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "purchaseOrderId", r.URL.Query(), &params.PurchaseOrderId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purchaseOrderId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purchaseOrderId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListShipments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetShipment operation middleware
+func (siw *ServerInterfaceWrapper) GetShipment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shipmentId" -------------
+	var shipmentId ShipmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shipmentId", r.PathValue("shipmentId"), &shipmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shipmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetShipment(w, r, shipmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAllocationMethod operation middleware
+func (siw *ServerInterfaceWrapper) SetAllocationMethod(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shipmentId" -------------
+	var shipmentId ShipmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shipmentId", r.PathValue("shipmentId"), &shipmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shipmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAllocationMethod(w, r, shipmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddShipmentCharge operation middleware
+func (siw *ServerInterfaceWrapper) AddShipmentCharge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shipmentId" -------------
+	var shipmentId ShipmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shipmentId", r.PathValue("shipmentId"), &shipmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shipmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddShipmentCharge(w, r, shipmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteShipmentCosts operation middleware
+func (siw *ServerInterfaceWrapper) CompleteShipmentCosts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "shipmentId" -------------
+	var shipmentId ShipmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "shipmentId", r.PathValue("shipmentId"), &shipmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "shipmentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteShipmentCosts(w, r, shipmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCostSuppliers operation middleware
+func (siw *ServerInterfaceWrapper) ListCostSuppliers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCostSuppliers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCostSupplier operation middleware
+func (siw *ServerInterfaceWrapper) CreateCostSupplier(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCostSupplier(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2207,6 +2990,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-off/{timeOffId}/approve", wrapper.ApproveTimeOff)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/hr/time-off/{timeOffId}/reject", wrapper.RejectTimeOff)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/hr/employees", wrapper.ListHrEmployees)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/suppliers", wrapper.ListCostSuppliers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cost/suppliers", wrapper.CreateCostSupplier)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/items", wrapper.ListCostItems)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/exchange-rates", wrapper.ListExchangeRates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/purchase-orders", wrapper.ListPurchaseOrders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cost/purchase-orders", wrapper.CreatePurchaseOrder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/purchase-orders/{purchaseOrderId}", wrapper.GetPurchaseOrder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/shipments", wrapper.ListShipments)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cost/shipments/{shipmentId}", wrapper.GetShipment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cost/shipments/{shipmentId}/charges", wrapper.AddShipmentCharge)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/cost/shipments/{shipmentId}/allocation-method", wrapper.SetAllocationMethod)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/cost/shipments/{shipmentId}/complete", wrapper.CompleteShipmentCosts)
 
 	return m
 }
@@ -2353,6 +3148,1049 @@ type GetSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExchangeRatesRequestObject struct {
+}
+
+type ListExchangeRatesResponseObject interface {
+	VisitListExchangeRatesResponse(w http.ResponseWriter) error
+}
+
+type ListExchangeRates200JSONResponse []ExchangeRate
+
+func (response ListExchangeRates200JSONResponse) VisitListExchangeRatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExchangeRates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListExchangeRates401ApplicationProblemPlusJSONResponse) VisitListExchangeRatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExchangeRates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListExchangeRates403ApplicationProblemPlusJSONResponse) VisitListExchangeRatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListExchangeRatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListExchangeRatesdefaultApplicationProblemPlusJSONResponse) VisitListExchangeRatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostItemsRequestObject struct {
+}
+
+type ListCostItemsResponseObject interface {
+	VisitListCostItemsResponse(w http.ResponseWriter) error
+}
+
+type ListCostItems200JSONResponse []Item
+
+func (response ListCostItems200JSONResponse) VisitListCostItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostItems401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostItems401ApplicationProblemPlusJSONResponse) VisitListCostItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostItems403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostItems403ApplicationProblemPlusJSONResponse) VisitListCostItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostItemsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListCostItemsdefaultApplicationProblemPlusJSONResponse) VisitListCostItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseOrdersRequestObject struct {
+}
+
+type ListPurchaseOrdersResponseObject interface {
+	VisitListPurchaseOrdersResponse(w http.ResponseWriter) error
+}
+
+type ListPurchaseOrders200JSONResponse []PurchaseOrder
+
+func (response ListPurchaseOrders200JSONResponse) VisitListPurchaseOrdersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseOrders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPurchaseOrders401ApplicationProblemPlusJSONResponse) VisitListPurchaseOrdersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseOrders403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPurchaseOrders403ApplicationProblemPlusJSONResponse) VisitListPurchaseOrdersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseOrdersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPurchaseOrdersdefaultApplicationProblemPlusJSONResponse) VisitListPurchaseOrdersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseOrderRequestObject struct {
+	Body *CreatePurchaseOrderJSONRequestBody
+}
+
+type CreatePurchaseOrderResponseObject interface {
+	VisitCreatePurchaseOrderResponse(w http.ResponseWriter) error
+}
+
+type CreatePurchaseOrder201JSONResponse PurchaseOrder
+
+func (response CreatePurchaseOrder201JSONResponse) VisitCreatePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseOrder401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePurchaseOrder401ApplicationProblemPlusJSONResponse) VisitCreatePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseOrder403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePurchaseOrder403ApplicationProblemPlusJSONResponse) VisitCreatePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseOrder422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePurchaseOrder422ApplicationProblemPlusJSONResponse) VisitCreatePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseOrderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreatePurchaseOrderdefaultApplicationProblemPlusJSONResponse) VisitCreatePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseOrderRequestObject struct {
+	PurchaseOrderId PurchaseOrderId `json:"purchaseOrderId"`
+}
+
+type GetPurchaseOrderResponseObject interface {
+	VisitGetPurchaseOrderResponse(w http.ResponseWriter) error
+}
+
+type GetPurchaseOrder200JSONResponse PurchaseOrder
+
+func (response GetPurchaseOrder200JSONResponse) VisitGetPurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseOrder401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPurchaseOrder401ApplicationProblemPlusJSONResponse) VisitGetPurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseOrder403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPurchaseOrder403ApplicationProblemPlusJSONResponse) VisitGetPurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseOrder404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPurchaseOrder404ApplicationProblemPlusJSONResponse) VisitGetPurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseOrderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPurchaseOrderdefaultApplicationProblemPlusJSONResponse) VisitGetPurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListShipmentsRequestObject struct {
+	Params ListShipmentsParams
+}
+
+type ListShipmentsResponseObject interface {
+	VisitListShipmentsResponse(w http.ResponseWriter) error
+}
+
+type ListShipments200JSONResponse []Shipment
+
+func (response ListShipments200JSONResponse) VisitListShipmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListShipments401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListShipments401ApplicationProblemPlusJSONResponse) VisitListShipmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListShipments403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListShipments403ApplicationProblemPlusJSONResponse) VisitListShipmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListShipmentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListShipmentsdefaultApplicationProblemPlusJSONResponse) VisitListShipmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShipmentRequestObject struct {
+	ShipmentId ShipmentId `json:"shipmentId"`
+}
+
+type GetShipmentResponseObject interface {
+	VisitGetShipmentResponse(w http.ResponseWriter) error
+}
+
+type GetShipment200JSONResponse Shipment
+
+func (response GetShipment200JSONResponse) VisitGetShipmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShipment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetShipment401ApplicationProblemPlusJSONResponse) VisitGetShipmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShipment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetShipment403ApplicationProblemPlusJSONResponse) VisitGetShipmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShipment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetShipment404ApplicationProblemPlusJSONResponse) VisitGetShipmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetShipmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetShipmentdefaultApplicationProblemPlusJSONResponse) VisitGetShipmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAllocationMethodRequestObject struct {
+	ShipmentId ShipmentId `json:"shipmentId"`
+	Body       *SetAllocationMethodJSONRequestBody
+}
+
+type SetAllocationMethodResponseObject interface {
+	VisitSetAllocationMethodResponse(w http.ResponseWriter) error
+}
+
+type SetAllocationMethod200JSONResponse Shipment
+
+func (response SetAllocationMethod200JSONResponse) VisitSetAllocationMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAllocationMethod401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetAllocationMethod401ApplicationProblemPlusJSONResponse) VisitSetAllocationMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAllocationMethod403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetAllocationMethod403ApplicationProblemPlusJSONResponse) VisitSetAllocationMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAllocationMethod404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetAllocationMethod404ApplicationProblemPlusJSONResponse) VisitSetAllocationMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAllocationMethod409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetAllocationMethod409ApplicationProblemPlusJSONResponse) VisitSetAllocationMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAllocationMethoddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetAllocationMethoddefaultApplicationProblemPlusJSONResponse) VisitSetAllocationMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentChargeRequestObject struct {
+	ShipmentId ShipmentId `json:"shipmentId"`
+	Body       *AddShipmentChargeJSONRequestBody
+}
+
+type AddShipmentChargeResponseObject interface {
+	VisitAddShipmentChargeResponse(w http.ResponseWriter) error
+}
+
+type AddShipmentCharge201JSONResponse Shipment
+
+func (response AddShipmentCharge201JSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentCharge401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddShipmentCharge401ApplicationProblemPlusJSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentCharge403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddShipmentCharge403ApplicationProblemPlusJSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentCharge404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddShipmentCharge404ApplicationProblemPlusJSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentCharge409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AddShipmentCharge409ApplicationProblemPlusJSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentCharge422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response AddShipmentCharge422ApplicationProblemPlusJSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddShipmentChargedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddShipmentChargedefaultApplicationProblemPlusJSONResponse) VisitAddShipmentChargeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCostsRequestObject struct {
+	ShipmentId ShipmentId `json:"shipmentId"`
+	Body       *CompleteShipmentCostsJSONRequestBody
+}
+
+type CompleteShipmentCostsResponseObject interface {
+	VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error
+}
+
+type CompleteShipmentCosts200JSONResponse Shipment
+
+func (response CompleteShipmentCosts200JSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCosts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CompleteShipmentCosts401ApplicationProblemPlusJSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCosts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CompleteShipmentCosts403ApplicationProblemPlusJSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCosts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CompleteShipmentCosts404ApplicationProblemPlusJSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCosts409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CompleteShipmentCosts409ApplicationProblemPlusJSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCosts422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CompleteShipmentCosts422ApplicationProblemPlusJSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteShipmentCostsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CompleteShipmentCostsdefaultApplicationProblemPlusJSONResponse) VisitCompleteShipmentCostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostSuppliersRequestObject struct {
+}
+
+type ListCostSuppliersResponseObject interface {
+	VisitListCostSuppliersResponse(w http.ResponseWriter) error
+}
+
+type ListCostSuppliers200JSONResponse []Supplier
+
+func (response ListCostSuppliers200JSONResponse) VisitListCostSuppliersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostSuppliers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostSuppliers401ApplicationProblemPlusJSONResponse) VisitListCostSuppliersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostSuppliers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCostSuppliers403ApplicationProblemPlusJSONResponse) VisitListCostSuppliersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCostSuppliersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListCostSuppliersdefaultApplicationProblemPlusJSONResponse) VisitListCostSuppliersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostSupplierRequestObject struct {
+	Body *CreateCostSupplierJSONRequestBody
+}
+
+type CreateCostSupplierResponseObject interface {
+	VisitCreateCostSupplierResponse(w http.ResponseWriter) error
+}
+
+type CreateCostSupplier201JSONResponse Supplier
+
+func (response CreateCostSupplier201JSONResponse) VisitCreateCostSupplierResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostSupplier401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostSupplier401ApplicationProblemPlusJSONResponse) VisitCreateCostSupplierResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostSupplier403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostSupplier403ApplicationProblemPlusJSONResponse) VisitCreateCostSupplierResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostSupplier422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCostSupplier422ApplicationProblemPlusJSONResponse) VisitCreateCostSupplierResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCostSupplierdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateCostSupplierdefaultApplicationProblemPlusJSONResponse) VisitCreateCostSupplierResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5185,6 +7023,42 @@ type StrictServerInterface interface {
 	// GetSession Get the signed-in member
 	// (GET /auth/session)
 	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
+	// ListExchangeRates Latest exchange rates
+	// (GET /cost/exchange-rates)
+	ListExchangeRates(ctx context.Context, request ListExchangeRatesRequestObject) (ListExchangeRatesResponseObject, error)
+	// ListCostItems List purchasable items
+	// (GET /cost/items)
+	ListCostItems(ctx context.Context, request ListCostItemsRequestObject) (ListCostItemsResponseObject, error)
+	// ListPurchaseOrders List purchase orders
+	// (GET /cost/purchase-orders)
+	ListPurchaseOrders(ctx context.Context, request ListPurchaseOrdersRequestObject) (ListPurchaseOrdersResponseObject, error)
+	// CreatePurchaseOrder Record a purchase order
+	// (POST /cost/purchase-orders)
+	CreatePurchaseOrder(ctx context.Context, request CreatePurchaseOrderRequestObject) (CreatePurchaseOrderResponseObject, error)
+	// GetPurchaseOrder Get a purchase order
+	// (GET /cost/purchase-orders/{purchaseOrderId})
+	GetPurchaseOrder(ctx context.Context, request GetPurchaseOrderRequestObject) (GetPurchaseOrderResponseObject, error)
+	// ListShipments List shipments
+	// (GET /cost/shipments)
+	ListShipments(ctx context.Context, request ListShipmentsRequestObject) (ListShipmentsResponseObject, error)
+	// GetShipment Get a shipment with its landed cost
+	// (GET /cost/shipments/{shipmentId})
+	GetShipment(ctx context.Context, request GetShipmentRequestObject) (GetShipmentResponseObject, error)
+	// SetAllocationMethod Change the allocation method
+	// (PUT /cost/shipments/{shipmentId}/allocation-method)
+	SetAllocationMethod(ctx context.Context, request SetAllocationMethodRequestObject) (SetAllocationMethodResponseObject, error)
+	// AddShipmentCharge Add a shipment charge
+	// (POST /cost/shipments/{shipmentId}/charges)
+	AddShipmentCharge(ctx context.Context, request AddShipmentChargeRequestObject) (AddShipmentChargeResponseObject, error)
+	// CompleteShipmentCosts Mark shipment charges complete
+	// (POST /cost/shipments/{shipmentId}/complete)
+	CompleteShipmentCosts(ctx context.Context, request CompleteShipmentCostsRequestObject) (CompleteShipmentCostsResponseObject, error)
+	// ListCostSuppliers List suppliers
+	// (GET /cost/suppliers)
+	ListCostSuppliers(ctx context.Context, request ListCostSuppliersRequestObject) (ListCostSuppliersResponseObject, error)
+	// CreateCostSupplier Add a supplier
+	// (POST /cost/suppliers)
+	CreateCostSupplier(ctx context.Context, request CreateCostSupplierRequestObject) (CreateCostSupplierResponseObject, error)
 	// GetHealth Health check
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -5371,6 +7245,341 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSessionResponseObject); ok {
 		if err := validResponse.VisitGetSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListExchangeRates operation middleware
+func (sh *strictHandler) ListExchangeRates(w http.ResponseWriter, r *http.Request) {
+	var request ListExchangeRatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListExchangeRates(ctx, request.(ListExchangeRatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListExchangeRates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListExchangeRatesResponseObject); ok {
+		if err := validResponse.VisitListExchangeRatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCostItems operation middleware
+func (sh *strictHandler) ListCostItems(w http.ResponseWriter, r *http.Request) {
+	var request ListCostItemsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCostItems(ctx, request.(ListCostItemsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCostItems")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCostItemsResponseObject); ok {
+		if err := validResponse.VisitListCostItemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPurchaseOrders operation middleware
+func (sh *strictHandler) ListPurchaseOrders(w http.ResponseWriter, r *http.Request) {
+	var request ListPurchaseOrdersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPurchaseOrders(ctx, request.(ListPurchaseOrdersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPurchaseOrders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPurchaseOrdersResponseObject); ok {
+		if err := validResponse.VisitListPurchaseOrdersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePurchaseOrder operation middleware
+func (sh *strictHandler) CreatePurchaseOrder(w http.ResponseWriter, r *http.Request) {
+	var request CreatePurchaseOrderRequestObject
+
+	var body CreatePurchaseOrderJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreatePurchaseOrder(ctx, request.(CreatePurchaseOrderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePurchaseOrder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePurchaseOrderResponseObject); ok {
+		if err := validResponse.VisitCreatePurchaseOrderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPurchaseOrder operation middleware
+func (sh *strictHandler) GetPurchaseOrder(w http.ResponseWriter, r *http.Request, purchaseOrderId PurchaseOrderId) {
+	var request GetPurchaseOrderRequestObject
+
+	request.PurchaseOrderId = purchaseOrderId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPurchaseOrder(ctx, request.(GetPurchaseOrderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPurchaseOrder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPurchaseOrderResponseObject); ok {
+		if err := validResponse.VisitGetPurchaseOrderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListShipments operation middleware
+func (sh *strictHandler) ListShipments(w http.ResponseWriter, r *http.Request, params ListShipmentsParams) {
+	var request ListShipmentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListShipments(ctx, request.(ListShipmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListShipments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListShipmentsResponseObject); ok {
+		if err := validResponse.VisitListShipmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetShipment operation middleware
+func (sh *strictHandler) GetShipment(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId) {
+	var request GetShipmentRequestObject
+
+	request.ShipmentId = shipmentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetShipment(ctx, request.(GetShipmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetShipment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetShipmentResponseObject); ok {
+		if err := validResponse.VisitGetShipmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAllocationMethod operation middleware
+func (sh *strictHandler) SetAllocationMethod(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId) {
+	var request SetAllocationMethodRequestObject
+
+	request.ShipmentId = shipmentId
+
+	var body SetAllocationMethodJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetAllocationMethod(ctx, request.(SetAllocationMethodRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAllocationMethod")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAllocationMethodResponseObject); ok {
+		if err := validResponse.VisitSetAllocationMethodResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddShipmentCharge operation middleware
+func (sh *strictHandler) AddShipmentCharge(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId) {
+	var request AddShipmentChargeRequestObject
+
+	request.ShipmentId = shipmentId
+
+	var body AddShipmentChargeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddShipmentCharge(ctx, request.(AddShipmentChargeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddShipmentCharge")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddShipmentChargeResponseObject); ok {
+		if err := validResponse.VisitAddShipmentChargeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteShipmentCosts operation middleware
+func (sh *strictHandler) CompleteShipmentCosts(w http.ResponseWriter, r *http.Request, shipmentId ShipmentId) {
+	var request CompleteShipmentCostsRequestObject
+
+	request.ShipmentId = shipmentId
+
+	var body CompleteShipmentCostsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CompleteShipmentCosts(ctx, request.(CompleteShipmentCostsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteShipmentCosts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteShipmentCostsResponseObject); ok {
+		if err := validResponse.VisitCompleteShipmentCostsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCostSuppliers operation middleware
+func (sh *strictHandler) ListCostSuppliers(w http.ResponseWriter, r *http.Request) {
+	var request ListCostSuppliersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListCostSuppliers(ctx, request.(ListCostSuppliersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCostSuppliers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCostSuppliersResponseObject); ok {
+		if err := validResponse.VisitListCostSuppliersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCostSupplier operation middleware
+func (sh *strictHandler) CreateCostSupplier(w http.ResponseWriter, r *http.Request) {
+	var request CreateCostSupplierRequestObject
+
+	var body CreateCostSupplierJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateCostSupplier(ctx, request.(CreateCostSupplierRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCostSupplier")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCostSupplierResponseObject); ok {
+		if err := validResponse.VisitCreateCostSupplierResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6307,160 +8516,218 @@ func (sh *strictHandler) UpdateTodo(w http.ResponseWriter, r *http.Request, id T
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"/YTVEosnxuvBaOgn/v8HAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

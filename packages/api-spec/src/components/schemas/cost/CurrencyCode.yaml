@@ -1,0 +1,4 @@
+title: CurrencyCode
+type: string
+description: ISO 4217 code. CAD is the home currency (RULE-CA-01).
+enum: [CAD, USD]

@@ -1,0 +1,7 @@
+title: SetAllocationMethodRequest
+type: object
+additionalProperties: false
+required: [method]
+properties:
+  method:
+    $ref: AllocationMethod.yaml

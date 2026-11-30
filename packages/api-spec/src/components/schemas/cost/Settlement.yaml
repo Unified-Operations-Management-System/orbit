@@ -1,0 +1,9 @@
+title: Settlement
+type: object
+required: [date, rate]
+properties:
+  date:
+    type: string
+    format: date
+  rate:
+    $ref: ExchangeRateValue.yaml
