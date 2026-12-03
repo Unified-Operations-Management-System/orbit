@@ -77,3 +77,15 @@ export function formatDays(start: Date | string, endExclusive: Date | string): s
   const last = new Date(toDate(endExclusive).getTime() - 1);
   return sameDay(start, last) ? formatDay(start) : `${formatDay(start)} – ${formatDay(last)}`;
 }
+
+/** "08:00" → minutes after midnight; "24:00" is the end of the day. */
+export const clockMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** Minutes after midnight → "08:00" for the API. */
+export const clockText = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** Minutes after midnight → "8:00 AM" (1440 is midnight at the end of the day). */
+export const formatMinutes = (min: number) => formatTime(new Date(2000, 0, 1, Math.floor((min % 1440) / 60), min % 60));

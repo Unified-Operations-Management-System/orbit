@@ -20,6 +20,11 @@ export default function Approvals() {
   const reject = $api.useMutation("post", "/hr/time-off/{timeOffId}/reject", { onSuccess: refresh });
   const deciding = approve.isPending || reject.isPending;
   const decideError = approve.error ?? reject.error;
+  const swaps = $api.useQuery("get", "/hr/shift-swaps", { params: { query: { status: "Pending" } } });
+  const approveSwap = $api.useMutation("post", "/hr/shift-swaps/{swapId}/approve", { onSuccess: refresh });
+  const rejectSwap = $api.useMutation("post", "/hr/shift-swaps/{swapId}/reject", { onSuccess: refresh });
+  const swapping = approveSwap.isPending || rejectSwap.isPending;
+  const swapError = approveSwap.error ?? rejectSwap.error;
 
   return (
     <HrScreen eyebrow="HR" title="Approvals" backLabel="Home">
@@ -82,6 +87,43 @@ export default function Approvals() {
                 </View>
                 <View style={styles.flex}>
                   <Button title="Approve" disabled={deciding} onPress={() => approve.mutate({ params: { path: { timeOffId: t.id } } })} />
+                </View>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <T variant="h2" style={{ marginTop: 24 }}>
+        Shift swaps
+      </T>
+      {swapError ? <Alert tone="error" title="Not saved" message={problemMessage(swapError)} /> : null}
+      {swaps.isPending ? (
+        <T style={hrStyles.muted}>Loading…</T>
+      ) : swaps.isError ? (
+        <Alert tone="error" title="Couldn't load shift swaps" message={problemMessage(swaps.error)} />
+      ) : !swaps.data.length ? (
+        <EmptyState area="hr" title="No swaps to review" body="When someone asks a teammate to cover a shift, it shows up here." />
+      ) : (
+        <View style={hrStyles.rule}>
+          {swaps.data.map((w) => (
+            <View key={w.id} style={styles.item}>
+              <T style={styles.bold}>
+                {formatDay(w.shift.startsAt)} · {formatTime(w.shift.startsAt)} – {formatTime(w.shift.endsAt)}
+              </T>
+              <T>
+                {w.fromName} → {w.toName}
+              </T>
+              <T style={hrStyles.muted}>
+                {w.shift.station}
+                {w.note ? ` · ${w.note}` : ""}
+              </T>
+              <View style={styles.actions}>
+                <View style={styles.flex}>
+                  <Button variant="secondary" title="Reject" disabled={swapping} onPress={() => rejectSwap.mutate({ params: { path: { swapId: w.id } } })} />
+                </View>
+                <View style={styles.flex}>
+                  <Button title="Approve" disabled={swapping} onPress={() => approveSwap.mutate({ params: { path: { swapId: w.id } } })} />
                 </View>
               </View>
             </View>
