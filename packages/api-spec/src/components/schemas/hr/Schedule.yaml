@@ -1,7 +1,7 @@
 title: Schedule
 type: object
-description: Shifts and time off in a date range.
-required: [from, to, shifts, timeOff]
+description: Shifts and time off in a date range, plus availability for supervisors.
+required: [from, to, shifts, timeOff, availability]
 properties:
   from:
     type: string
@@ -17,3 +17,8 @@ properties:
     type: array
     items:
       $ref: TimeOff.yaml
+  availability:
+    type: array
+    description: For supervisors and HR, the weeks of people who limited when they can work. Empty for employees.
+    items:
+      $ref: Availability.yaml

@@ -406,6 +406,164 @@ export interface paths {
         patch: operations["updateShift"];
         trace?: never;
     };
+    "/hr/shifts/{shiftId}/swap-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who could take a shift
+         * @description The shift owner's active teammates, and for each whether they're free to take it and if
+         *     not, why. Employees can ask for their own published shifts only (SCRUM-15).
+         */
+        get: operations["listSwapCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shift swaps
+         * @description Swaps the caller may see, newest first: an employee's own, a supervisor's team, or the
+         *     whole company for the owner and HR administrators (SCRUM-15).
+         */
+        get: operations["listShiftSwaps"];
+        put?: never;
+        /**
+         * Ask to hand a shift to a teammate
+         * @description Only for the caller's own published shift that hasn't started. 422 if the teammate isn't
+         *     active on the same team or can't take it (another shift, approved time off, availability);
+         *     409 if the shift already has a pending swap; 404 for a shift that isn't the caller's.
+         */
+        post: operations["requestShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps/{swapId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a shift swap
+         * @description The employee cancels their own pending swap. 404 for someone else's, 409 if it is no longer pending.
+         */
+        post: operations["withdrawShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps/{swapId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a shift swap
+         * @description Moves the shift to the teammate, who sees it as picked up. A supervisor, HR administrator or the owner who isn't part of the swap decides (403 otherwise). 409 if no longer pending; 422 if the teammate can no longer take it.
+         */
+        post: operations["approveShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps/{swapId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a shift swap
+         * @description The shift stays with the employee. 403 for someone who is part of the swap or can't schedule; 409 if no longer pending.
+         */
+        post: operations["rejectShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get weekly availability
+         * @description The caller's own week, or with memberId someone they may see (a supervisor's team, anyone
+         *     for the owner and HR administrators). 404 outside the caller's scope (SCRUM-12).
+         */
+        get: operations["getAvailability"];
+        /**
+         * Set my weekly availability
+         * @description Replaces the caller's week. Supervisors can't schedule shifts outside it afterwards;
+         *     shifts already on the schedule stay. 422 for a missing day or bad hours.
+         */
+        put: operations["setAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/timecard": {
         parameters: {
             query?: never;
@@ -574,9 +732,32 @@ export interface paths {
         /**
          * Request time off
          * @description Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
-         *     invalid, already over, longer than 30 days, or overlap another pending or approved request.
+         *     invalid, already over, longer than 30 days, overlap another pending or approved request, or
+         *     ask for more days than are left this year (see /hr/time-off/balance).
          */
         post: operations["requestTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get leave balance
+         * @description Days allowed, used, pending and left of each kind of time off for a calendar year: the
+         *     caller's own, or with memberId someone they may see. Requests for more days than are
+         *     left are refused with 422 (SCRUM-20).
+         */
+        get: operations["getLeaveBalance"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1069,8 +1250,43 @@ export interface components {
             shiftsAffected?: number;
         };
         /**
+         * DayAvailability
+         * @description One day of an employee's week (SCRUM-12). Times are local to the company.
+         */
+        DayAvailability: {
+            /** @description 1 is Monday, 7 is Sunday. */
+            weekday: number;
+            available: boolean;
+            /**
+             * @description Earliest start, e.g. "08:00". "00:00" when there's no limit.
+             * @example 08:00
+             */
+            from: string;
+            /**
+             * @description Latest end, e.g. "16:00". "24:00" means midnight at the end of the day.
+             * @example 16:00
+             */
+            to: string;
+        };
+        /**
+         * Availability
+         * @description When an employee can work, Monday to Sunday. Days they never set are available all day.
+         */
+        Availability: {
+            /** @example m-3 */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            days: components["schemas"]["DayAvailability"][];
+            /**
+             * Format: date-time
+             * @description When the employee last changed it; missing if they never have.
+             */
+            updatedAt?: string;
+        };
+        /**
          * Schedule
-         * @description Shifts and time off in a date range.
+         * @description Shifts and time off in a date range, plus availability for supervisors.
          */
         Schedule: {
             /** Format: date-time */
@@ -1079,6 +1295,8 @@ export interface components {
             to: string;
             shifts: components["schemas"]["Shift"][];
             timeOff: components["schemas"]["TimeOff"][];
+            /** @description For supervisors and HR, the weeks of people who limited when they can work. Empty for employees. */
+            availability: components["schemas"]["Availability"][];
         };
         /**
          * CreateShiftRequest
@@ -1130,6 +1348,67 @@ export interface components {
             endsAt?: string;
             station?: string;
             notes?: string;
+        };
+        /**
+         * SwapCandidate
+         * @description A teammate who might take a shift.
+         */
+        SwapCandidate: {
+            memberId: string;
+            name: string;
+            free: boolean;
+            /**
+             * @description Why they can't take it, when free is false.
+             * @example Jordan Lee already has a shift Wed 6:30 AM – 2:30 PM
+             */
+            reason?: string;
+        };
+        /**
+         * SwapStatus
+         * @description Pending until a reviewer decides; the employee can withdraw a pending swap.
+         * @enum {string}
+         */
+        SwapStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        /**
+         * ShiftSwap
+         * @description A request to hand a shift to a teammate (SCRUM-15).
+         */
+        ShiftSwap: {
+            /** @example sw-1a2b3c4d5e6f */
+            id: string;
+            shift: components["schemas"]["Shift"];
+            /** @example m-3 */
+            fromMemberId: string;
+            /** @example Sam Patel */
+            fromName: string;
+            /** @example m-2 */
+            toMemberId: string;
+            /** @example Jordan Lee */
+            toName: string;
+            status: components["schemas"]["SwapStatus"];
+            note: string;
+            /** Format: date-time */
+            submittedAt: string;
+            reviewerId?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+        };
+        /**
+         * RequestSwapRequest
+         * @description Hand one of the caller's upcoming published shifts to a teammate.
+         */
+        RequestSwapRequest: {
+            shiftId: string;
+            toMemberId: string;
+            /** @description Why, for the supervisor. */
+            note?: string;
+        };
+        /**
+         * SetAvailabilityRequest
+         * @description The caller's whole week. Available days need at least an hour, on the quarter hour.
+         */
+        SetAvailabilityRequest: {
+            days: components["schemas"]["DayAvailability"][];
         };
         /**
          * HrEmployee
@@ -1264,6 +1543,32 @@ export interface components {
             /** @description Anything the supervisor should know. */
             note?: string;
         };
+        /**
+         * LeaveBalance
+         * @description One kind of time off for one calendar year (SCRUM-20).
+         */
+        LeaveBalance: {
+            /** @enum {string} */
+            kind: "Vacation" | "Sick" | "Personal";
+            /** @description Days per year. */
+            allowed: number;
+            /** @description Approved days. */
+            used: number;
+            /** @description Days asked for and not reviewed yet; they're held until then. */
+            pending: number;
+            remaining: number;
+        };
+        /**
+         * LeaveBalances
+         * @description A member's leave balance for one year.
+         */
+        LeaveBalances: {
+            /** @example m-3 */
+            memberId: string;
+            /** @example 2026 */
+            year: number;
+            balances: components["schemas"]["LeaveBalance"][];
+        };
         /** HrEmployeeList */
         HrEmployeeList: {
             payPeriod?: components["schemas"]["PayPeriod"];
@@ -1390,6 +1695,11 @@ export interface components {
          * @example sh-sam-w0-mon
          */
         ShiftId: string;
+        /**
+         * @description Shift swap ID.
+         * @example sw-1a2b3c4d5e6f
+         */
+        SwapId: string;
         /**
          * @description Time correction ID.
          * @example tc-sam-w-1-fri
@@ -2054,6 +2364,233 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    listSwapCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Teammates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapCandidate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listShiftSwaps: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SwapStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Swaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    requestShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending swap. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    withdrawShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: {
+                memberId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     getTimecard: {
         parameters: {
             query?: {
@@ -2309,6 +2846,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLeaveBalance: {
+        parameters: {
+            query?: {
+                memberId?: string;
+                /** @description Defaults to this year. */
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The balances. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveBalances"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

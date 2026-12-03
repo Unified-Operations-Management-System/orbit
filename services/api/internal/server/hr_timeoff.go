@@ -6,6 +6,7 @@ import (
 
 	hrapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/domain"
+	oam "github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oapi"
 )
 
@@ -127,4 +128,28 @@ func (s *Server) RejectTimeOff(ctx context.Context, req oapi.RejectTimeOffReques
 		return oapi.RejectTimeOff409ApplicationProblemPlusJSONResponse{ConflictApplicationProblemPlusJSONResponse: oapi.ConflictApplicationProblemPlusJSONResponse(pr)}, nil
 	}
 	return nil, err
+}
+
+// GetLeaveBalance returns days allowed, used, pending and left by kind (SCRUM-20).
+func (s *Server) GetLeaveBalance(ctx context.Context, req oapi.GetLeaveBalanceRequestObject) (oapi.GetLeaveBalanceResponseObject, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return oapi.GetLeaveBalance401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	}
+	year := 0
+	if req.Params.Year != nil {
+		year = *req.Params.Year
+	}
+	b, err := s.hr.LeaveBalance(ctx, p, oam.MemberID(deref(req.Params.MemberId)), year)
+	if err != nil {
+		if status, pr := classify(err); status == http.StatusNotFound {
+			return oapi.GetLeaveBalance404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: oapi.NotFoundApplicationProblemPlusJSONResponse(pr)}, nil
+		}
+		return nil, err
+	}
+	out := oapi.LeaveBalances{MemberId: string(b.MemberID), Year: b.Year, Balances: make([]oapi.LeaveBalance, len(b.Balances))}
+	for i, x := range b.Balances {
+		out.Balances[i] = oapi.LeaveBalance{Kind: oapi.LeaveBalanceKind(x.Kind), Allowed: x.Allowed, Used: x.Used, Pending: x.Pending, Remaining: x.Remaining}
+	}
+	return oapi.GetLeaveBalance200JSONResponse(out), nil
 }

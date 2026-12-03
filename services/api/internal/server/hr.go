@@ -26,6 +26,8 @@ func classify(err error) (int, oapi.Problem) {
 		clash   domain.ShiftOverlapError
 		leave   domain.TimeOffOverlapError
 		away    domain.OnTimeOffError
+		busy    domain.UnavailableError
+		short   domain.NotEnoughLeaveError
 	)
 	field := func(loc, msg string) oapi.Problem {
 		p := problem(http.StatusUnprocessableEntity, errors.New("validation failed"))
@@ -35,11 +37,12 @@ func classify(err error) (int, oapi.Problem) {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		return http.StatusNotFound, problem(http.StatusNotFound, err)
-	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrSelfApproval):
+	case errors.Is(err, domain.ErrForbidden), errors.Is(err, domain.ErrSelfApproval), errors.Is(err, domain.ErrSwapParty):
 		return http.StatusForbidden, problem(http.StatusForbidden, err)
 	case errors.As(err, &early), errors.Is(err, domain.ErrAlreadyClockedIn), errors.Is(err, domain.ErrNotClockedIn),
 		errors.Is(err, domain.ErrPeriodClosed), errors.Is(err, domain.ErrPendingExists), errors.Is(err, domain.ErrNotPending),
-		errors.Is(err, domain.ErrShiftStarted), errors.Is(err, domain.ErrShiftPublished), errors.Is(err, domain.ErrNotSchedulable):
+		errors.Is(err, domain.ErrShiftStarted), errors.Is(err, domain.ErrShiftPublished), errors.Is(err, domain.ErrNotSchedulable),
+		errors.Is(err, domain.ErrSwapPending):
 		return http.StatusConflict, problem(http.StatusConflict, err)
 	case errors.As(err, &ve):
 		return http.StatusUnprocessableEntity, field("body."+ve.Field, ve.Message)
@@ -51,6 +54,12 @@ func classify(err error) (int, oapi.Problem) {
 		return http.StatusUnprocessableEntity, field("body.startsAt", leave.Error())
 	case errors.As(err, &away):
 		return http.StatusUnprocessableEntity, field("body.startsAt", away.Error())
+	case errors.As(err, &busy):
+		return http.StatusUnprocessableEntity, field("body.startsAt", busy.Error())
+	case errors.As(err, &short):
+		return http.StatusUnprocessableEntity, field("body.endsAt", short.Error())
+	case errors.Is(err, domain.ErrSwapNotTeam):
+		return http.StatusUnprocessableEntity, field("body.toMemberId", err.Error())
 	case errors.Is(err, domain.ErrAdjustmentNotAcked):
 		return http.StatusUnprocessableEntity, field("body.acknowledgeAdjustment", err.Error())
 	}
@@ -129,7 +138,13 @@ func (s *Server) ListShifts(ctx context.Context, req oapi.ListShiftsRequestObjec
 		}
 		return nil, err
 	}
-	out := oapi.Schedule{From: sched.From, To: sched.To, Shifts: make([]oapi.Shift, len(sched.Shifts)), TimeOff: make([]oapi.TimeOff, len(sched.TimeOff))}
+	out := oapi.Schedule{
+		From: sched.From, To: sched.To, Shifts: make([]oapi.Shift, len(sched.Shifts)), TimeOff: make([]oapi.TimeOff, len(sched.TimeOff)),
+		Availability: make([]oapi.Availability, len(sched.Availability)),
+	}
+	for i, a := range sched.Availability {
+		out.Availability[i] = toAvailability(a)
+	}
 	for i, sh := range sched.Shifts {
 		out.Shifts[i] = toShift(sh)
 	}

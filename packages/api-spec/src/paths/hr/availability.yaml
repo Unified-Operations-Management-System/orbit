@@ -1,0 +1,56 @@
+get:
+  operationId: getAvailability
+  summary: Get weekly availability
+  description: |
+    The caller's own week, or with memberId someone they may see (a supervisor's team, anyone
+    for the owner and HR administrators). 404 outside the caller's scope (SCRUM-12).
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: memberId
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    "200":
+      description: The week.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/Availability.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+put:
+  operationId: setAvailability
+  summary: Set my weekly availability
+  description: |
+    Replaces the caller's week. Supervisors can't schedule shifts outside it afterwards;
+    shifts already on the schedule stay. 422 for a missing day or bad hours.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/hr/SetAvailabilityRequest.yaml
+  responses:
+    "200":
+      description: The saved week.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/Availability.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

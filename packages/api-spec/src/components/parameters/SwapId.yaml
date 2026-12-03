@@ -1,0 +1,9 @@
+name: swapId
+in: path
+required: true
+description: Shift swap ID.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+example: sw-1a2b3c4d5e6f

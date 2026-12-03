@@ -1,0 +1,21 @@
+title: Availability
+type: object
+description: When an employee can work, Monday to Sunday. Days they never set are available all day.
+required: [memberId, memberName, days]
+properties:
+  memberId:
+    type: string
+    examples: [m-3]
+  memberName:
+    type: string
+    examples: [Sam Patel]
+  days:
+    type: array
+    minItems: 7
+    maxItems: 7
+    items:
+      $ref: DayAvailability.yaml
+  updatedAt:
+    type: string
+    format: date-time
+    description: When the employee last changed it; missing if they never have.

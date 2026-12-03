@@ -61,6 +61,18 @@ paths:
     $ref: paths/hr/shifts-publish.yaml
   /hr/shifts/{shiftId}:
     $ref: paths/hr/shift.yaml
+  /hr/shifts/{shiftId}/swap-candidates:
+    $ref: paths/hr/shift-swap-candidates.yaml
+  /hr/shift-swaps:
+    $ref: paths/hr/shift-swaps.yaml
+  /hr/shift-swaps/{swapId}/withdraw:
+    $ref: paths/hr/shift-swap-withdraw.yaml
+  /hr/shift-swaps/{swapId}/approve:
+    $ref: paths/hr/shift-swap-approve.yaml
+  /hr/shift-swaps/{swapId}/reject:
+    $ref: paths/hr/shift-swap-reject.yaml
+  /hr/availability:
+    $ref: paths/hr/availability.yaml
   /hr/timecard:
     $ref: paths/hr/timecard.yaml
   /hr/pay-periods:
@@ -75,6 +87,8 @@ paths:
     $ref: paths/hr/time-correction-reject.yaml
   /hr/time-off:
     $ref: paths/hr/time-off.yaml
+  /hr/time-off/balance:
+    $ref: paths/hr/time-off-balance.yaml
   /hr/time-off/{timeOffId}/withdraw:
     $ref: paths/hr/time-off-withdraw.yaml
   /hr/time-off/{timeOffId}/approve:

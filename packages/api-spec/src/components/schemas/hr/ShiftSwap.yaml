@@ -1,0 +1,34 @@
+title: ShiftSwap
+type: object
+description: A request to hand a shift to a teammate (SCRUM-15).
+required: [id, shift, fromMemberId, fromName, toMemberId, toName, status, note, submittedAt]
+properties:
+  id:
+    type: string
+    examples: [sw-1a2b3c4d5e6f]
+  shift:
+    $ref: Shift.yaml
+  fromMemberId:
+    type: string
+    examples: [m-3]
+  fromName:
+    type: string
+    examples: [Sam Patel]
+  toMemberId:
+    type: string
+    examples: [m-2]
+  toName:
+    type: string
+    examples: [Jordan Lee]
+  status:
+    $ref: SwapStatus.yaml
+  note:
+    type: string
+  submittedAt:
+    type: string
+    format: date-time
+  reviewerId:
+    type: string
+  reviewedAt:
+    type: string
+    format: date-time
