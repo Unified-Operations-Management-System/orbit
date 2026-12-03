@@ -4,8 +4,8 @@ import { useState } from "react";
 import { Alert, Button, DateInput, Dialog, Select, Textarea } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
-import { problemMessage, timeOffKinds, type TimeOffKind } from "../api";
-import { formatDays } from "../format";
+import { problemMessage, timeOffKinds, type LeaveBalance, type TimeOffKind } from "../api";
+import { daysBetween, formatDays } from "../format";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 const today = () => {
@@ -21,7 +21,17 @@ const midnight = (day: string, plus = 0) => {
 
 // Ask for time off (SCRUM-16): whole days, first to last, with a kind and an optional note.
 // The API checks the dates and overlaps with earlier requests; the form shows its answer.
-export function TimeOffDialog({ onDone, onClose }: { onDone: (message: string) => void; onClose: () => void }) {
+export function TimeOffDialog({
+  balances,
+  year,
+  onDone,
+  onClose,
+}: {
+  balances: LeaveBalance[];
+  year?: number;
+  onDone: (message: string) => void;
+  onClose: () => void;
+}) {
   const { role } = useRole();
   const [first, setFirst] = useState("");
   const [last, setLast] = useState("");
@@ -33,6 +43,10 @@ export function TimeOffDialog({ onDone, onClose }: { onDone: (message: string) =
 
   const lastDay = last || first;
   const backwards = !!first && !!last && last < first;
+  const left = balances.find((b) => b.kind === kind);
+  // The API checks each year a request touches; here, warn only when it stays in this one.
+  const sameYear = !!first && Number(lastDay.slice(0, 4)) === year;
+  const asking = first && !backwards && sameYear ? daysBetween(midnight(first), midnight(lastDay, 1)) : 0;
 
   const send = async () => {
     setTried(true);
@@ -63,7 +77,16 @@ export function TimeOffDialog({ onDone, onClose }: { onDone: (message: string) =
             error={tried && backwards ? "Must be on or after the first day" : undefined}
           />
         </div>
-        <Select label="Kind" value={kind} onChange={(v) => setKind(v as TimeOffKind)} options={timeOffKinds.map((k) => ({ value: k, label: k }))} />
+        <Select
+          label="Kind"
+          value={kind}
+          onChange={(v) => setKind(v as TimeOffKind)}
+          options={timeOffKinds.map((k) => ({ value: k, label: k }))}
+          hint={left ? `${left.remaining} ${kind.toLowerCase()} day${left.remaining === 1 ? "" : "s"} left this year` : undefined}
+        />
+        {left && asking > left.remaining ? (
+          <Alert tone="warning" title={`That's ${asking} days and you have ${left.remaining} left. Ask HR about unpaid leave.`} />
+        ) : null}
         <Textarea label="Note (optional)" placeholder="e.g. Family wedding out of town" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         {error ? <Alert tone="error" title={error} /> : null}
       </div>

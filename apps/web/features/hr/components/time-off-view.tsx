@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, EmptyState, Panel, SearchInput, Select, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
-import { problemMessage, timeOffStatuses, type TimeOff, type TimeOffStatus } from "../api";
+import { problemMessage, timeOffStatuses, type LeaveBalance, type TimeOff, type TimeOffStatus } from "../api";
 import { daysBetween, formatDays, formatStamp } from "../format";
 import { CorrectionStatusLabel } from "./correction-status";
 import { TimeOffDialog } from "./time-off-dialog";
@@ -27,6 +27,8 @@ export function TimeOffView() {
   const [busyId, setBusyId] = useState<string>();
   const [asking, setAsking] = useState(false);
   const [reload, setReload] = useState(0);
+  const [balances, setBalances] = useState<LeaveBalance[]>([]);
+  const [year, setYear] = useState<number>();
 
   useEffect(() => {
     if (!role) return;
@@ -44,6 +46,21 @@ export function TimeOffView() {
       live = false;
     };
   }, [role, status, reload]);
+
+  // SCRUM-20: employees see what they have left this year; it changes as they ask.
+  useEffect(() => {
+    if (!role || canReview) return;
+    let live = true;
+    void browserApi.GET("/hr/time-off/balance", { headers: authHeaders(role) }).then(({ data }) => {
+      if (live && data) {
+        setBalances(data.balances);
+        setYear(data.year);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [role, canReview, reload]);
 
   // Newest first for employees; reviewers see what starts soonest at the top.
   const visible = useMemo(() => {
@@ -73,6 +90,7 @@ export function TimeOffView() {
     }
     setItems((all) => all.map((x) => (x.id === data.id ? { ...x, ...data } : x)));
     setActionError(undefined);
+    if (action === "withdraw") setReload((n) => n + 1); // the days go back into the balance
     const days = formatDays(t.startsAt, t.endsAt);
     setNotice(
       action === "withdraw"
@@ -110,6 +128,23 @@ export function TimeOffView() {
         </>
       }
     >
+      {balances.length ? (
+        <div className="mb-4 grid gap-3 md:grid-cols-3">
+          {balances.map((b) => (
+            <div key={b.kind} className="border border-line p-3">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted">
+                {b.kind} {year}
+              </p>
+              <p className="mt-1 text-2xl font-bold">
+                {b.remaining} <span className="text-base font-medium text-muted">of {b.allowed} days left</span>
+              </p>
+              <p className="text-sm text-muted">
+                {b.used} used{b.pending ? ` · ${b.pending} waiting for review` : ""}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {notice ? (
         <div className="mb-3">
           <Alert tone="success" title={notice} />
@@ -203,7 +238,7 @@ export function TimeOffView() {
         </table>
       )}
 
-      {asking ? <TimeOffDialog onDone={asked} onClose={() => setAsking(false)} /> : null}
+      {asking ? <TimeOffDialog balances={balances} year={year} onDone={asked} onClose={() => setAsking(false)} /> : null}
     </Panel>
   );
 }

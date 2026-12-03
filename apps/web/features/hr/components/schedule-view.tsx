@@ -5,7 +5,7 @@ import { Alert, Button, EmptyState, Panel, stickyHeadCell } from "@/components/u
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
 import { problemMessage, type HrEmployee, type Schedule, type Shift } from "../api";
-import { formatDay, formatTime } from "../format";
+import { formatClock, formatDay, formatTime, isoWeekday } from "../format";
 import { addDays, sameDay, startOfWeek } from "../week";
 import { ShiftDialog } from "./shift-dialog";
 
@@ -59,6 +59,13 @@ export function ScheduleView() {
   const shiftsOn = (memberId: string, day: Date) => shifts.filter((s) => s.memberId === memberId && sameDay(new Date(s.startsAt), day));
   const offOn = (memberId: string, day: Date) =>
     schedule?.timeOff.find((t) => t.memberId === memberId && new Date(t.startsAt) < addDays(day, 1) && new Date(t.endsAt) > day);
+
+  // SCRUM-12: days people can't work, or only some hours. Days nobody set are open all day.
+  const limitOn = (memberId: string, day: Date) => {
+    const d = schedule?.availability.find((a) => a.memberId === memberId)?.days.find((x) => x.weekday === isoWeekday(day));
+    if (!d || (d.available && d.from === "00:00" && d.to === "24:00")) return null;
+    return d.available ? `Only ${formatClock(d.from)} – ${formatClock(d.to)}` : "Not available";
+  };
 
   const goTo = (d: Date) => {
     setWeekStart(d);
@@ -137,10 +144,16 @@ export function ScheduleView() {
                 </td>
                 {days.map((d) => {
                   const off = offOn(p.id, d);
+                  const limit = limitOn(p.id, d);
                   const past = addDays(d, 1) <= today;
                   return (
                     <td key={d.toISOString()} className="py-2 pr-2">
                       <div className="flex flex-col gap-1.5">
+                        {limit ? (
+                          <div className={`px-2 py-0.5 text-xs font-bold uppercase tracking-[0.08em] text-muted ${limit === "Not available" ? "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-line)_6px_7px)]" : ""}`}>
+                            {limit}
+                          </div>
+                        ) : null}
                         {off ? (
                           // Pending requests show so nobody books over them, but don't block a shift yet.
                           <div
