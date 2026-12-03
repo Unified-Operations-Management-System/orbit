@@ -27,6 +27,7 @@ func (s *Store) Shifts() domain.ShiftRepository              { return shiftRepo{
 func (s *Store) TimeOff() domain.TimeOffRepository           { return timeOffRepo{s.db} }
 func (s *Store) Entries() domain.TimeEntryRepository         { return entryRepo{s.db} }
 func (s *Store) Availability() domain.AvailabilityRepository { return availabilityRepo{s.db} }
+func (s *Store) Swaps() domain.SwapRepository                { return swapRepo{s.db} }
 func (s *Store) Corrections() domain.CorrectionRepository    { return correctionRepo{s.db} }
 func (s *Store) Periods() domain.PayPeriodRepository         { return periodRepo{s.db} }
 func (s *Store) Settings() domain.SettingsRepository         { return settingsRepo{s.db} }
@@ -323,6 +324,107 @@ func (r timeOffRepo) Save(ctx context.Context, t domain.TimeOff) error {
 		strings.TrimSpace(t.Note), ts(t.SubmittedAt), nullStr(string(t.ReviewerID)), nullTS(t.ReviewedAt))
 	if err != nil {
 		return fmt.Errorf("save time off: %w", err)
+	}
+	return nil
+}
+
+// ---------- shift swaps ----------
+
+type swapRepo struct{ db *sql.DB }
+
+const swapSelect = `
+	SELECT w.id, w.org_id, w.shift_id, w.from_member_id, m.name, w.to_member_id, t.name, w.status, w.note,
+	       w.submitted_at, COALESCE(w.reviewer_id, ''), w.reviewed_at
+	FROM hr_shift_swaps w
+	JOIN members m ON m.id = w.from_member_id AND m.org_id = w.org_id
+	JOIN members t ON t.id = w.to_member_id AND t.org_id = w.org_id`
+
+// query reads swap rows, then their shifts (a handful per screen, so one lookup each).
+func (r swapRepo) query(ctx context.Context, q string, args ...any) ([]domain.Swap, error) {
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list swaps: %w", err)
+	}
+	var out []domain.Swap
+	for rows.Next() {
+		var (
+			w                                          domain.Swap
+			id, org, shift, from, to, status, reviewer string
+			submitted                                  string
+			reviewed                                   sql.NullString
+		)
+		if err := rows.Scan(&id, &org, &shift, &from, &w.FromName, &to, &w.ToName, &status, &w.Note, &submitted, &reviewer, &reviewed); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		w.ID, w.OrgID, w.Shift.ID = domain.SwapID(id), oam.OrgID(org), domain.ShiftID(shift)
+		w.FromID, w.ToID, w.ReviewerID, w.Status = oam.MemberID(from), oam.MemberID(to), oam.MemberID(reviewer), domain.SwapStatus(status)
+		if w.SubmittedAt, err = parseTS(submitted); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if reviewed.Valid {
+			at, err := parseTS(reviewed.String)
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			w.ReviewedAt = &at
+		}
+		out = append(out, w)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	shifts := shiftRepo(r)
+	for i := range out {
+		if out[i].Shift, err = shifts.Get(ctx, out[i].OrgID, out[i].Shift.ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (r swapRepo) List(ctx context.Context, f domain.SwapFilter) ([]domain.Swap, error) {
+	var w where
+	w.scope(f.Scope)
+	if f.MemberID != "" {
+		w.add("w.from_member_id = ?", string(f.MemberID))
+	}
+	if f.ShiftID != "" {
+		w.add("w.shift_id = ?", string(f.ShiftID))
+	}
+	if f.Status != "" {
+		w.add("w.status = ?", string(f.Status))
+	}
+	return r.query(ctx, swapSelect+` WHERE `+w.sql()+` ORDER BY w.submitted_at DESC`, w.args...)
+}
+
+func (r swapRepo) Get(ctx context.Context, org oam.OrgID, id domain.SwapID) (domain.Swap, error) {
+	out, err := r.query(ctx, swapSelect+` WHERE w.org_id = ? AND w.id = ?`, string(org), string(id))
+	if err != nil {
+		return domain.Swap{}, err
+	}
+	if len(out) == 0 {
+		return domain.Swap{}, domain.ErrNotFound
+	}
+	return out[0], nil
+}
+
+func (r swapRepo) Save(ctx context.Context, w domain.Swap) error {
+	_, err := db.Q(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO hr_shift_swaps (id, org_id, shift_id, from_member_id, to_member_id, status, note, submitted_at, reviewer_id, reviewed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			status = excluded.status, reviewer_id = excluded.reviewer_id, reviewed_at = excluded.reviewed_at`,
+		string(w.ID), string(w.OrgID), string(w.Shift.ID), string(w.FromID), string(w.ToID), string(w.Status),
+		strings.TrimSpace(w.Note), ts(w.SubmittedAt), nullStr(string(w.ReviewerID)), nullTS(w.ReviewedAt))
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: hr_shift_swaps.shift_id") {
+		return domain.ErrSwapPending
+	}
+	if err != nil {
+		return fmt.Errorf("save swap: %w", err)
 	}
 	return nil
 }
