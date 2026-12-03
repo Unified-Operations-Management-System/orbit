@@ -20,16 +20,17 @@ type Principal = oamapp.Principal
 
 // Deps are the Service's collaborators.
 type Deps struct {
-	Shifts      domain.ShiftRepository
-	TimeOff     domain.TimeOffRepository
-	Entries     domain.TimeEntryRepository
-	Corrections domain.CorrectionRepository
-	Periods     domain.PayPeriodRepository
-	Settings    domain.SettingsRepository
-	People      domain.People
-	Tx          oamapp.TxRunner
-	Clock       oamapp.Clock
-	NewID       func(prefix string) string
+	Shifts       domain.ShiftRepository
+	TimeOff      domain.TimeOffRepository
+	Availability domain.AvailabilityRepository
+	Entries      domain.TimeEntryRepository
+	Corrections  domain.CorrectionRepository
+	Periods      domain.PayPeriodRepository
+	Settings     domain.SettingsRepository
+	People       domain.People
+	Tx           oamapp.TxRunner
+	Clock        oamapp.Clock
+	NewID        func(prefix string) string
 }
 
 // Service implements the HR use cases.
@@ -76,11 +77,12 @@ type ScheduleQuery struct {
 	TeamID   oam.TeamID
 }
 
-// Schedule is shifts plus time off in a range.
+// Schedule is shifts plus time off in a range, and the availability of the people in it.
 type Schedule struct {
-	From, To time.Time
-	Shifts   []domain.Shift
-	TimeOff  []domain.TimeOff
+	From, To     time.Time
+	Shifts       []domain.Shift
+	TimeOff      []domain.TimeOff
+	Availability []domain.Availability // only people who set limits
 }
 
 // Schedule lists the shifts and time off the caller may see. Employees see published
@@ -110,7 +112,14 @@ func (s *Service) Schedule(ctx context.Context, p Principal, q ScheduleQuery) (S
 	if err != nil {
 		return Schedule{}, err
 	}
-	return Schedule{From: from, To: to, Shifts: shifts, TimeOff: off}, nil
+	// Supervisors plan around availability; employees already know their own.
+	var avail []domain.Availability
+	if domain.CanSchedule(p.Role) {
+		if avail, err = s.d.Availability.List(ctx, f.Scope, f.TeamID); err != nil {
+			return Schedule{}, err
+		}
+	}
+	return Schedule{From: from, To: to, Shifts: shifts, TimeOff: off, Availability: avail}, nil
 }
 
 // Shift returns one shift (UC-HR-03 step 4).

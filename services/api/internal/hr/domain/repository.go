@@ -82,6 +82,16 @@ type TimeOffRepository interface {
 	Save(ctx context.Context, t TimeOff) error
 }
 
+// AvailabilityRepository reads and writes hr_availability.
+type AvailabilityRepository interface {
+	// Get returns a member's week; days they haven't set are available all day.
+	Get(ctx context.Context, org oam.OrgID, member oam.MemberID) (Availability, error)
+	// List returns the weeks of everyone in scope (optionally one team) who set any limits.
+	List(ctx context.Context, s Scope, team oam.TeamID) ([]Availability, error)
+	// Save replaces the member's week.
+	Save(ctx context.Context, a Availability) error
+}
+
 // TimeEntryRepository reads and writes hr_time_entries.
 type TimeEntryRepository interface {
 	List(ctx context.Context, f EntryFilter) ([]TimeEntry, error)

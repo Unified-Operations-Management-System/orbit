@@ -116,3 +116,9 @@ SELECT 'tc-sam-w-1-fri', 'org-invex', 'm-3', 'te-sam-w-1-fri', 'sh-sam-w-1-fri',
        'Badge reader at the door was down, I started at 7:00.', 'Pending', 0, 'm-2',
        strftime('%Y-%m-%dT21:00:00Z', d, '-3 days')
 FROM (SELECT date('now', '-6 days', 'weekday 1') AS d);
+
+-- Sam's availability (SCRUM-12): not on Sundays, Saturdays only 8:00 AM - 4:00 PM.
+-- Every other day has no row, so he's available all day.
+INSERT INTO hr_availability (org_id, member_id, weekday, available, from_min, to_min, updated_at) VALUES
+    ('org-invex', 'm-3', 6, 1, 480, 960, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-10 days')),
+    ('org-invex', 'm-3', 7, 0, 0, 1440, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-10 days'));

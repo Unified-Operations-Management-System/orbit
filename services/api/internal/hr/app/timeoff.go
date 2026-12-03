@@ -129,9 +129,9 @@ func (s *Service) ReviewTimeOff(ctx context.Context, p Principal, id domain.Time
 }
 
 // checkTimeOff refuses a shift that falls in the employee's approved time off.
-func (s *Service) checkTimeOff(ctx context.Context, p Principal, sh domain.Shift, loc *time.Location) error {
+func (s *Service) checkTimeOff(ctx context.Context, sh domain.Shift, loc *time.Location) error {
 	off, err := s.d.TimeOff.List(ctx, domain.TimeOffFilter{
-		Scope: domain.Scope{OrgID: p.OrgID, Kind: oam.ScopeCompany}, MemberID: sh.MemberID, From: sh.StartsAt, To: sh.EndsAt,
+		Scope: domain.Scope{OrgID: sh.OrgID, Kind: oam.ScopeCompany}, MemberID: sh.MemberID, From: sh.StartsAt, To: sh.EndsAt,
 		Statuses: []domain.TimeOffStatus{domain.TimeOffApproved},
 	})
 	if err != nil {
