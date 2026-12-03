@@ -713,13 +713,16 @@ type settingsRepo struct{ db *sql.DB }
 func (r settingsRepo) Get(ctx context.Context, org oam.OrgID) (domain.Settings, error) {
 	s := domain.DefaultSettings()
 	var (
-		tz                 string
-		window             int
-		overtime, maxShift float64
+		tz                       string
+		window                   int
+		overtime, maxShift       float64
+		vacation, sick, personal int
 	)
-	err := db.Q(ctx, r.db).QueryRowContext(ctx,
-		`SELECT timezone, clock_in_window_min, overtime_weekly_hours, max_shift_hours FROM hr_settings WHERE org_id = ?`,
-		string(org)).Scan(&tz, &window, &overtime, &maxShift)
+	err := db.Q(ctx, r.db).QueryRowContext(ctx, `
+		SELECT timezone, clock_in_window_min, overtime_weekly_hours, max_shift_hours,
+		       vacation_days_per_year, sick_days_per_year, personal_days_per_year
+		FROM hr_settings WHERE org_id = ?`,
+		string(org)).Scan(&tz, &window, &overtime, &maxShift, &vacation, &sick, &personal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, nil
 	}
@@ -732,6 +735,7 @@ func (r settingsRepo) Get(ctx context.Context, org oam.OrgID) (domain.Settings, 
 	s.ClockInWindow = time.Duration(window) * time.Minute
 	s.OvertimeWeeklyHours = overtime
 	s.MaxShift = time.Duration(maxShift * float64(time.Hour))
+	s.LeaveDays = map[domain.TimeOffKind]int{domain.TimeOffVacation: vacation, domain.TimeOffSick: sick, domain.TimeOffPersonal: personal}
 	return s, nil
 }
 
