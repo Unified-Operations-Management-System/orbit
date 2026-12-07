@@ -119,6 +119,8 @@ paths:
     $ref: paths/cost/shipment-allocation-method.yaml
   /cost/shipments/{shipmentId}/complete:
     $ref: paths/cost/shipment-complete.yaml
+  /cost/analysis:
+    $ref: paths/cost/analysis.yaml
 
 components:
   securitySchemes:

@@ -1,0 +1,9 @@
+title: ChargeTotal
+type: object
+description: The CAD total of one charge type across the analysed shipments.
+required: [type, amount]
+properties:
+  type:
+    $ref: ChargeType.yaml
+  amount:
+    $ref: Money.yaml

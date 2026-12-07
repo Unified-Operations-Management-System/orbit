@@ -1,0 +1,27 @@
+title: ShipmentCostPoint
+type: object
+description: One shipment's landed cost per unit for an item and supplier, a point on its trend.
+required: [shipmentId, reference, expectedArrival, costingStatus, awaitingReceipt, units]
+properties:
+  shipmentId:
+    type: string
+    examples: [shp-0007]
+  reference:
+    type: string
+    examples: [MSKU 482913-7]
+  expectedArrival:
+    type: string
+    format: date
+  costingStatus:
+    $ref: CostingStatus.yaml
+  awaitingReceipt:
+    type: boolean
+    description: Goods are not received yet, so units are the quantity shipped (RULE-CA-15).
+  units:
+    type: integer
+    description: Usable units once received, otherwise units shipped.
+    examples: [394]
+  landedPerUnit:
+    type: string
+    description: Landed cost per unit, four decimals; absent when nothing usable arrived.
+    examples: ["32.0524"]

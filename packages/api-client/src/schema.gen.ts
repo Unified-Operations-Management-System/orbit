@@ -1113,6 +1113,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cost/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analyze landed cost
+         * @description UC-CA-61 Analyze Landed Cost. Totals the landed cost of every shipment (each under its own
+         *     allocation method) by charge type and by item and supplier, with the average landed cost
+         *     per unit (RULE-CA-19) and the uplift over the purchase price (RULE-CA-20). Items come
+         *     highest uplift first. Calculated on request (UC-CA-15). Requires the costs.view
+         *     permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["getCostAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2083,6 +2107,112 @@ export interface components {
          */
         CompleteShipmentCostsRequest: {
             settlement?: components["schemas"]["Settlement"];
+        };
+        /**
+         * ChargeTotal
+         * @description The CAD total of one charge type across the analysed shipments.
+         */
+        ChargeTotal: {
+            type: components["schemas"]["ChargeType"];
+            amount: components["schemas"]["Money"];
+        };
+        /**
+         * ShipmentCostPoint
+         * @description One shipment's landed cost per unit for an item and supplier, a point on its trend.
+         */
+        ShipmentCostPoint: {
+            /** @example shp-0007 */
+            shipmentId: string;
+            /** @example MSKU 482913-7 */
+            reference: string;
+            /** Format: date */
+            expectedArrival: string;
+            costingStatus: components["schemas"]["CostingStatus"];
+            /** @description Goods are not received yet, so units are the quantity shipped (RULE-CA-15). */
+            awaitingReceipt: boolean;
+            /**
+             * @description Usable units once received, otherwise units shipped.
+             * @example 394
+             */
+            units: number;
+            /**
+             * @description Landed cost per unit, four decimals; absent when nothing usable arrived.
+             * @example 32.0524
+             */
+            landedPerUnit?: string;
+        };
+        /**
+         * ItemLandedCost
+         * @description The landed cost of one item from one supplier across the analysed shipments.
+         */
+        ItemLandedCost: {
+            /** @example ITM-YAM */
+            itemId: string;
+            /** @example Yam flour */
+            itemName: string;
+            /** @example 25 kg bag */
+            unit: string;
+            /** @example SUP-01 */
+            supplierId: string;
+            /** @example Lagos Agro Exports Ltd */
+            supplierName: string;
+            /** @example 2 */
+            shipments: number;
+            /**
+             * @description Usable units once received, otherwise units shipped (RULE-CA-19).
+             * @example 694
+             */
+            units: number;
+            /** @example 700 */
+            quantityShipped: number;
+            purchaseValueCad: components["schemas"]["Money"];
+            landedCostCad: components["schemas"]["Money"];
+            /**
+             * @description Purchase value in CAD divided by the quantity shipped, four decimals.
+             * @example 25.5009
+             */
+            purchasePerUnit: string;
+            /**
+             * @description Landed cost divided by units, four decimals (RULE-CA-19); absent when nothing usable arrived.
+             * @example 32.1833
+             */
+            landedPerUnit?: string;
+            /**
+             * @description Landed per unit over purchase per unit, less one, as a percentage with one decimal (RULE-CA-20).
+             * @example 26.2
+             */
+            upliftPercent?: string;
+            /** @description At least one shipment of it has not been received yet. */
+            awaitingReceipt: boolean;
+            /** @description At least one shipment of it still has a provisional landed cost. */
+            provisional: boolean;
+            /** @description One point per shipment, oldest expected arrival first. */
+            history: components["schemas"]["ShipmentCostPoint"][];
+        };
+        /**
+         * CostAnalysis
+         * @description UC-CA-61 Analyze Landed Cost. Every amount is in CAD (RULE-CA-01). Purchase value plus the
+         *     charge totals is exactly the landed cost.
+         */
+        CostAnalysis: {
+            /** @description True when only final shipments were analysed (RULE-CA-21). */
+            finalOnly: boolean;
+            /**
+             * @description Shipments analysed.
+             * @example 3
+             */
+            shipments: number;
+            /**
+             * @description How many of them are still provisional.
+             * @example 2
+             */
+            provisionalIncluded: number;
+            purchaseValueCad: components["schemas"]["Money"];
+            /** @description Totals per charge type, in the order the shipment screens use; types with no charges are left out. */
+            charges: components["schemas"]["ChargeTotal"][];
+            landedCostCad: components["schemas"]["Money"];
+            /** @description One row per item and supplier, highest uplift first. */
+            items: components["schemas"]["ItemLandedCost"][];
         };
     };
     responses: {
@@ -3861,6 +3991,32 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCostAnalysis: {
+        parameters: {
+            query?: {
+                /** @description Only shipments whose landed cost is final (RULE-CA-21). Defaults to all shipments. */
+                finalOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostAnalysis"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };
