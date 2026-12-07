@@ -1,0 +1,15 @@
+title: SwapCandidate
+type: object
+description: A teammate who might take a shift.
+required: [memberId, name, free]
+properties:
+  memberId:
+    type: string
+  name:
+    type: string
+  free:
+    type: boolean
+  reason:
+    type: string
+    description: Why they can't take it, when free is false.
+    examples: [Jordan Lee already has a shift Wed 6:30 AM – 2:30 PM]

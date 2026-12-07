@@ -114,3 +114,55 @@ func TestTimeOffAndTheSchedule(t *testing.T) {
 		t.Fatalf("rejected leave on the schedule: %+v %v", sched.TimeOff, err)
 	}
 }
+
+// SCRUM-20: requests count against the yearly allowance; going over is refused.
+func TestLeaveBalance(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	f.at(1, 9, 0)
+	loc := torontoLoc(t)
+	// Three weeks out, moved past New Year if the request would cross it.
+	day := f.monday.AddDate(0, 0, 21).Add(5 * time.Hour)
+	if day.AddDate(0, 0, 6).In(loc).Year() != day.In(loc).Year() {
+		day = day.AddDate(0, 0, 14)
+	}
+	year := day.In(loc).Year()
+
+	before, err := f.svc.LeaveBalance(ctx, f.who["employee"], "", year)
+	if err != nil || len(before.Balances) != 3 || before.Balances[0].Allowed != 10 {
+		t.Fatalf("balance: %+v %v", before, err)
+	}
+	personal := before.Balances[2]
+	ask := func(days int) error {
+		_, err := f.svc.RequestTimeOff(ctx, f.who["employee"], app.TimeOffInput{StartsAt: day, EndsAt: day.AddDate(0, 0, days), Kind: domain.TimeOffPersonal})
+		return err
+	}
+	var short domain.NotEnoughLeaveError
+	if err := ask(personal.Remaining + 1); !errors.As(err, &short) || short.Asked != personal.Remaining+1 {
+		t.Fatalf("one day too many: want NotEnoughLeaveError, got %v", err)
+	}
+	if err := ask(personal.Remaining); err != nil {
+		t.Fatalf("exactly what's left: %v", err)
+	}
+	after, _ := f.svc.LeaveBalance(ctx, f.who["employee"], "", year)
+	if b := after.Balances[2]; b.Remaining != 0 || b.Pending != personal.Pending+personal.Remaining {
+		t.Fatalf("after asking: %+v", b)
+	}
+
+	// Supervisors can look up their team; employees only themselves.
+	if _, err := f.svc.LeaveBalance(ctx, f.who["supervisor"], "m-3", 0); err != nil {
+		t.Fatalf("supervisor reads Sam's balance: %v", err)
+	}
+	if _, err := f.svc.LeaveBalance(ctx, f.who["employee"], "m-2", 0); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("employee reads Jordan's: want ErrNotFound, got %v", err)
+	}
+}
+
+func torontoLoc(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation("America/Toronto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loc
+}
