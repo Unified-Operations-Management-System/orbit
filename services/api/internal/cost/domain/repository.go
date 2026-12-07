@@ -32,6 +32,10 @@ type ShipmentRepository interface {
 	// List returns shipments by expected arrival; purchaseOrderID narrows it when set.
 	List(ctx context.Context, org oam.OrgID, purchaseOrderID string) ([]Shipment, error)
 	Get(ctx context.Context, org oam.OrgID, id string) (Shipment, error)
+	// NextNumber is one past the highest shipment number in the company (shp-NNNN).
+	NextNumber(ctx context.Context, org oam.OrgID) (int, error)
+	// Create stores a new shipment with its lines (UC-CA-12 steps 1–3).
+	Create(ctx context.Context, s Shipment) error
 	// Save updates the shipment's method, completion and settlement and inserts any
 	// charges not yet stored. Recorded charges are never changed (RULE-CA-13).
 	Save(ctx context.Context, s Shipment) error

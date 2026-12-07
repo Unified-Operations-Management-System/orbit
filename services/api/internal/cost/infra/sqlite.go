@@ -359,6 +359,32 @@ func (r shipmentRepo) children(ctx context.Context, s *domain.Shipment) error {
 	return nil
 }
 
+func (r shipmentRepo) NextNumber(ctx context.Context, org oam.OrgID) (int, error) {
+	var n int
+	err := db.Q(ctx, r.db).QueryRowContext(ctx, `
+		SELECT coalesce(max(CAST(substr(id, 5) AS INTEGER)), 0) + 1
+		FROM cost_shipments WHERE org_id = ? AND id LIKE 'shp-%'`, string(org)).Scan(&n)
+	return n, err
+}
+
+func (r shipmentRepo) Create(ctx context.Context, s domain.Shipment) error {
+	q := db.Q(ctx, r.db)
+	if _, err := q.ExecContext(ctx, `
+		INSERT INTO cost_shipments (id, org_id, purchase_order_id, carrier, reference, expected_arrival, allocation_method)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		s.ID, string(s.OrgID), s.PurchaseOrderID, s.Carrier, s.Reference, s.ExpectedArrival, string(s.Method)); err != nil {
+		return fmt.Errorf("insert shipment: %w", err)
+	}
+	for i, l := range s.Lines {
+		if _, err := q.ExecContext(ctx, `
+			INSERT INTO cost_shipment_lines (shipment_id, id, position, po_line_id, quantity_shipped)
+			VALUES (?, ?, ?, ?, ?)`, s.ID, l.ID, i+1, l.OrderLineID, l.QuantityShipped); err != nil {
+			return fmt.Errorf("insert shipment line: %w", err)
+		}
+	}
+	return nil
+}
+
 func (r shipmentRepo) Save(ctx context.Context, s domain.Shipment) error {
 	q := db.Q(ctx, r.db)
 	var sDate, sRate any

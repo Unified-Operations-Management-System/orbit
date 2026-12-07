@@ -996,7 +996,17 @@ export interface paths {
          */
         get: operations["listShipments"];
         put?: never;
-        post?: never;
+        /**
+         * Record a shipment
+         * @description Records a shipment for an open purchase order (UC-CA-12 steps 1–3). With no lines it carries
+         *     everything still to ship; with lines, only those quantities, and the rest stays open on the order
+         *     (extension 2a). The API assigns the id and starts it provisional, allocated by value. 409 if the
+         *     order is not open or is fully shipped; 422 when the order is unknown, a field is missing, the
+         *     arrival is before the order date, the reference is already used on the order, or a quantity is
+         *     more than is left to ship. Requires the costs.view permission in the roles matrix (owner by
+         *     default); 403 otherwise.
+         */
+        post: operations["recordShipment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2059,6 +2069,30 @@ export interface components {
             landedCost: components["schemas"]["LandedCost"];
             /** @description What still keeps the cost provisional (RULE-CA-11). Empty when final. */
             missingForFinal: ("settlement-rate" | "charges-complete")[];
+        };
+        /**
+         * RecordShipmentRequest
+         * @description A new shipment for an open purchase order (UC-CA-12). Leave out lines to ship everything still to ship.
+         */
+        RecordShipmentRequest: {
+            /** @example po-1045 */
+            purchaseOrderId: string;
+            /** @example CMA CGM */
+            carrier: string;
+            /**
+             * @description Container, bill of lading or delivery number.
+             * @example CMAU 771045-2
+             */
+            reference: string;
+            /** Format: date */
+            expectedArrival: string;
+            /** @description Quantities on this shipment. A zero quantity leaves that line for a later shipment (extension 2a). */
+            lines?: {
+                /** @example POL-1 */
+                purchaseOrderLineId: string;
+                /** @example 300 */
+                quantity: number;
+            }[];
         };
         /**
          * AddShipmentChargeRequest
@@ -3724,6 +3758,35 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordShipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordShipmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The new shipment, with its landed cost so far. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };
     };
