@@ -1,6 +1,7 @@
 package app
 
 import (
+	costschema "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
 	hrschema "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr"
 	oamschema "github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam"
@@ -12,4 +13,5 @@ import (
 var Areas = []db.Source{
 	oamschema.Schema,
 	hrschema.Schema,
+	costschema.Schema,
 }

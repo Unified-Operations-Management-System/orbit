@@ -1,0 +1,4 @@
+title: ChargeType
+type: string
+description: Kind of shipment charge. A supplier credit is negative and always line-specific.
+enum: [freight, insurance, duty, brokerage, port, drayage, delivery, supplier-credit, other]

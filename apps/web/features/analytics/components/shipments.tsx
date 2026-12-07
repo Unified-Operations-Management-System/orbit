@@ -1,10 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Alert, buttonClass, DataTable } from "@/components/ui";
 import { centsToAmount, formatDate, formatMoney, toCents } from "../format";
-import { getItems, getPurchaseOrder, getShipment, getShipments, getSuppliers } from "../queries";
-import type { Shipment } from "../data/cost-capture";
-import { missingForFinal } from "../status";
+import { missingForFinal, type Shipment } from "../api";
+import { useCost } from "../cost-data";
 import { LandedCostBreakdown } from "./landed-cost-breakdown";
 import { ShipmentCostEditor } from "./shipment-cost-editor";
 import { AnalyticsPage, CostingStatusMark, StatusMark, linkClass } from "./ui";
@@ -17,8 +18,7 @@ function ReceiptMark({ shipment }: { shipment: Shipment }) {
 
 // Shipment list: entry point to UC-CA-12 and UC-CA-14.
 export function ShipmentList() {
-  const shipments = getShipments();
-  const suppliers = getSuppliers();
+  const { shipments, suppliers, getPurchaseOrder } = useCost();
 
   return (
     <AnalyticsPage
@@ -81,19 +81,20 @@ export function ShipmentList() {
   );
 }
 
-function loadShipmentContext(id: string) {
-  const shipment = getShipment(id);
+function useShipmentContext(id: string) {
+  const cost = useCost();
+  const shipment = cost.getShipment(id);
   if (!shipment) notFound();
-  const order = getPurchaseOrder(shipment.purchaseOrderId);
+  const order = cost.getPurchaseOrder(shipment.purchaseOrderId);
   if (!order) notFound();
-  const supplier = getSuppliers().find((s) => s.id === order.supplierId);
-  return { shipment, order, supplier, items: getItems() };
+  const supplier = cost.suppliers.find((s) => s.id === order.supplierId);
+  return { shipment, order, supplier, items: cost.items };
 }
 
 // W-CA-04: record shipment costs (UC-CA-12).
 export function ShipmentCosts({ id }: { id: string }) {
-  const { shipment, order, supplier, items } = loadShipmentContext(id);
-  const missing = missingForFinal(shipment, order);
+  const { shipment, order, supplier, items } = useShipmentContext(id);
+  const missing = missingForFinal(shipment);
 
   return (
     <AnalyticsPage
@@ -123,8 +124,8 @@ export function ShipmentCosts({ id }: { id: string }) {
 
 // W-CA-05: landed cost breakdown (UC-CA-14).
 export function ShipmentLandedCost({ id }: { id: string }) {
-  const { shipment, order, supplier, items } = loadShipmentContext(id);
-  const missing = missingForFinal(shipment, order);
+  const { shipment, order, supplier, items } = useShipmentContext(id);
+  const missing = missingForFinal(shipment);
 
   return (
     <AnalyticsPage

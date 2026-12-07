@@ -1,0 +1,16 @@
+title: GoodsReceipt
+type: object
+description: What arrived (UC-CA-13), recorded on the mobile app.
+required: [receivedAt, receivedBy, lines]
+properties:
+  receivedAt:
+    type: string
+    format: date-time
+  receivedBy:
+    type: string
+  lines:
+    type: array
+    items:
+      $ref: ReceiptLine.yaml
+  discrepancy:
+    type: string

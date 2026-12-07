@@ -1,0 +1,31 @@
+get:
+  operationId: listShipments
+  summary: List shipments
+  description: |
+    Shipments with their charges and landed cost under both allocation methods, calculated on
+    request (UC-CA-15), by expected arrival. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: purchaseOrderId
+      in: query
+      required: false
+      description: Only shipments for this purchase order.
+      schema:
+        type: string
+  responses:
+    "200":
+      description: Shipments.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/cost/Shipment.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

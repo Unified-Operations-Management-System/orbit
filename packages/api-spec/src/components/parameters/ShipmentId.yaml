@@ -1,0 +1,9 @@
+name: shipmentId
+in: path
+required: true
+description: Shipment ID.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+example: shp-0007

@@ -1,0 +1,13 @@
+title: ShipmentLine
+type: object
+required: [id, purchaseOrderLineId, quantityShipped]
+properties:
+  id:
+    type: string
+    examples: [L1]
+  purchaseOrderLineId:
+    type: string
+    examples: [POL-1]
+  quantityShipped:
+    type: integer
+    examples: [400]

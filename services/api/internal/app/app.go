@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	costapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/app"
+	costinfra "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/infra"
 	hrapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/app"
 	hrinfra "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/infra"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/httpx"
@@ -44,7 +46,15 @@ func NewHandler(allowedOrigins string, conn *sql.DB) (http.Handler, error) {
 		Tx: hrinfra.Tx{DB: conn}, Clock: clock, NewID: hrinfra.NewID,
 	})
 
-	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, hrService), nil, oapi.StrictHTTPServerOptions{
+	// Cost Analytics: purchase orders, shipment charges and landed cost, gated by the
+	// costs.view row of the same roles matrix OAM edits.
+	costStore := costinfra.NewStore(conn)
+	costService := costapp.NewService(costapp.Deps{
+		Catalog: costStore.Catalog(), Orders: costStore.Orders(), Shipments: costStore.Shipments(),
+		Permissions: infra.NewSQLitePermissionRepository(conn), Tx: costinfra.Tx{DB: conn}, Clock: clock, NewID: costinfra.NewID,
+	})
+
+	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, hrService, costService), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

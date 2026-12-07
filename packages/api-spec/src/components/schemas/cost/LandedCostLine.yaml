@@ -1,0 +1,24 @@
+title: LandedCostLine
+type: object
+description: One line's landed cost (RULE-CA-05), calculated by the API (UC-CA-15).
+required: [lineId, purchaseValueCad, charges, total, perOrderedUnit]
+properties:
+  lineId:
+    type: string
+  purchaseValueCad:
+    $ref: Money.yaml
+  charges:
+    type: object
+    description: CAD allocated to this line, keyed by charge id. Every charge on the shipment appears.
+    additionalProperties:
+      $ref: Money.yaml
+  total:
+    $ref: Money.yaml
+  perOrderedUnit:
+    type: string
+    description: Total divided by the quantity shipped, four decimals.
+    examples: ["31.5717"]
+  perUsableUnit:
+    type: string
+    description: Total divided by units received in usable condition, four decimals; absent until goods are received.
+    examples: ["32.0524"]

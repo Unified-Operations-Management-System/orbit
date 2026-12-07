@@ -1,0 +1,7 @@
+title: CompleteShipmentCostsRequest
+type: object
+additionalProperties: false
+description: Marks charges complete. Foreign-currency orders must also give the settlement (RULE-CA-11).
+properties:
+  settlement:
+    $ref: Settlement.yaml

@@ -1,0 +1,19 @@
+title: ShipmentCharge
+type: object
+required: [id, type, amount, currency, invoiceRef]
+properties:
+  id:
+    type: string
+    examples: [C1]
+  type:
+    $ref: ChargeType.yaml
+  amount:
+    $ref: Money.yaml
+  currency:
+    $ref: CurrencyCode.yaml
+  invoiceRef:
+    type: string
+    examples: [FWD-88231]
+  lineId:
+    type: string
+    description: The shipment line this charge belongs to; absent when it is shared across lines.
