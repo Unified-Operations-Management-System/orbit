@@ -47,8 +47,9 @@ const features = [
   {
     name: "Analytics and Reporting",
     useCase: "UC-CA-60",
-    description: "Margin by product and customer, yield and cost-of-waste trends.",
-    iteration: "Iteration 15",
+    description: "Landed cost per unit and uplift by item and supplier (UC-CA-61). Margin by product and customer, and yield, follow in Iteration 15.",
+    href: "/analytics/cost-analysis",
+    iteration: null,
   },
   {
     name: "Accounting Integration",
