@@ -39,3 +39,12 @@ export const formatDays = (startsAt: string, endsAt: string) => {
 /** Whole days covered, counting a part day as one. */
 export const daysBetween = (startsAt: string, endsAt: string) =>
   Math.max(1, Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 864e5));
+
+/** "08:00" → "8:00 AM", "24:00" → "12:00 AM" (midnight at the end of the day). */
+export const formatClock = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return time.format(new Date(2000, 0, 1, h % 24, m));
+};
+
+/** The availability entry for a date (weekday 1 = Monday … 7 = Sunday). */
+export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1;

@@ -135,8 +135,7 @@ func (s *Service) PublishShifts(ctx context.Context, p Principal, q PublishQuery
 	return s.d.Shifts.Publish(ctx, domain.ShiftFilter{Scope: scopeOf(p), TeamID: q.TeamID, From: from, To: to}, s.d.Clock.Now())
 }
 
-// checkAndSave applies the shift rules that need the database (no overlap with the same
-// employee's other shifts, not during their approved time off) and saves.
+// checkAndSave validates the shift, checks it fits the employee (see fits) and saves it.
 func (s *Service) checkAndSave(ctx context.Context, p Principal, sh domain.Shift, now time.Time) error {
 	settings, err := s.d.Settings.Get(ctx, p.OrgID)
 	if err != nil {
@@ -145,8 +144,18 @@ func (s *Service) checkAndSave(ctx context.Context, p Principal, sh domain.Shift
 	if err := domain.ValidateShift(sh.StartsAt, sh.EndsAt, sh.Station, now, settings); err != nil {
 		return err
 	}
+	if err := s.fits(ctx, sh, settings); err != nil {
+		return err
+	}
+	return s.d.Shifts.Save(ctx, sh)
+}
+
+// fits applies the rules that need the database: the shift doesn't overlap the same
+// employee's other shifts, isn't during their approved time off, and is inside their
+// availability.
+func (s *Service) fits(ctx context.Context, sh domain.Shift, settings domain.Settings) error {
 	others, err := s.d.Shifts.List(ctx, domain.ShiftFilter{
-		Scope: domain.Scope{OrgID: p.OrgID, Kind: oam.ScopeCompany}, MemberID: sh.MemberID, From: sh.StartsAt, To: sh.EndsAt,
+		Scope: domain.Scope{OrgID: sh.OrgID, Kind: oam.ScopeCompany}, MemberID: sh.MemberID, From: sh.StartsAt, To: sh.EndsAt,
 	})
 	if err != nil {
 		return err
@@ -156,8 +165,8 @@ func (s *Service) checkAndSave(ctx context.Context, p Principal, sh domain.Shift
 			return domain.ShiftOverlapError{With: o, Loc: settings.Timezone}
 		}
 	}
-	if err := s.checkTimeOff(ctx, p, sh, settings.Timezone); err != nil {
+	if err := s.checkTimeOff(ctx, sh, settings.Timezone); err != nil {
 		return err
 	}
-	return s.d.Shifts.Save(ctx, sh)
+	return s.checkAvailability(ctx, sh, settings)
 }

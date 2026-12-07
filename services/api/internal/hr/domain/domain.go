@@ -23,9 +23,10 @@ type (
 // Settings are the company's pay and time rules (Configure Pay and Time Rules).
 type Settings struct {
 	Timezone            *time.Location
-	ClockInWindow       time.Duration // earliest clock-in before a shift starts (UC-HR-01 ext 4.a)
-	OvertimeWeeklyHours float64       // weekly hours above this are overtime (UC-HR-02 ext 4.b)
-	MaxShift            time.Duration // an open entry longer than this probably missed a clock-out
+	ClockInWindow       time.Duration       // earliest clock-in before a shift starts (UC-HR-01 ext 4.a)
+	OvertimeWeeklyHours float64             // weekly hours above this are overtime (UC-HR-02 ext 4.b)
+	MaxShift            time.Duration       // an open entry longer than this probably missed a clock-out
+	LeaveDays           map[TimeOffKind]int // days off per calendar year, by kind (SCRUM-20)
 }
 
 // DefaultSettings applies when a company has not saved its own rules.
@@ -34,7 +35,10 @@ func DefaultSettings() Settings {
 	if err != nil {
 		loc = time.UTC
 	}
-	return Settings{Timezone: loc, ClockInWindow: 15 * time.Minute, OvertimeWeeklyHours: 40, MaxShift: 12 * time.Hour}
+	return Settings{
+		Timezone: loc, ClockInWindow: 15 * time.Minute, OvertimeWeeklyHours: 40, MaxShift: 12 * time.Hour,
+		LeaveDays: map[TimeOffKind]int{TimeOffVacation: 10, TimeOffSick: 5, TimeOffPersonal: 3},
+	}
 }
 
 // Shift is one scheduled shift for one member (UC-HR-03).

@@ -1,0 +1,5 @@
+title: SwapStatus
+type: string
+description: Pending until a reviewer decides; the employee can withdraw a pending swap.
+enum: [Pending, Approved, Rejected, Withdrawn]
+x-enum-varnames: [SwapPending, SwapApproved, SwapRejected, SwapWithdrawn]

@@ -11,6 +11,12 @@ export type Schedule = components["schemas"]["Schedule"];
 export type TimeOff = components["schemas"]["TimeOff"];
 export type TimeOffStatus = components["schemas"]["TimeOffStatus"];
 export type TimeOffKind = TimeOff["kind"];
+export type Availability = components["schemas"]["Availability"];
+export type DayAvailability = components["schemas"]["DayAvailability"];
+export type LeaveBalance = components["schemas"]["LeaveBalance"];
+export type ShiftSwap = components["schemas"]["ShiftSwap"];
+export type SwapCandidate = components["schemas"]["SwapCandidate"];
+export type SwapStatus = components["schemas"]["SwapStatus"];
 
 export const correctionStatuses: CorrectionStatus[] = ["Pending", "Approved", "Rejected", "Withdrawn"];
 export const timeOffStatuses: TimeOffStatus[] = ["Pending", "Approved", "Rejected", "Withdrawn"];

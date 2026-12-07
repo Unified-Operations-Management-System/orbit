@@ -1,0 +1,13 @@
+title: RequestSwapRequest
+type: object
+description: Hand one of the caller's upcoming published shifts to a teammate.
+required: [shiftId, toMemberId]
+properties:
+  shiftId:
+    type: string
+  toMemberId:
+    type: string
+  note:
+    type: string
+    maxLength: 500
+    description: Why, for the supervisor.

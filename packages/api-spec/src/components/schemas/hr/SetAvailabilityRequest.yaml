@@ -1,0 +1,11 @@
+title: SetAvailabilityRequest
+type: object
+description: The caller's whole week. Available days need at least an hour, on the quarter hour.
+required: [days]
+properties:
+  days:
+    type: array
+    minItems: 7
+    maxItems: 7
+    items:
+      $ref: DayAvailability.yaml

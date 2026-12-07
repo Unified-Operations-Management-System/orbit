@@ -687,6 +687,244 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /hr/shifts/{shiftId}/swap-candidates:
+    parameters:
+      - $ref: '#/components/parameters/ShiftId'
+    get:
+      operationId: listSwapCandidates
+      summary: Who could take a shift
+      description: |
+        The shift owner's active teammates, and for each whether they're free to take it and if
+        not, why. Employees can ask for their own published shifts only (SCRUM-15).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Teammates.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SwapCandidate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps:
+    get:
+      operationId: listShiftSwaps
+      summary: List shift swaps
+      description: |
+        Swaps the caller may see, newest first: an employee's own, a supervisor's team, or the
+        whole company for the owner and HR administrators (SCRUM-15).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SwapStatus'
+      responses:
+        '200':
+          description: Swaps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: requestShiftSwap
+      summary: Ask to hand a shift to a teammate
+      description: |
+        Only for the caller's own published shift that hasn't started. 422 if the teammate isn't
+        active on the same team or can't take it (another shift, approved time off, availability);
+        409 if the shift already has a pending swap; 404 for a shift that isn't the caller's.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestSwapRequest'
+      responses:
+        '201':
+          description: The pending swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps/{swapId}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/SwapId'
+    post:
+      operationId: withdrawShiftSwap
+      summary: Withdraw a shift swap
+      description: |
+        The employee cancels their own pending swap. 404 for someone else's, 409 if it is no longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps/{swapId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/SwapId'
+    post:
+      operationId: approveShiftSwap
+      summary: Approve a shift swap
+      description: |
+        Moves the shift to the teammate, who sees it as picked up. A supervisor, HR administrator or the owner who isn't part of the swap decides (403 otherwise). 409 if no longer pending; 422 if the teammate can no longer take it.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps/{swapId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/SwapId'
+    post:
+      operationId: rejectShiftSwap
+      summary: Reject a shift swap
+      description: |
+        The shift stays with the employee. 403 for someone who is part of the swap or can't schedule; 409 if no longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/availability:
+    get:
+      operationId: getAvailability
+      summary: Get weekly availability
+      description: |
+        The caller's own week, or with memberId someone they may see (a supervisor's team, anyone
+        for the owner and HR administrators). 404 outside the caller's scope (SCRUM-12).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      operationId: setAvailability
+      summary: Set my weekly availability
+      description: |
+        Replaces the caller's week. Supervisors can't schedule shifts outside it afterwards;
+        shifts already on the schedule stay. 422 for a missing day or bad hours.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAvailabilityRequest'
+      responses:
+        '200':
+          description: The saved week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /hr/timecard:
     get:
       operationId: getTimecard
@@ -968,7 +1206,8 @@ paths:
       summary: Request time off
       description: |
         Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
-        invalid, already over, longer than 30 days, or overlap another pending or approved request.
+        invalid, already over, longer than 30 days, overlap another pending or approved request, or
+        ask for more days than are left this year (see /hr/time-off/balance).
       tags:
         - hr
       security:
@@ -990,6 +1229,45 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/time-off/balance:
+    get:
+      operationId: getLeaveBalance
+      summary: Get leave balance
+      description: |
+        Days allowed, used, pending and left of each kind of time off for a calendar year: the
+        caller's own, or with memberId someone they may see. Requests for more days than are
+        left are refused with 422 (SCRUM-20).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: year
+          in: query
+          required: false
+          description: Defaults to this year.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        '200':
+          description: The balances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveBalances'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /hr/time-off/{timeOffId}/withdraw:
@@ -2097,15 +2375,72 @@ components:
           type: integer
           minimum: 0
           description: For reviewers, how many of the employee's shifts fall in the time off.
+    DayAvailability:
+      title: DayAvailability
+      type: object
+      description: One day of an employee's week (SCRUM-12). Times are local to the company.
+      required:
+        - weekday
+        - available
+        - from
+        - to
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 1 is Monday, 7 is Sunday.
+        available:
+          type: boolean
+        from:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Earliest start, e.g. "08:00". "00:00" when there's no limit.
+          examples:
+            - '08:00'
+        to:
+          type: string
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$
+          description: Latest end, e.g. "16:00". "24:00" means midnight at the end of the day.
+          examples:
+            - '16:00'
+    Availability:
+      title: Availability
+      type: object
+      description: When an employee can work, Monday to Sunday. Days they never set are available all day.
+      required:
+        - memberId
+        - memberName
+        - days
+      properties:
+        memberId:
+          type: string
+          examples:
+            - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/DayAvailability'
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the employee last changed it; missing if they never have.
     Schedule:
       title: Schedule
       type: object
-      description: Shifts and time off in a date range.
+      description: Shifts and time off in a date range, plus availability for supervisors.
       required:
         - from
         - to
         - shifts
         - timeOff
+        - availability
       properties:
         from:
           type: string
@@ -2121,6 +2456,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimeOff'
+        availability:
+          type: array
+          description: For supervisors and HR, the weeks of people who limited when they can work. Empty for employees.
+          items:
+            $ref: '#/components/schemas/Availability'
     CreateShiftRequest:
       title: CreateShiftRequest
       type: object
@@ -2198,6 +2538,118 @@ components:
         notes:
           type: string
           maxLength: 500
+    SwapCandidate:
+      title: SwapCandidate
+      type: object
+      description: A teammate who might take a shift.
+      required:
+        - memberId
+        - name
+        - free
+      properties:
+        memberId:
+          type: string
+        name:
+          type: string
+        free:
+          type: boolean
+        reason:
+          type: string
+          description: Why they can't take it, when free is false.
+          examples:
+            - Jordan Lee already has a shift Wed 6:30 AM – 2:30 PM
+    SwapStatus:
+      title: SwapStatus
+      type: string
+      description: Pending until a reviewer decides; the employee can withdraw a pending swap.
+      enum:
+        - Pending
+        - Approved
+        - Rejected
+        - Withdrawn
+      x-enum-varnames:
+        - SwapPending
+        - SwapApproved
+        - SwapRejected
+        - SwapWithdrawn
+    ShiftSwap:
+      title: ShiftSwap
+      type: object
+      description: A request to hand a shift to a teammate (SCRUM-15).
+      required:
+        - id
+        - shift
+        - fromMemberId
+        - fromName
+        - toMemberId
+        - toName
+        - status
+        - note
+        - submittedAt
+      properties:
+        id:
+          type: string
+          examples:
+            - sw-1a2b3c4d5e6f
+        shift:
+          $ref: '#/components/schemas/Shift'
+        fromMemberId:
+          type: string
+          examples:
+            - m-3
+        fromName:
+          type: string
+          examples:
+            - Sam Patel
+        toMemberId:
+          type: string
+          examples:
+            - m-2
+        toName:
+          type: string
+          examples:
+            - Jordan Lee
+        status:
+          $ref: '#/components/schemas/SwapStatus'
+        note:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reviewerId:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+    RequestSwapRequest:
+      title: RequestSwapRequest
+      type: object
+      description: Hand one of the caller's upcoming published shifts to a teammate.
+      required:
+        - shiftId
+        - toMemberId
+      properties:
+        shiftId:
+          type: string
+        toMemberId:
+          type: string
+        note:
+          type: string
+          maxLength: 500
+          description: Why, for the supervisor.
+    SetAvailabilityRequest:
+      title: SetAvailabilityRequest
+      type: object
+      description: The caller's whole week. Available days need at least an hour, on the quarter hour.
+      required:
+        - days
+      properties:
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/DayAvailability'
     HrEmployee:
       title: HrEmployee
       type: object
@@ -2421,6 +2873,59 @@ components:
           type: string
           maxLength: 500
           description: Anything the supervisor should know.
+    LeaveBalance:
+      title: LeaveBalance
+      type: object
+      description: One kind of time off for one calendar year (SCRUM-20).
+      required:
+        - kind
+        - allowed
+        - used
+        - pending
+        - remaining
+      properties:
+        kind:
+          type: string
+          enum:
+            - Vacation
+            - Sick
+            - Personal
+        allowed:
+          type: integer
+          minimum: 0
+          description: Days per year.
+        used:
+          type: integer
+          minimum: 0
+          description: Approved days.
+        pending:
+          type: integer
+          minimum: 0
+          description: Days asked for and not reviewed yet; they're held until then.
+        remaining:
+          type: integer
+          minimum: 0
+    LeaveBalances:
+      title: LeaveBalances
+      type: object
+      description: A member's leave balance for one year.
+      required:
+        - memberId
+        - year
+        - balances
+      properties:
+        memberId:
+          type: string
+          examples:
+            - m-3
+        year:
+          type: integer
+          examples:
+            - 2026
+        balances:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveBalance'
     HrEmployeeList:
       title: HrEmployeeList
       type: object
@@ -3053,6 +3558,16 @@ components:
         minLength: 1
         maxLength: 64
       example: sh-sam-w0-mon
+    SwapId:
+      name: swapId
+      in: path
+      required: true
+      description: Shift swap ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: sw-1a2b3c4d5e6f
     CorrectionId:
       name: correctionId
       in: path
