@@ -7,12 +7,12 @@
     },
     "build": {
       "dependsOn": ["generate"],
-      "inputs": ["CMakeLists.txt", "src/**", "tests/**"],
+      "inputs": ["CMakeLists.txt", "src/**", "tests/**", "include/**"],
       "outputs": ["build/**"]
     },
     "test": {
       "dependsOn": ["build"],
-      "inputs": ["CMakeLists.txt", "src/**", "tests/**"]
+      "inputs": ["CMakeLists.txt", "src/**", "tests/**", "include/**", "testdata/**"]
     }
   }
 }

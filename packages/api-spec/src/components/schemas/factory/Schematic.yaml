@@ -1,0 +1,188 @@
+title: Schematic
+description: |
+  Factory simulation grid schematic (schemaVersion 1.0).
+  128x128 zero-based grid with blocks and connections.
+  Deeper rules (unique IDs, material-compatible routes, positive delays)
+  are enforced by the simulator CLI and the API handler.
+type: object
+additionalProperties: false
+required: [schemaVersion, grid, blocks, connections]
+properties:
+  schemaVersion:
+    type: string
+    const: "1.0"
+    description: Schematic format version.
+    examples: ["1.0"]
+  grid:
+    type: object
+    additionalProperties: false
+    required: [columns, rows, coordinateSystem]
+    description: Fixed 128x128 zero-based grid.
+    properties:
+      columns:
+        type: integer
+        const: 128
+        description: Grid width.
+        examples: [128]
+      rows:
+        type: integer
+        const: 128
+        description: Grid height.
+        examples: [128]
+      coordinateSystem:
+        type: string
+        const: zero-based
+        description: Origin at top-left, zero-indexed.
+        examples: [zero-based]
+  blocks:
+    type: array
+    description: Placed factory blocks.
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, name, position, config]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Block ID, unique per schematic.
+          examples: ["source"]
+        name:
+          type: string
+          minLength: 1
+          description: Display name.
+          examples: ["Source"]
+        position:
+          type: object
+          additionalProperties: false
+          required: [column, row]
+          properties:
+            column:
+              type: integer
+              minimum: 0
+              maximum: 127
+              description: Zero-based column.
+              examples: [1]
+            row:
+              type: integer
+              minimum: 0
+              maximum: 127
+              description: Zero-based row.
+              examples: [1]
+        config:
+          type: object
+          additionalProperties: false
+          required: [capacityPerMinute, enabled]
+          properties:
+            capacityPerMinute:
+              type: number
+              minimum: 0
+              description: Processing capacity per minute.
+              examples: [60]
+            enabled:
+              type: boolean
+              description: Whether the block participates in runs.
+              examples: [true]
+            parts:
+              type: array
+              description: Functional parts; part types must be unique per block.
+              items:
+                type: object
+                description: One of source, processor, buffer, sink (discriminated by type).
+                properties:
+                  type:
+                    type: string
+                    enum: [source, processor, buffer, sink]
+                    description: Part discriminator.
+                    examples: ["source"]
+                required: [type]
+                additionalProperties: true
+              examples:
+                - - type: source
+                    item: ore
+                    quantityPerCycle: 2
+                    intervalTicks: 4
+  connections:
+    type: array
+    description: Directed material routes between blocks.
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, from, to]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Connection ID, unique per schematic.
+          examples: ["ore-line"]
+        from:
+          type: string
+          minLength: 1
+          description: Source block ID.
+          examples: ["source"]
+        to:
+          type: string
+          minLength: 1
+          description: Destination block ID.
+          examples: ["assembler"]
+        delayTicks:
+          type: integer
+          minimum: 1
+          default: 1
+          description: Transport delay in ticks.
+          examples: [2]
+examples:
+  - schemaVersion: "1.0"
+    grid:
+      columns: 128
+      rows: 128
+      coordinateSystem: zero-based
+    blocks:
+      - id: source
+        name: Source
+        position:
+          column: 1
+          row: 1
+        config:
+          capacityPerMinute: 60
+          enabled: true
+          parts:
+            - type: source
+              item: ore
+              quantityPerCycle: 2
+              intervalTicks: 4
+      - id: assembler
+        name: Assembler
+        position:
+          column: 2
+          row: 1
+        config:
+          capacityPerMinute: 60
+          enabled: true
+          parts:
+            - type: processor
+              inputItem: ore
+              outputItem: plate
+              processingTicks: 3
+              scrapPercent: 1
+      - id: destination
+        name: Destination
+        position:
+          column: 3
+          row: 1
+        config:
+          capacityPerMinute: 60
+          enabled: true
+          parts:
+            - type: sink
+              item: plate
+              quantityPerCycle: 1
+    connections:
+      - id: ore-line
+        from: source
+        to: assembler
+        delayTicks: 2
+      - id: plate-line
+        from: assembler
+        to: destination
+        delayTicks: 3

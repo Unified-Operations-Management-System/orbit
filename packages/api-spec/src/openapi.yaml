@@ -17,6 +17,8 @@ tags:
     description: Operational endpoints.
   - name: todos
     description: Todo items.
+  - name: factory
+    description: Factory simulation (schematic runs and verification).
 
 paths:
   /health:
@@ -25,3 +27,7 @@ paths:
     $ref: paths/todos/collection.yaml
   /todos/{id}:
     $ref: paths/todos/item.yaml
+  /api/v1/runs:
+    $ref: paths/factory/runs.yaml
+  /api/v1/verify:
+    $ref: paths/factory/verify.yaml

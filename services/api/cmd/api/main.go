@@ -27,7 +27,13 @@ func main() {
 		origins = "http://localhost:8081"
 	}
 
-	handler, err := app.NewHandler(origins)
+	simBinary := os.Getenv("SIM_BINARY")
+	if simBinary == "" {
+		// Compat with factory_core env name.
+		simBinary = os.Getenv("FACTORY_SIMULATOR_CLI")
+	}
+
+	handler, err := app.NewHandler(origins, simBinary)
 	if err != nil {
 		slog.Error("startup failed", "err", err)
 		os.Exit(1)

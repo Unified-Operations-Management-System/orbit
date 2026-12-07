@@ -28,7 +28,7 @@ type contractClient struct {
 
 func newContractClient(t *testing.T) *contractClient {
 	t.Helper()
-	h, err := NewHandler("http://localhost:8081")
+	h, err := NewHandler("http://localhost:8081", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestValidationErrorsFollowContract(t *testing.T) {
 }
 
 func TestUnknownRoute(t *testing.T) {
-	h, err := NewHandler("")
+	h, err := NewHandler("", "")
 	if err != nil {
 		t.Fatal(err)
 	}

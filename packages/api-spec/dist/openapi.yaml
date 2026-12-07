@@ -16,6 +16,8 @@ tags:
     description: Operational endpoints.
   - name: todos
     description: Todo items.
+  - name: factory
+    description: Factory simulation (schematic runs and verification).
 paths:
   /health:
     get:
@@ -123,6 +125,64 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /api/v1/runs:
+    post:
+      operationId: runSchematic
+      summary: Run a factory schematic
+      description: |
+        Validates the schematic, launches the simulator CLI with --layout-stdin,
+        and returns ordered simulation events for playback. When the CLI emits
+        no events, returns a deterministic sample production cycle.
+      tags:
+        - factory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunSchematicRequest'
+      responses:
+        '200':
+          description: Simulation completed; events available for playback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '413':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /api/v1/verify:
+    post:
+      operationId: verifySchematic
+      summary: Verify a factory schematic
+      description: |
+        Runs the simulator CLI with --verify --layout-stdin and returns
+        material-flow diagnostics. Always returns 200; check valid to decide
+        whether the design can be saved or run.
+      tags:
+        - factory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunSchematicRequest'
+      responses:
+        '200':
+          description: Verification completed; check valid flag.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '413':
           $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
@@ -243,6 +303,337 @@ components:
         done:
           type: boolean
           description: The new value of the `done` flag.
+    Schematic:
+      title: Schematic
+      description: |
+        Factory simulation grid schematic (schemaVersion 1.0).
+        128x128 zero-based grid with blocks and connections.
+        Deeper rules (unique IDs, material-compatible routes, positive delays)
+        are enforced by the simulator CLI and the API handler.
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - grid
+        - blocks
+        - connections
+      properties:
+        schemaVersion:
+          type: string
+          const: '1.0'
+          description: Schematic format version.
+          examples:
+            - '1.0'
+        grid:
+          type: object
+          additionalProperties: false
+          required:
+            - columns
+            - rows
+            - coordinateSystem
+          description: Fixed 128x128 zero-based grid.
+          properties:
+            columns:
+              type: integer
+              const: 128
+              description: Grid width.
+              examples:
+                - 128
+            rows:
+              type: integer
+              const: 128
+              description: Grid height.
+              examples:
+                - 128
+            coordinateSystem:
+              type: string
+              const: zero-based
+              description: Origin at top-left, zero-indexed.
+              examples:
+                - zero-based
+        blocks:
+          type: array
+          description: Placed factory blocks.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - position
+              - config
+            properties:
+              id:
+                type: string
+                minLength: 1
+                description: Block ID, unique per schematic.
+                examples:
+                  - source
+              name:
+                type: string
+                minLength: 1
+                description: Display name.
+                examples:
+                  - Source
+              position:
+                type: object
+                additionalProperties: false
+                required:
+                  - column
+                  - row
+                properties:
+                  column:
+                    type: integer
+                    minimum: 0
+                    maximum: 127
+                    description: Zero-based column.
+                    examples:
+                      - 1
+                  row:
+                    type: integer
+                    minimum: 0
+                    maximum: 127
+                    description: Zero-based row.
+                    examples:
+                      - 1
+              config:
+                type: object
+                additionalProperties: false
+                required:
+                  - capacityPerMinute
+                  - enabled
+                properties:
+                  capacityPerMinute:
+                    type: number
+                    minimum: 0
+                    description: Processing capacity per minute.
+                    examples:
+                      - 60
+                  enabled:
+                    type: boolean
+                    description: Whether the block participates in runs.
+                    examples:
+                      - true
+                  parts:
+                    type: array
+                    description: Functional parts; part types must be unique per block.
+                    items:
+                      type: object
+                      description: One of source, processor, buffer, sink (discriminated by type).
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - source
+                            - processor
+                            - buffer
+                            - sink
+                          description: Part discriminator.
+                          examples:
+                            - source
+                      required:
+                        - type
+                      additionalProperties: true
+                    examples:
+                      - - type: source
+                          item: ore
+                          quantityPerCycle: 2
+                          intervalTicks: 4
+        connections:
+          type: array
+          description: Directed material routes between blocks.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - from
+              - to
+            properties:
+              id:
+                type: string
+                minLength: 1
+                description: Connection ID, unique per schematic.
+                examples:
+                  - ore-line
+              from:
+                type: string
+                minLength: 1
+                description: Source block ID.
+                examples:
+                  - source
+              to:
+                type: string
+                minLength: 1
+                description: Destination block ID.
+                examples:
+                  - assembler
+              delayTicks:
+                type: integer
+                minimum: 1
+                default: 1
+                description: Transport delay in ticks.
+                examples:
+                  - 2
+      examples:
+        - schemaVersion: '1.0'
+          grid:
+            columns: 128
+            rows: 128
+            coordinateSystem: zero-based
+          blocks:
+            - id: source
+              name: Source
+              position:
+                column: 1
+                row: 1
+              config:
+                capacityPerMinute: 60
+                enabled: true
+                parts:
+                  - type: source
+                    item: ore
+                    quantityPerCycle: 2
+                    intervalTicks: 4
+            - id: assembler
+              name: Assembler
+              position:
+                column: 2
+                row: 1
+              config:
+                capacityPerMinute: 60
+                enabled: true
+                parts:
+                  - type: processor
+                    inputItem: ore
+                    outputItem: plate
+                    processingTicks: 3
+                    scrapPercent: 1
+            - id: destination
+              name: Destination
+              position:
+                column: 3
+                row: 1
+              config:
+                capacityPerMinute: 60
+                enabled: true
+                parts:
+                  - type: sink
+                    item: plate
+                    quantityPerCycle: 1
+          connections:
+            - id: ore-line
+              from: source
+              to: assembler
+              delayTicks: 2
+            - id: plate-line
+              from: assembler
+              to: destination
+              delayTicks: 3
+    RunSchematicRequest:
+      title: RunSchematicRequest
+      description: Wrapper for a factory schematic run or verification request.
+      type: object
+      additionalProperties: false
+      required:
+        - schematic
+      properties:
+        schematic:
+          $ref: '#/components/schemas/Schematic'
+          description: The factory schematic to run or verify.
+    RunResult:
+      title: RunResult
+      description: |
+        Completed simulation run. Events are ordered NDJSON records from the
+        simulator CLI stdout, or deterministic sample production-cycle events
+        when the CLI emits no events. Each event has seq, time, type and payload.
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - events
+      properties:
+        status:
+          type: string
+          const: completed
+          description: Run completion marker.
+          examples:
+            - completed
+        events:
+          type: array
+          description: Ordered simulation events for frontend playback.
+          items:
+            type: object
+            additionalProperties: true
+            description: Single simulation event (seq, time, type, payload).
+            required:
+              - seq
+              - time
+              - type
+              - payload
+            properties:
+              seq:
+                type: integer
+                minimum: 0
+                description: Monotonically increasing sequence number.
+                examples:
+                  - 0
+              time:
+                type: integer
+                description: Simulation time in ticks.
+                examples:
+                  - 0
+              type:
+                type: string
+                description: Event type, e.g. order_released, step_started, stock_changed.
+                examples:
+                  - order_released
+              payload:
+                type: object
+                additionalProperties: true
+                description: Type-specific payload.
+          examples:
+            - - seq: 0
+                time: 0
+                type: order_released
+                payload:
+                  order: order-001
+                  product: widget
+                  quantity: 3
+              - seq: 1
+                time: 0
+                type: job_created
+                payload:
+                  job: job-001
+                  order: order-001
+                  quantity: 3
+    VerificationResult:
+      title: VerificationResult
+      description: |
+        Material-flow verification outcome. Always returned with HTTP 200;
+        check valid to decide whether the design can be saved or run.
+      type: object
+      additionalProperties: false
+      required:
+        - valid
+      properties:
+        valid:
+          type: boolean
+          description: Whether the schematic passed verification.
+          examples:
+            - true
+        message:
+          type: string
+          description: Success summary when valid.
+          examples:
+            - 'Schematic verified: 3 blocks, 2 connections; enabled sources, material flow, assemblers, and destinations are consistent.'
+        errors:
+          type: array
+          description: Actionable diagnostics when invalid.
+          items:
+            type: string
+          examples:
+            - - Connection references an unknown source block.
   responses:
     UnexpectedError:
       description: Unexpected error.

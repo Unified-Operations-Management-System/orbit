@@ -37,6 +37,105 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for RunResultStatus.
+const (
+	Completed RunResultStatus = "completed"
+)
+
+// Valid indicates whether the value is a known member of the RunResultStatus enum.
+func (e RunResultStatus) Valid() bool {
+	switch e {
+	case Completed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SchematicBlocksConfigPartsType.
+const (
+	Buffer    SchematicBlocksConfigPartsType = "buffer"
+	Processor SchematicBlocksConfigPartsType = "processor"
+	Sink      SchematicBlocksConfigPartsType = "sink"
+	Source    SchematicBlocksConfigPartsType = "source"
+)
+
+// Valid indicates whether the value is a known member of the SchematicBlocksConfigPartsType enum.
+func (e SchematicBlocksConfigPartsType) Valid() bool {
+	switch e {
+	case Buffer:
+		return true
+	case Processor:
+		return true
+	case Sink:
+		return true
+	case Source:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SchematicGridColumns.
+const (
+	SchematicGridColumnsN128 SchematicGridColumns = 128
+)
+
+// Valid indicates whether the value is a known member of the SchematicGridColumns enum.
+func (e SchematicGridColumns) Valid() bool {
+	switch e {
+	case SchematicGridColumnsN128:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SchematicGridCoordinateSystem.
+const (
+	ZeroBased SchematicGridCoordinateSystem = "zero-based"
+)
+
+// Valid indicates whether the value is a known member of the SchematicGridCoordinateSystem enum.
+func (e SchematicGridCoordinateSystem) Valid() bool {
+	switch e {
+	case ZeroBased:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SchematicGridRows.
+const (
+	SchematicGridRowsN128 SchematicGridRows = 128
+)
+
+// Valid indicates whether the value is a known member of the SchematicGridRows enum.
+func (e SchematicGridRows) Valid() bool {
+	switch e {
+	case SchematicGridRowsN128:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SchematicSchemaVersion.
+const (
+	N10 SchematicSchemaVersion = "1.0"
+)
+
+// Valid indicates whether the value is a known member of the SchematicSchemaVersion enum.
+func (e SchematicSchemaVersion) Valid() bool {
+	switch e {
+	case N10:
+		return true
+	default:
+		return false
+	}
+}
+
 // CreateTodoRequest defines model for CreateTodoRequest.
 type CreateTodoRequest struct {
 	// Title What needs doing.
@@ -91,6 +190,185 @@ type Problem struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// RunResult Completed simulation run. Events are ordered NDJSON records from the
+// simulator CLI stdout, or deterministic sample production-cycle events
+// when the CLI emits no events. Each event has seq, time, type and payload.
+type RunResult struct {
+	// Events Ordered simulation events for frontend playback.
+	//
+	// Examples: [{"payload":{"order":"order-001","product":"widget","quantity":3},"seq":0,"time":0,"type":"order_released"},{"payload":{"job":"job-001","order":"order-001","quantity":3},"seq":1,"time":0,"type":"job_created"}]
+	Events []RunResult_Events_Item `json:"events"`
+
+	// Status Run completion marker.
+	//
+	// Examples: completed
+	Status RunResultStatus `json:"status"`
+}
+
+// RunResult_Events_Item Single simulation event (seq, time, type, payload).
+type RunResult_Events_Item struct {
+	// Payload Type-specific payload.
+	Payload map[string]interface{} `json:"payload"`
+
+	// Seq Monotonically increasing sequence number.
+	//
+	// Examples: 0
+	Seq int `json:"seq"`
+
+	// Time Simulation time in ticks.
+	//
+	// Examples: 0
+	Time int `json:"time"`
+
+	// Type Event type, e.g. order_released, step_started, stock_changed.
+	//
+	// Examples: order_released
+	Type                 string                 `json:"type"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// RunResultStatus Run completion marker.
+//
+// Examples: completed
+type RunResultStatus string
+
+// RunSchematicRequest Wrapper for a factory schematic run or verification request.
+type RunSchematicRequest struct {
+	// Schematic The factory schematic to run or verify.
+	//
+	// Examples: {"blocks":[{"config":{"capacityPerMinute":60,"enabled":true,"parts":[{"intervalTicks":4,"item":"ore","quantityPerCycle":2,"type":"source"}]},"id":"source","name":"Source","position":{"column":1,"row":1}},{"config":{"capacityPerMinute":60,"enabled":true,"parts":[{"inputItem":"ore","outputItem":"plate","processingTicks":3,"scrapPercent":1,"type":"processor"}]},"id":"assembler","name":"Assembler","position":{"column":2,"row":1}},{"config":{"capacityPerMinute":60,"enabled":true,"parts":[{"item":"plate","quantityPerCycle":1,"type":"sink"}]},"id":"destination","name":"Destination","position":{"column":3,"row":1}}],"connections":[{"delayTicks":2,"from":"source","id":"ore-line","to":"assembler"},{"delayTicks":3,"from":"assembler","id":"plate-line","to":"destination"}],"grid":{"columns":128,"coordinateSystem":"zero-based","rows":128},"schemaVersion":"1.0"}
+	Schematic Schematic `json:"schematic"`
+}
+
+// Schematic Factory simulation grid schematic (schemaVersion 1.0).
+// 128x128 zero-based grid with blocks and connections.
+// Deeper rules (unique IDs, material-compatible routes, positive delays)
+// are enforced by the simulator CLI and the API handler.
+//
+// Examples: {"blocks":[{"config":{"capacityPerMinute":60,"enabled":true,"parts":[{"intervalTicks":4,"item":"ore","quantityPerCycle":2,"type":"source"}]},"id":"source","name":"Source","position":{"column":1,"row":1}},{"config":{"capacityPerMinute":60,"enabled":true,"parts":[{"inputItem":"ore","outputItem":"plate","processingTicks":3,"scrapPercent":1,"type":"processor"}]},"id":"assembler","name":"Assembler","position":{"column":2,"row":1}},{"config":{"capacityPerMinute":60,"enabled":true,"parts":[{"item":"plate","quantityPerCycle":1,"type":"sink"}]},"id":"destination","name":"Destination","position":{"column":3,"row":1}}],"connections":[{"delayTicks":2,"from":"source","id":"ore-line","to":"assembler"},{"delayTicks":3,"from":"assembler","id":"plate-line","to":"destination"}],"grid":{"columns":128,"coordinateSystem":"zero-based","rows":128},"schemaVersion":"1.0"}
+type Schematic struct {
+	// Blocks Placed factory blocks.
+	Blocks []struct {
+		Config struct {
+			// CapacityPerMinute Processing capacity per minute.
+			//
+			// Examples: 60
+			CapacityPerMinute float32 `json:"capacityPerMinute"`
+
+			// Enabled Whether the block participates in runs.
+			//
+			// Examples: true
+			Enabled bool `json:"enabled"`
+
+			// Parts Functional parts; part types must be unique per block.
+			//
+			// Examples: [{"intervalTicks":4,"item":"ore","quantityPerCycle":2,"type":"source"}]
+			Parts *[]Schematic_Blocks_Config_Parts_Item `json:"parts,omitempty"`
+		} `json:"config"`
+
+		// Id Block ID, unique per schematic.
+		//
+		// Examples: source
+		Id string `json:"id"`
+
+		// Name Display name.
+		//
+		// Examples: Source
+		Name     string `json:"name"`
+		Position struct {
+			// Column Zero-based column.
+			//
+			// Examples: 1
+			Column int `json:"column"`
+
+			// Row Zero-based row.
+			//
+			// Examples: 1
+			Row int `json:"row"`
+		} `json:"position"`
+	} `json:"blocks"`
+
+	// Connections Directed material routes between blocks.
+	Connections []struct {
+		// DelayTicks Transport delay in ticks.
+		//
+		// Examples: 2
+		DelayTicks *int `json:"delayTicks,omitempty"`
+
+		// From Source block ID.
+		//
+		// Examples: source
+		From string `json:"from"`
+
+		// Id Connection ID, unique per schematic.
+		//
+		// Examples: ore-line
+		Id string `json:"id"`
+
+		// To Destination block ID.
+		//
+		// Examples: assembler
+		To string `json:"to"`
+	} `json:"connections"`
+
+	// Grid Fixed 128x128 zero-based grid.
+	Grid struct {
+		// Columns Grid width.
+		//
+		// Examples: 128
+		Columns SchematicGridColumns `json:"columns"`
+
+		// CoordinateSystem Origin at top-left, zero-indexed.
+		//
+		// Examples: zero-based
+		CoordinateSystem SchematicGridCoordinateSystem `json:"coordinateSystem"`
+
+		// Rows Grid height.
+		//
+		// Examples: 128
+		Rows SchematicGridRows `json:"rows"`
+	} `json:"grid"`
+
+	// SchemaVersion Schematic format version.
+	//
+	// Examples: 1.0
+	SchemaVersion SchematicSchemaVersion `json:"schemaVersion"`
+}
+
+// SchematicBlocksConfigPartsType Part discriminator.
+//
+// Examples: source
+type SchematicBlocksConfigPartsType string
+
+// Schematic_Blocks_Config_Parts_Item One of source, processor, buffer, sink (discriminated by type).
+type Schematic_Blocks_Config_Parts_Item struct {
+	// Type Part discriminator.
+	//
+	// Examples: source
+	Type                 SchematicBlocksConfigPartsType `json:"type"`
+	AdditionalProperties map[string]interface{}         `json:"-"`
+}
+
+// SchematicGridColumns Grid width.
+//
+// Examples: 128
+type SchematicGridColumns int
+
+// SchematicGridCoordinateSystem Origin at top-left, zero-indexed.
+//
+// Examples: zero-based
+type SchematicGridCoordinateSystem string
+
+// SchematicGridRows Grid height.
+//
+// Examples: 128
+type SchematicGridRows int
+
+// SchematicSchemaVersion Schematic format version.
+//
+// Examples: 1.0
+type SchematicSchemaVersion string
+
 // Todo defines model for Todo.
 type Todo struct {
 	// CreatedAt When it was created (UTC).
@@ -116,6 +394,25 @@ type UpdateTodoRequest struct {
 	Done bool `json:"done"`
 }
 
+// VerificationResult Material-flow verification outcome. Always returned with HTTP 200;
+// check valid to decide whether the design can be saved or run.
+type VerificationResult struct {
+	// Errors Actionable diagnostics when invalid.
+	//
+	// Examples: ["Connection references an unknown source block."]
+	Errors *[]string `json:"errors,omitempty"`
+
+	// Message Success summary when valid.
+	//
+	// Examples: Schematic verified: 3 blocks, 2 connections; enabled sources, material flow, assemblers, and destinations are consistent.
+	Message *string `json:"message,omitempty"`
+
+	// Valid Whether the schematic passed verification.
+	//
+	// Examples: true
+	Valid bool `json:"valid"`
+}
+
 // TodoId defines model for TodoId.
 type TodoId = int64
 
@@ -128,14 +425,199 @@ type UnexpectedError = Problem
 // ValidationFailed An error, as RFC 9457 problem details, with an optional list of field errors.
 type ValidationFailed = Problem
 
+// RunSchematicJSONRequestBody defines body for RunSchematic for application/json ContentType.
+type RunSchematicJSONRequestBody = RunSchematicRequest
+
+// VerifySchematicJSONRequestBody defines body for VerifySchematic for application/json ContentType.
+type VerifySchematicJSONRequestBody = RunSchematicRequest
+
 // CreateTodoJSONRequestBody defines body for CreateTodo for application/json ContentType.
 type CreateTodoJSONRequestBody = CreateTodoRequest
 
 // UpdateTodoJSONRequestBody defines body for UpdateTodo for application/json ContentType.
 type UpdateTodoJSONRequestBody = UpdateTodoRequest
 
+// Getter for additional properties for RunResult_Events_Item. Returns the specified
+// element and whether it was found
+func (a RunResult_Events_Item) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for RunResult_Events_Item
+func (a *RunResult_Events_Item) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for RunResult_Events_Item to handle AdditionalProperties
+func (a *RunResult_Events_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["payload"]; found {
+		err = json.Unmarshal(raw, &a.Payload)
+		if err != nil {
+			return fmt.Errorf("error reading 'payload': %w", err)
+		}
+		delete(object, "payload")
+	}
+
+	if raw, found := object["seq"]; found {
+		err = json.Unmarshal(raw, &a.Seq)
+		if err != nil {
+			return fmt.Errorf("error reading 'seq': %w", err)
+		}
+		delete(object, "seq")
+	}
+
+	if raw, found := object["time"]; found {
+		err = json.Unmarshal(raw, &a.Time)
+		if err != nil {
+			return fmt.Errorf("error reading 'time': %w", err)
+		}
+		delete(object, "time")
+	}
+
+	if raw, found := object["type"]; found {
+		err = json.Unmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for RunResult_Events_Item to handle AdditionalProperties
+func (a RunResult_Events_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Payload != nil {
+		object["payload"], err = json.Marshal(a.Payload)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'payload': %w", err)
+		}
+	}
+
+	object["seq"], err = json.Marshal(a.Seq)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'seq': %w", err)
+	}
+
+	object["time"], err = json.Marshal(a.Time)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'time': %w", err)
+	}
+
+	object["type"], err = json.Marshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for Schematic_Blocks_Config_Parts_Item. Returns the specified
+// element and whether it was found
+func (a Schematic_Blocks_Config_Parts_Item) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for Schematic_Blocks_Config_Parts_Item
+func (a *Schematic_Blocks_Config_Parts_Item) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for Schematic_Blocks_Config_Parts_Item to handle AdditionalProperties
+func (a *Schematic_Blocks_Config_Parts_Item) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["type"]; found {
+		err = json.Unmarshal(raw, &a.Type)
+		if err != nil {
+			return fmt.Errorf("error reading 'type': %w", err)
+		}
+		delete(object, "type")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for Schematic_Blocks_Config_Parts_Item to handle AdditionalProperties
+func (a Schematic_Blocks_Config_Parts_Item) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["type"], err = json.Marshal(a.Type)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'type': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// RunSchematic Run a factory schematic
+	// (POST /api/v1/runs)
+	RunSchematic(w http.ResponseWriter, r *http.Request)
+	// VerifySchematic Verify a factory schematic
+	// (POST /api/v1/verify)
+	VerifySchematic(w http.ResponseWriter, r *http.Request)
 	// GetHealth Health check
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -161,6 +643,34 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// RunSchematic operation middleware
+func (siw *ServerInterfaceWrapper) RunSchematic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunSchematic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifySchematic operation middleware
+func (siw *ServerInterfaceWrapper) VerifySchematic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifySchematic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
@@ -381,6 +891,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/todos", wrapper.CreateTodo)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/todos/{id}", wrapper.DeleteTodo)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/todos/{id}", wrapper.UpdateTodo)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/runs", wrapper.RunSchematic)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/verify", wrapper.VerifySchematic)
 
 	return m
 }
@@ -390,6 +902,144 @@ type NotFoundApplicationProblemPlusJSONResponse Problem
 type UnexpectedErrorApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type RunSchematicRequestObject struct {
+	Body *RunSchematicJSONRequestBody
+}
+
+type RunSchematicResponseObject interface {
+	VisitRunSchematicResponse(w http.ResponseWriter) error
+}
+
+type RunSchematic200JSONResponse RunResult
+
+func (response RunSchematic200JSONResponse) VisitRunSchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunSchematic400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RunSchematic400ApplicationProblemPlusJSONResponse) VisitRunSchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunSchematic413ApplicationProblemPlusJSONResponse Problem
+
+func (response RunSchematic413ApplicationProblemPlusJSONResponse) VisitRunSchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunSchematicdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RunSchematicdefaultApplicationProblemPlusJSONResponse) VisitRunSchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifySchematicRequestObject struct {
+	Body *VerifySchematicJSONRequestBody
+}
+
+type VerifySchematicResponseObject interface {
+	VisitVerifySchematicResponse(w http.ResponseWriter) error
+}
+
+type VerifySchematic200JSONResponse VerificationResult
+
+func (response VerifySchematic200JSONResponse) VisitVerifySchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifySchematic400ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response VerifySchematic400ApplicationProblemPlusJSONResponse) VisitVerifySchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifySchematic413ApplicationProblemPlusJSONResponse Problem
+
+func (response VerifySchematic413ApplicationProblemPlusJSONResponse) VisitVerifySchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifySchematicdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response VerifySchematicdefaultApplicationProblemPlusJSONResponse) VisitVerifySchematicResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetHealthRequestObject struct {
 }
@@ -661,6 +1311,12 @@ func (response UpdateTododefaultApplicationProblemPlusJSONResponse) VisitUpdateT
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// RunSchematic Run a factory schematic
+	// (POST /api/v1/runs)
+	RunSchematic(ctx context.Context, request RunSchematicRequestObject) (RunSchematicResponseObject, error)
+	// VerifySchematic Verify a factory schematic
+	// (POST /api/v1/verify)
+	VerifySchematic(ctx context.Context, request VerifySchematicRequestObject) (VerifySchematicResponseObject, error)
 	// GetHealth Health check
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -715,6 +1371,68 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// RunSchematic operation middleware
+func (sh *strictHandler) RunSchematic(w http.ResponseWriter, r *http.Request) {
+	var request RunSchematicRequestObject
+
+	var body RunSchematicJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RunSchematic(ctx, request.(RunSchematicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunSchematic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunSchematicResponseObject); ok {
+		if err := validResponse.VisitRunSchematicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifySchematic operation middleware
+func (sh *strictHandler) VerifySchematic(w http.ResponseWriter, r *http.Request) {
+	var request VerifySchematicRequestObject
+
+	var body VerifySchematicJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifySchematic(ctx, request.(VerifySchematicRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifySchematic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifySchematicResponseObject); ok {
+		if err := validResponse.VisitVerifySchematicResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetHealth operation middleware
@@ -860,36 +1578,68 @@ func (sh *strictHandler) UpdateTodo(w http.ResponseWriter, r *http.Request, id T
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

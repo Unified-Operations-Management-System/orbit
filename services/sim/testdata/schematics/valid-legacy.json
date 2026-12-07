@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "grid": {"columns": 128, "rows": 128, "coordinateSystem": "zero-based"},
+  "blocks": [
+    {
+      "id": "source",
+      "name": "Source",
+      "position": {"column": 1, "row": 1},
+      "config": {"capacityPerMinute": 60, "enabled": true}
+    },
+    {
+      "id": "destination",
+      "name": "Destination",
+      "position": {"column": 2, "row": 1},
+      "config": {"capacityPerMinute": 60, "enabled": true}
+    }
+  ],
+  "connections": [
+    {"id": "wire-1", "from": "source", "to": "destination"}
+  ]
+}

@@ -1,0 +1,23 @@
+title: VerificationResult
+description: |
+  Material-flow verification outcome. Always returned with HTTP 200;
+  check valid to decide whether the design can be saved or run.
+type: object
+additionalProperties: false
+required: [valid]
+properties:
+  valid:
+    type: boolean
+    description: Whether the schematic passed verification.
+    examples: [true]
+  message:
+    type: string
+    description: Success summary when valid.
+    examples: ["Schematic verified: 3 blocks, 2 connections; enabled sources, material flow, assemblers, and destinations are consistent."]
+  errors:
+    type: array
+    description: Actionable diagnostics when invalid.
+    items:
+      type: string
+    examples:
+      - ["Connection references an unknown source block."]

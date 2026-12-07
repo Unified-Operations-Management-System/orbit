@@ -1,0 +1,29 @@
+{
+  "name": "@orbit/simulation-ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@orbit/sim-view": "workspace:*",
+    "@radix-ui/react-tooltip": "^1.4.1",
+    "lucide-react": "^1.83.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@orbit/tsconfig": "workspace:*",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

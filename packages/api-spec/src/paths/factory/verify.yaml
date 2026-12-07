@@ -1,0 +1,27 @@
+post:
+  operationId: verifySchematic
+  summary: Verify a factory schematic
+  description: |
+    Runs the simulator CLI with --verify --layout-stdin and returns
+    material-flow diagnostics. Always returns 200; check valid to decide
+    whether the design can be saved or run.
+  tags: [factory]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/factory/RunSchematicRequest.yaml
+  responses:
+    "200":
+      description: Verification completed; check valid flag.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/factory/VerificationResult.yaml
+    "400":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    "413":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

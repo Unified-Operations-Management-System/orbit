@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0",
+  "grid": {"columns": 128, "rows": 128, "coordinateSystem": "zero-based"},
+  "blocks": [
+    {
+      "id": "buffer",
+      "name": "Buffer",
+      "position": {"column": 0, "row": 0},
+      "config": {
+        "capacityPerMinute": 60,
+        "enabled": true,
+        "parts": [
+          {"type": "buffer", "item": "widget", "capacity": 2, "initialStock": 3}
+        ]
+      }
+    }
+  ],
+  "connections": []
+}

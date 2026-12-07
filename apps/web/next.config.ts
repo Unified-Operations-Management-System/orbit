@@ -14,8 +14,13 @@ const nextConfig: NextConfig = {
   // In a monorepo, trace files from the repo root so workspace packages are included.
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
 
-  // The api-client package ships TypeScript source; let Next compile it.
-  transpilePackages: ["@orbit/api-client", "@orbit/design-tokens"],
+  // Workspace simulation packages ship TypeScript source; let Next compile them.
+  transpilePackages: [
+    "@orbit/api-client",
+    "@orbit/design-tokens",
+    "@orbit/sim-view",
+    "@orbit/simulation-ui",
+  ],
 
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_URL}/:path*` }];

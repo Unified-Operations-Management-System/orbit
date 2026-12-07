@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "1.0",
+  "grid": {"columns": 128, "rows": 128, "coordinateSystem": "zero-based"},
+  "blocks": [
+    {
+      "id": "source",
+      "name": "Source",
+      "position": {"column": 1, "row": 1},
+      "config": {
+        "capacityPerMinute": 60,
+        "enabled": true,
+        "parts": [
+          {"type": "source", "item": "ore", "quantityPerCycle": 2, "intervalTicks": 4}
+        ]
+      }
+    },
+    {
+      "id": "assembler",
+      "name": "Assembler",
+      "position": {"column": 2, "row": 1},
+      "config": {
+        "capacityPerMinute": 45,
+        "enabled": true,
+        "parts": [
+          {"type": "processor", "inputItem": "ore", "outputItem": "plate", "processingTicks": 3, "scrapPercent": 1},
+          {"type": "buffer", "item": "plate", "capacity": 10, "initialStock": 2}
+        ]
+      }
+    },
+    {
+      "id": "destination",
+      "name": "Destination",
+      "position": {"column": 3, "row": 1},
+      "config": {
+        "capacityPerMinute": 90,
+        "enabled": true,
+        "parts": [
+          {"type": "sink", "item": "plate", "quantityPerCycle": 1}
+        ]
+      }
+    }
+  ],
+  "connections": [
+    {"id": "ore-line", "from": "source", "to": "assembler", "delayTicks": 2},
+    {"id": "plate-line", "from": "assembler", "to": "destination", "delayTicks": 3}
+  ]
+}

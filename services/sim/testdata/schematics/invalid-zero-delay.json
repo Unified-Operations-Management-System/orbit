@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "1.0",
+  "grid": {"columns": 128, "rows": 128, "coordinateSystem": "zero-based"},
+  "blocks": [
+    {
+      "id": "source",
+      "name": "Source",
+      "position": {"column": 0, "row": 0},
+      "config": {"capacityPerMinute": 60, "enabled": true, "parts": []}
+    },
+    {
+      "id": "destination",
+      "name": "Destination",
+      "position": {"column": 1, "row": 0},
+      "config": {"capacityPerMinute": 60, "enabled": true, "parts": []}
+    }
+  ],
+  "connections": [
+    {"id": "wire-1", "from": "source", "to": "destination", "delayTicks": 0}
+  ]
+}

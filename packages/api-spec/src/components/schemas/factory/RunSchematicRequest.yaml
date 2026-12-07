@@ -1,0 +1,9 @@
+title: RunSchematicRequest
+description: Wrapper for a factory schematic run or verification request.
+type: object
+additionalProperties: false
+required: [schematic]
+properties:
+  schematic:
+    $ref: Schematic.yaml
+    description: The factory schematic to run or verify.

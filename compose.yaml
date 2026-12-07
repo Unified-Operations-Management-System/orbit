@@ -1,7 +1,11 @@
 # Production-like local run:  docker compose up --build
 services:
   api:
-    build: ./services/api
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      SIM_BINARY: /factory_cli
     ports:
       - "8080:8080"
 

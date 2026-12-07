@@ -1,0 +1,27 @@
+post:
+  operationId: runSchematic
+  summary: Run a factory schematic
+  description: |
+    Validates the schematic, launches the simulator CLI with --layout-stdin,
+    and returns ordered simulation events for playback. When the CLI emits
+    no events, returns a deterministic sample production cycle.
+  tags: [factory]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/factory/RunSchematicRequest.yaml
+  responses:
+    "200":
+      description: Simulation completed; events available for playback.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/factory/RunResult.yaml
+    "400":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    "413":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

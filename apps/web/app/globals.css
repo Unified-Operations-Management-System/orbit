@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Include simulation-ui component classes for Tailwind scanning. */
+@source "../../packages/simulation-ui/src";
+
 /* Orbit tokens. Values must match packages/design-tokens/src/index.ts
    (checked by `pnpm --filter @orbit/design-tokens test`). Light theme only for now. */
 @theme {

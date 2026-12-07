@@ -1,0 +1,55 @@
+title: RunResult
+description: |
+  Completed simulation run. Events are ordered NDJSON records from the
+  simulator CLI stdout, or deterministic sample production-cycle events
+  when the CLI emits no events. Each event has seq, time, type and payload.
+type: object
+additionalProperties: false
+required: [status, events]
+properties:
+  status:
+    type: string
+    const: completed
+    description: Run completion marker.
+    examples: ["completed"]
+  events:
+    type: array
+    description: Ordered simulation events for frontend playback.
+    items:
+      type: object
+      additionalProperties: true
+      description: Single simulation event (seq, time, type, payload).
+      required: [seq, time, type, payload]
+      properties:
+        seq:
+          type: integer
+          minimum: 0
+          description: Monotonically increasing sequence number.
+          examples: [0]
+        time:
+          type: integer
+          description: Simulation time in ticks.
+          examples: [0]
+        type:
+          type: string
+          description: Event type, e.g. order_released, step_started, stock_changed.
+          examples: ["order_released"]
+        payload:
+          type: object
+          additionalProperties: true
+          description: Type-specific payload.
+    examples:
+      - - seq: 0
+          time: 0
+          type: order_released
+          payload:
+            order: order-001
+            product: widget
+            quantity: 3
+        - seq: 1
+          time: 0
+          type: job_created
+          payload:
+            job: job-001
+            order: order-001
+            quantity: 3

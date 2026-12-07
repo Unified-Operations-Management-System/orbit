@@ -78,6 +78,50 @@ export interface paths {
         patch: operations["updateTodo"];
         trace?: never;
     };
+    "/api/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a factory schematic
+         * @description Validates the schematic, launches the simulator CLI with --layout-stdin,
+         *     and returns ordered simulation events for playback. When the CLI emits
+         *     no events, returns a deterministic sample production cycle.
+         */
+        post: operations["runSchematic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a factory schematic
+         * @description Runs the simulator CLI with --verify --layout-stdin and returns
+         *     material-flow diagnostics. Always returns 200; check valid to decide
+         *     whether the design can be saved or run.
+         */
+        post: operations["verifySchematic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -165,6 +209,302 @@ export interface components {
         UpdateTodoRequest: {
             /** @description The new value of the `done` flag. */
             done: boolean;
+        };
+        /**
+         * Schematic
+         * @description Factory simulation grid schematic (schemaVersion 1.0).
+         *     128x128 zero-based grid with blocks and connections.
+         *     Deeper rules (unique IDs, material-compatible routes, positive delays)
+         *     are enforced by the simulator CLI and the API handler.
+         * @example {
+         *       "schemaVersion": "1.0",
+         *       "grid": {
+         *         "columns": 128,
+         *         "rows": 128,
+         *         "coordinateSystem": "zero-based"
+         *       },
+         *       "blocks": [
+         *         {
+         *           "id": "source",
+         *           "name": "Source",
+         *           "position": {
+         *             "column": 1,
+         *             "row": 1
+         *           },
+         *           "config": {
+         *             "capacityPerMinute": 60,
+         *             "enabled": true,
+         *             "parts": [
+         *               {
+         *                 "type": "source",
+         *                 "item": "ore",
+         *                 "quantityPerCycle": 2,
+         *                 "intervalTicks": 4
+         *               }
+         *             ]
+         *           }
+         *         },
+         *         {
+         *           "id": "assembler",
+         *           "name": "Assembler",
+         *           "position": {
+         *             "column": 2,
+         *             "row": 1
+         *           },
+         *           "config": {
+         *             "capacityPerMinute": 60,
+         *             "enabled": true,
+         *             "parts": [
+         *               {
+         *                 "type": "processor",
+         *                 "inputItem": "ore",
+         *                 "outputItem": "plate",
+         *                 "processingTicks": 3,
+         *                 "scrapPercent": 1
+         *               }
+         *             ]
+         *           }
+         *         },
+         *         {
+         *           "id": "destination",
+         *           "name": "Destination",
+         *           "position": {
+         *             "column": 3,
+         *             "row": 1
+         *           },
+         *           "config": {
+         *             "capacityPerMinute": 60,
+         *             "enabled": true,
+         *             "parts": [
+         *               {
+         *                 "type": "sink",
+         *                 "item": "plate",
+         *                 "quantityPerCycle": 1
+         *               }
+         *             ]
+         *           }
+         *         }
+         *       ],
+         *       "connections": [
+         *         {
+         *           "id": "ore-line",
+         *           "from": "source",
+         *           "to": "assembler",
+         *           "delayTicks": 2
+         *         },
+         *         {
+         *           "id": "plate-line",
+         *           "from": "assembler",
+         *           "to": "destination",
+         *           "delayTicks": 3
+         *         }
+         *       ]
+         *     }
+         */
+        Schematic: {
+            /**
+             * @description Schematic format version.
+             * @example 1.0
+             * @constant
+             */
+            schemaVersion: "1.0";
+            /** @description Fixed 128x128 zero-based grid. */
+            grid: {
+                /**
+                 * @description Grid width.
+                 * @example 128
+                 * @constant
+                 */
+                columns: 128;
+                /**
+                 * @description Grid height.
+                 * @example 128
+                 * @constant
+                 */
+                rows: 128;
+                /**
+                 * @description Origin at top-left, zero-indexed.
+                 * @example zero-based
+                 * @constant
+                 */
+                coordinateSystem: "zero-based";
+            };
+            /** @description Placed factory blocks. */
+            blocks: {
+                /**
+                 * @description Block ID, unique per schematic.
+                 * @example source
+                 */
+                id: string;
+                /**
+                 * @description Display name.
+                 * @example Source
+                 */
+                name: string;
+                position: {
+                    /**
+                     * @description Zero-based column.
+                     * @example 1
+                     */
+                    column: number;
+                    /**
+                     * @description Zero-based row.
+                     * @example 1
+                     */
+                    row: number;
+                };
+                config: {
+                    /**
+                     * @description Processing capacity per minute.
+                     * @example 60
+                     */
+                    capacityPerMinute: number;
+                    /**
+                     * @description Whether the block participates in runs.
+                     * @example true
+                     */
+                    enabled: boolean;
+                    /**
+                     * @description Functional parts; part types must be unique per block.
+                     * @example [
+                     *       {
+                     *         "type": "source",
+                     *         "item": "ore",
+                     *         "quantityPerCycle": 2,
+                     *         "intervalTicks": 4
+                     *       }
+                     *     ]
+                     */
+                    parts?: ({
+                        /**
+                         * @description Part discriminator.
+                         * @example source
+                         * @enum {string}
+                         */
+                        type: "source" | "processor" | "buffer" | "sink";
+                    } & {
+                        [key: string]: unknown;
+                    })[];
+                };
+            }[];
+            /** @description Directed material routes between blocks. */
+            connections: {
+                /**
+                 * @description Connection ID, unique per schematic.
+                 * @example ore-line
+                 */
+                id: string;
+                /**
+                 * @description Source block ID.
+                 * @example source
+                 */
+                from: string;
+                /**
+                 * @description Destination block ID.
+                 * @example assembler
+                 */
+                to: string;
+                /**
+                 * @description Transport delay in ticks.
+                 * @default 1
+                 * @example 2
+                 */
+                delayTicks: number;
+            }[];
+        };
+        /**
+         * RunSchematicRequest
+         * @description Wrapper for a factory schematic run or verification request.
+         */
+        RunSchematicRequest: {
+            /** @description The factory schematic to run or verify. */
+            schematic: components["schemas"]["Schematic"];
+        };
+        /**
+         * RunResult
+         * @description Completed simulation run. Events are ordered NDJSON records from the
+         *     simulator CLI stdout, or deterministic sample production-cycle events
+         *     when the CLI emits no events. Each event has seq, time, type and payload.
+         */
+        RunResult: {
+            /**
+             * @description Run completion marker.
+             * @example completed
+             * @constant
+             */
+            status: "completed";
+            /**
+             * @description Ordered simulation events for frontend playback.
+             * @example [
+             *       {
+             *         "seq": 0,
+             *         "time": 0,
+             *         "type": "order_released",
+             *         "payload": {
+             *           "order": "order-001",
+             *           "product": "widget",
+             *           "quantity": 3
+             *         }
+             *       },
+             *       {
+             *         "seq": 1,
+             *         "time": 0,
+             *         "type": "job_created",
+             *         "payload": {
+             *           "job": "job-001",
+             *           "order": "order-001",
+             *           "quantity": 3
+             *         }
+             *       }
+             *     ]
+             */
+            events: ({
+                /**
+                 * @description Monotonically increasing sequence number.
+                 * @example 0
+                 */
+                seq: number;
+                /**
+                 * @description Simulation time in ticks.
+                 * @example 0
+                 */
+                time: number;
+                /**
+                 * @description Event type, e.g. order_released, step_started, stock_changed.
+                 * @example order_released
+                 */
+                type: string;
+                /** @description Type-specific payload. */
+                payload: {
+                    [key: string]: unknown;
+                };
+            } & {
+                [key: string]: unknown;
+            })[];
+        };
+        /**
+         * VerificationResult
+         * @description Material-flow verification outcome. Always returned with HTTP 200;
+         *     check valid to decide whether the design can be saved or run.
+         */
+        VerificationResult: {
+            /**
+             * @description Whether the schematic passed verification.
+             * @example true
+             */
+            valid: boolean;
+            /**
+             * @description Success summary when valid.
+             * @example Schematic verified: 3 blocks, 2 connections; enabled sources, material flow, assemblers, and destinations are consistent.
+             */
+            message?: string;
+            /**
+             * @description Actionable diagnostics when invalid.
+             * @example [
+             *       "Connection references an unknown source block."
+             *     ]
+             */
+            errors?: string[];
         };
     };
     responses: {
@@ -377,6 +717,60 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    runSchematic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSchematicRequest"];
+            };
+        };
+        responses: {
+            /** @description Simulation completed; events available for playback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            413: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    verifySchematic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSchematicRequest"];
+            };
+        };
+        responses: {
+            /** @description Verification completed; check valid flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            413: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };
     };

@@ -14,8 +14,10 @@ import (
 
 // NewHandler returns the full API handler. allowedOrigins is a comma-separated
 // list of browser origins allowed to call the API cross-origin.
-func NewHandler(allowedOrigins string) (http.Handler, error) {
-	strict := oapi.NewStrictHandlerWithOptions(server.New(), nil, oapi.StrictHTTPServerOptions{
+// simBinary is the absolute path to the factory_cli simulator (may be empty,
+// in which case /api/v1/runs and /api/v1/verify return 503).
+func NewHandler(allowedOrigins string, simBinary string) (http.Handler, error) {
+	strict := oapi.NewStrictHandlerWithOptions(server.NewWithSim(simBinary, 120), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},
