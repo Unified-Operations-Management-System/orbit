@@ -82,6 +82,20 @@ type TimeOffRepository interface {
 	Save(ctx context.Context, t TimeOff) error
 }
 
+// PayrollRepository reads and writes pay rates, payroll runs and pay statements.
+type PayrollRepository interface {
+	Rates(ctx context.Context, org oam.OrgID) ([]PayRate, error)
+	SaveRate(ctx context.Context, r PayRate) error
+	Runs(ctx context.Context, org oam.OrgID) ([]PayrollRun, error)
+	// RunFor returns the run for a pay period, or ErrNotFound.
+	RunFor(ctx context.Context, org oam.OrgID, period PeriodID) (PayrollRun, error)
+	// SaveRun inserts a run with its statements. A second run for a period is ErrAlreadyRun.
+	SaveRun(ctx context.Context, r PayrollRun) error
+	// Statements lists statements, newest pay date first. member "" means everyone.
+	Statements(ctx context.Context, org oam.OrgID, member oam.MemberID, period PeriodID) ([]PayStatement, error)
+	Statement(ctx context.Context, org oam.OrgID, id StatementID) (PayStatement, error)
+}
+
 // SwapFilter narrows a swap query. Scope applies to the person giving the shift away.
 type SwapFilter struct {
 	Scope

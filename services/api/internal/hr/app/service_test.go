@@ -54,7 +54,7 @@ func setup(t *testing.T) fixture {
 	clock := &fakeClock{t: monday}
 	n := 0
 	svc := app.NewService(app.Deps{
-		Shifts: store.Shifts(), TimeOff: store.TimeOff(), Availability: store.Availability(), Swaps: store.Swaps(), Entries: store.Entries(), Corrections: store.Corrections(),
+		Shifts: store.Shifts(), TimeOff: store.TimeOff(), Availability: store.Availability(), Swaps: store.Swaps(), Payroll: store.Payroll(), Entries: store.Entries(), Corrections: store.Corrections(),
 		Periods: store.Periods(), Settings: store.Settings(), People: store.People(),
 		Tx: infra.Tx{DB: conn}, Clock: clock,
 		NewID: func(prefix string) string { n++; return prefix + "-test-" + string(rune('a'+n)) },
