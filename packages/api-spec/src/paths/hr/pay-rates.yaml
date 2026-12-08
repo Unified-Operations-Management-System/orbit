@@ -1,0 +1,22 @@
+get:
+  operationId: listPayRates
+  summary: List pay rates
+  description: Everyone's hourly rate. Owner and HR administrators only (403 for others).
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: Pay rates.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/hr/PayRate.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

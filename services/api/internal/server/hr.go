@@ -28,6 +28,8 @@ func classify(err error) (int, oapi.Problem) {
 		away    domain.OnTimeOffError
 		busy    domain.UnavailableError
 		short   domain.NotEnoughLeaveError
+		norate  domain.MissingRateError
+		waiting domain.PendingCorrectionError
 	)
 	field := func(loc, msg string) oapi.Problem {
 		p := problem(http.StatusUnprocessableEntity, errors.New("validation failed"))
@@ -42,7 +44,7 @@ func classify(err error) (int, oapi.Problem) {
 	case errors.As(err, &early), errors.Is(err, domain.ErrAlreadyClockedIn), errors.Is(err, domain.ErrNotClockedIn),
 		errors.Is(err, domain.ErrPeriodClosed), errors.Is(err, domain.ErrPendingExists), errors.Is(err, domain.ErrNotPending),
 		errors.Is(err, domain.ErrShiftStarted), errors.Is(err, domain.ErrShiftPublished), errors.Is(err, domain.ErrNotSchedulable),
-		errors.Is(err, domain.ErrSwapPending):
+		errors.Is(err, domain.ErrSwapPending), errors.Is(err, domain.ErrAlreadyRun):
 		return http.StatusConflict, problem(http.StatusConflict, err)
 	case errors.As(err, &ve):
 		return http.StatusUnprocessableEntity, field("body."+ve.Field, ve.Message)
@@ -58,6 +60,12 @@ func classify(err error) (int, oapi.Problem) {
 		return http.StatusUnprocessableEntity, field("body.startsAt", busy.Error())
 	case errors.As(err, &short):
 		return http.StatusUnprocessableEntity, field("body.endsAt", short.Error())
+	case errors.Is(err, domain.ErrPeriodNotClosed):
+		return http.StatusUnprocessableEntity, field("body.periodId", err.Error())
+	case errors.As(err, &norate):
+		return http.StatusUnprocessableEntity, field("body.periodId", norate.Error())
+	case errors.As(err, &waiting):
+		return http.StatusUnprocessableEntity, field("body.periodId", waiting.Error())
 	case errors.Is(err, domain.ErrSwapNotTeam):
 		return http.StatusUnprocessableEntity, field("body.toMemberId", err.Error())
 	case errors.Is(err, domain.ErrAdjustmentNotAcked):
