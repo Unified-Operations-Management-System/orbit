@@ -5,6 +5,7 @@ import { DashboardPage, PageHeader, Tabs } from "@/components/ui";
 import { useRole } from "@/lib/role";
 import { CorrectionsView } from "./corrections-view";
 import { EmployeesView } from "./employees-view";
+import { PayrollView } from "./payroll-view";
 import { ScheduleView } from "./schedule-view";
 import { AvailabilityView } from "./availability-view";
 import { SwapsView } from "./swaps-view";
@@ -18,6 +19,8 @@ const reviewerTabs = [
   { id: "swaps", label: "Shift swaps" },
   { id: "employees", label: "Employees" },
 ];
+// Only the owner runs payroll.
+const ownerTabs = [...reviewerTabs, { id: "payroll", label: "Payroll" }];
 const employeeTabs = [
   { id: "timecard", label: "My timecard" },
   { id: "shifts", label: "My shifts" },
@@ -31,7 +34,7 @@ const employeeTabs = [
 export function HrView() {
   const { role } = useRole();
   const canReview = role === "owner" || role === "supervisor";
-  const tabs = canReview ? reviewerTabs : employeeTabs;
+  const tabs = role === "owner" ? ownerTabs : canReview ? reviewerTabs : employeeTabs;
   const [tab, setTab] = useState(tabs[0].id);
   // Set when "n to review" on an employee opens the corrections tab for them.
   const [forEmployee, setForEmployee] = useState("");
@@ -53,7 +56,9 @@ export function HrView() {
         </>
       }
     >
-      {canReview && tab === "schedule" ? (
+      {role === "owner" && tab === "payroll" ? (
+        <PayrollView />
+      ) : canReview && tab === "schedule" ? (
         <ScheduleView />
       ) : canReview && tab === "employees" ? (
         <EmployeesView onReviewCorrections={reviewCorrections} />
