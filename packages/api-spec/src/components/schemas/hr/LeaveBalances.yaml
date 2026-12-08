@@ -1,0 +1,15 @@
+title: LeaveBalances
+type: object
+description: A member's leave balance for one year.
+required: [memberId, year, balances]
+properties:
+  memberId:
+    type: string
+    examples: [m-3]
+  year:
+    type: integer
+    examples: [2026]
+  balances:
+    type: array
+    items:
+      $ref: LeaveBalance.yaml

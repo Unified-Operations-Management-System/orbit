@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { chargeTypeLabels, type AllocationMethod, type Item, type PurchaseOrder, type Shipment } from "../data/cost-capture";
+import { chargeTypeLabels, type AllocationMethod, type Item, type PurchaseOrder, type Shipment } from "../api";
 import { formatMoney, formatPercent, formatQuantity, formatUnitCost } from "../format";
 import { Button, RadioGroup } from "@/components/ui";
-import { PrototypeNotice, Section, numClass, tableClass, tdClass, thClass } from "./ui";
+import { Section, numClass, tableClass, tdClass, thClass } from "./ui";
 
 // Interactive part of W-CA-05 (UC-CA-14 Review Landed Cost Breakdown).
 
@@ -140,7 +140,7 @@ export function LandedCostBreakdown({ shipment, order, items }: { shipment: Ship
                   amount={chosen.charges[c.id]}
                   total={chosen.total}
                   source={`Invoice ${c.invoiceRef}: ${formatMoney(c.amount, c.currency)}${
-                    c.basis === "shared" ? `, shared by ${view}` : ", charged to this line only"
+                    !c.lineId ? `, shared by ${view}` : ", charged to this line only"
                   }${c.currency !== "CAD" && rateNote ? `, converted at the ${rateNote}` : ""}`}
                 />
               ))}
@@ -159,7 +159,7 @@ export function LandedCostBreakdown({ shipment, order, items }: { shipment: Ship
         </Section>
       )}
 
-      <PrototypeNotice>figures for {shipment.reference} are the API&apos;s expected results for this sample shipment (worked example in UC-CA-15).</PrototypeNotice>
+      <p className="text-sm text-muted">Calculated by the Orbit API from the recorded charges and receipt (UC-CA-15).</p>
     </div>
   );
 }

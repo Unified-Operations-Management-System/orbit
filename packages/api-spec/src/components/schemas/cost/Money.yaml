@@ -1,0 +1,7 @@
+title: Money
+type: string
+description: |
+  A money amount as a decimal string with exactly two decimals. Money never travels as a
+  float (Financial accuracy NFR). Negative only for supplier credits.
+pattern: '^-?\d+\.\d{2}$'
+examples: ["3200.00"]

@@ -18,6 +18,7 @@ const midnight = () => {
 // The API checks the dates and overlaps; the screen shows its answer.
 export default function TimeOffScreen() {
   const list = $api.useQuery("get", "/hr/time-off");
+  const balance = $api.useQuery("get", "/hr/time-off/balance");
   const refresh = useRefreshHr();
   const ask = $api.useMutation("post", "/hr/time-off", { onSuccess: refresh });
   const withdraw = $api.useMutation("post", "/hr/time-off/{timeOffId}/withdraw", { onSuccess: refresh });
@@ -40,6 +41,19 @@ export default function TimeOffScreen() {
 
   return (
     <HrScreen eyebrow="HR" title="Time off" backLabel="Home">
+      {/* SCRUM-20: what's left this year; pending days are held until they're reviewed. */}
+      {balance.data ? (
+        <View style={styles.balances}>
+          {balance.data.balances.map((b) => (
+            <View key={b.kind} style={styles.balance}>
+              <T variant="label">{b.kind}</T>
+              <T variant="h2">{b.remaining}</T>
+              <T style={hrStyles.muted}>of {b.allowed} left</T>
+              {b.pending ? <T style={hrStyles.muted}>{b.pending} pending</T> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Card style={hrStyles.card}>
         <T variant="label">Ask for time off</T>
         <View style={styles.dateRow}>
@@ -124,4 +138,6 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, gap: space[1] },
   itemTitle: { fontFamily: fonts.bold },
   itemSide: { alignItems: "flex-end", gap: space[1] },
+  balances: { flexDirection: "row", gap: space[2] },
+  balance: { flex: 1, gap: 2, padding: space[3], borderWidth: 1, borderColor: colors.line },
 });

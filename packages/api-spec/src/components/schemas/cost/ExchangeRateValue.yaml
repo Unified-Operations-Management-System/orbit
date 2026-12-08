@@ -1,0 +1,5 @@
+title: ExchangeRateValue
+type: string
+description: CAD per one unit of a foreign currency, as a decimal string with four decimals.
+pattern: '^\d+\.\d{4}$'
+examples: ["1.3720"]

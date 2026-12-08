@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import type { CurrencyCode, Item, Supplier } from "../data/cost-capture";
+import { browserApi } from "@/lib/api/browser";
+import { authHeaders } from "@/lib/role";
+import { problemMessage, type CurrencyCode, type Item, type Supplier } from "../api";
+import { useCost } from "../cost-data";
 import { Alert, Button, DateInput, Input, Select } from "@/components/ui";
 import { centsToAmount, formatMoney, toCents } from "../format";
 import { linkClass } from "./ui";
 
 // W-CA-03: new purchase order (UC-CA-11 Record Purchase Order).
-// Prototype: validation mirrors RULE-CA-03/04 so the flow can be demonstrated, but nothing is
-// saved. The Go API will own these checks (apps/web/README.md, rule 7).
+// The form checks RULE-CA-03/04 as the bookkeeper types so mistakes show early; the Go API
+// checks them again, numbers the order and stamps the provisional rate when it is saved.
 
 type Line = { key: string; itemId: string; quantity: string; unitPrice: string };
-type Outcome = { kind: "open" | "draft"; number: string } | null;
+type Outcome = { kind: "open" | "draft"; number: string; id: string } | null;
 
 const currencyOptions = [
   { value: "CAD", label: "CAD" },
@@ -30,10 +33,13 @@ export function PurchaseOrderForm({
   suppliers: Supplier[];
   items: Item[];
   nextNumber: string;
-  /** CAD per unit of each foreign currency today (sample values). */
-  rates: Record<Exclude<CurrencyCode, "CAD">, string>;
+  /** CAD per unit of each foreign currency, latest recorded rate. */
+  rates: Partial<Record<CurrencyCode, string>>;
 }) {
   const formId = useId();
+  const cost = useCost();
+  const [saving, setSaving] = useState(false);
+  const [apiError, setApiError] = useState<string>();
   const [suppliers, setSuppliers] = useState(initialSuppliers);
   const [supplierId, setSupplierId] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>("CAD");
@@ -48,7 +54,7 @@ export function PurchaseOrderForm({
   const [outcome, setOutcome] = useState<Outcome>(null);
 
   const supplier = suppliers.find((s) => s.id === supplierId);
-  const rate = currency === "CAD" ? null : rates[currency];
+  const rate = currency === "CAD" ? null : (rates[currency] ?? null);
 
   function chooseSupplier(id: string) {
     if (id === "__new") {
@@ -60,15 +66,17 @@ export function PurchaseOrderForm({
     if (s) setCurrency(s.currency); // step 4: supplier's currency and terms fill in
   }
 
-  function saveNewSupplier() {
+  async function saveNewSupplier() {
     if (!newSupplier || !newSupplier.name.trim()) return;
-    const id = `SUP-NEW-${suppliers.length + 1}`;
-    setSuppliers([
-      ...suppliers,
-      { id, name: newSupplier.name.trim(), country: newSupplier.country.trim() || "—", currency: newSupplier.currency, paymentTerms: newSupplier.terms },
-    ]);
-    setSupplierId(id);
-    setCurrency(newSupplier.currency);
+    const { data, error } = await browserApi.POST("/cost/suppliers", {
+      headers: authHeaders(cost.role),
+      body: { name: newSupplier.name.trim(), country: newSupplier.country.trim() || undefined, currency: newSupplier.currency, paymentTerms: newSupplier.terms },
+    });
+    if (error) return setApiError(problemMessage(error));
+    setApiError(undefined);
+    setSuppliers([...suppliers, data]);
+    setSupplierId(data.id);
+    setCurrency(data.currency);
     setNewSupplier(null);
   }
 
@@ -117,9 +125,27 @@ export function PurchaseOrderForm({
     return found;
   }
 
-  function submit(kind: "open" | "draft") {
+  async function submit(kind: "open" | "draft") {
     setAttempted(kind);
-    if (validate(kind === "draft").length === 0) setOutcome({ kind, number: nextNumber });
+    if (validate(kind === "draft").length > 0 || saving) return;
+    setSaving(true);
+    const { data, error } = await browserApi.POST("/cost/purchase-orders", {
+      headers: authHeaders(cost.role),
+      body: {
+        supplierId,
+        currency,
+        status: kind,
+        ...(expected ? { expectedDelivery: expected } : {}),
+        lines: lines
+          .filter((l) => l.itemId)
+          .map((l) => ({ itemId: l.itemId, quantity: Number(l.quantity), unitPrice: centsToAmount(toCents(l.unitPrice) ?? 0) })),
+      },
+    });
+    setSaving(false);
+    if (error) return setApiError(problemMessage(error));
+    setApiError(undefined);
+    setOutcome({ kind, number: data.number, id: data.id });
+    cost.reload();
   }
 
   const errors = attempted ? validate(attempted === "draft") : [];
@@ -132,16 +158,13 @@ export function PurchaseOrderForm({
             {supplier?.name} · {formatMoney(centsToAmount(totalCents), currency)}
             {rate && ` · about ${formatMoney(centsToAmount(cadEstimateCents))} at today's provisional rate`}
           </p>
-          <p className="mt-1 text-sm text-muted">
-            Prototype: the order isn&apos;t stored yet. Saving arrives with the purchase order endpoints (SCRUM-61).
-          </p>
         </Alert>
         <div className="flex gap-6">
           <Link className={linkClass} href="/analytics/purchase-orders">
             Back to purchase orders
           </Link>
-          <Link className={linkClass} href="/analytics/purchase-orders/po-1045">
-            See an open order with a shipment
+          <Link className={linkClass} href={`/analytics/purchase-orders/${outcome.id}`}>
+            Open {outcome.number}
           </Link>
         </div>
       </div>
@@ -157,7 +180,7 @@ export function PurchaseOrderForm({
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
-        submit("open");
+        void submit("open");
       }}
     >
       <h2 id={`${formId}-title`} className="sr-only">
@@ -165,7 +188,7 @@ export function PurchaseOrderForm({
       </h2>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label="Number" value={nextNumber} readOnly />
+        <Input label="Number" value={nextNumber} hint="Assigned when saved" readOnly />
         <Select
           label="Supplier"
           placeholder="Select a supplier…"
@@ -194,7 +217,7 @@ export function PurchaseOrderForm({
           />
           <Select label="Payment terms" value={newSupplier.terms} options={termOptions} onChange={(v) => setNewSupplier({ ...newSupplier, terms: v })} />
           <div className="flex gap-2 sm:col-span-4">
-            <Button type="button" variant="secondary" onClick={saveNewSupplier}>
+            <Button type="button" variant="secondary" onClick={() => void saveNewSupplier()}>
               Add supplier
             </Button>
             <Button type="button" variant="ghost" onClick={() => setNewSupplier(null)}>
@@ -208,7 +231,7 @@ export function PurchaseOrderForm({
         <Select label="Currency" value={currency} options={currencyOptions} onChange={(v) => setCurrency(v as CurrencyCode)} />
         <div className="flex flex-col gap-1">
           <span className={labelClass}>Provisional exchange rate</span>
-          <p className="flex h-11 items-center">{rate ? `1 ${currency} = ${rate} CAD (today)` : "Not needed for CAD"}</p>
+          <p className="flex h-11 items-center">{currency === "CAD" ? "Not needed for CAD" : rate ? `1 ${currency} = ${rate} CAD (latest)` : `No ${currency} rate recorded`}</p>
         </div>
         <DateInput
           label="Expected delivery"
@@ -315,9 +338,13 @@ export function PurchaseOrderForm({
         </Alert>
       )}
 
+      {apiError && <Alert tone="error" title={apiError} />}
+
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit">Submit purchase order</Button>
-        <Button type="button" variant="secondary" onClick={() => submit("draft")}>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Submit purchase order"}
+        </Button>
+        <Button type="button" variant="secondary" disabled={saving} onClick={() => void submit("draft")}>
           Save as draft
         </Button>
         {confirmCancel ? (

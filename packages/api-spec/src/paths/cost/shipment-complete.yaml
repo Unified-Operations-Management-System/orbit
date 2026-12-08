@@ -1,0 +1,38 @@
+parameters:
+  - $ref: ../../components/parameters/ShipmentId.yaml
+
+post:
+  operationId: completeShipmentCosts
+  summary: Mark shipment charges complete
+  description: |
+    Marks every charge recorded and, for a foreign-currency order, records the settlement rate.
+    The landed cost then becomes final (RULE-CA-11). 422 when a foreign-currency order has no
+    settlement; 409 if already final. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/cost/CompleteShipmentCostsRequest.yaml
+  responses:
+    "200":
+      description: The shipment, now final.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/Shipment.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

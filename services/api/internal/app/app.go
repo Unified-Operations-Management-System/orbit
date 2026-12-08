@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	costapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/app"
+	costinfra "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/infra"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
 	hrapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/app"
 	hrinfra "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/infra"
@@ -64,12 +66,20 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 	// HR Management: schedules, time and attendance and corrections over the same database.
 	hrStore := hrinfra.NewStore(conn)
 	hrService := hrapp.NewService(hrapp.Deps{
-		Shifts: hrStore.Shifts(), TimeOff: hrStore.TimeOff(), Entries: hrStore.Entries(), Corrections: hrStore.Corrections(),
+		Shifts: hrStore.Shifts(), TimeOff: hrStore.TimeOff(), Availability: hrStore.Availability(), Swaps: hrStore.Swaps(), Entries: hrStore.Entries(), Corrections: hrStore.Corrections(),
 		Periods: hrStore.Periods(), Settings: hrStore.Settings(), People: hrStore.People(),
 		Tx: hrinfra.Tx{DB: conn}, Clock: clock, NewID: hrinfra.NewID,
 	})
 
-	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, authService, hrService), nil, oapi.StrictHTTPServerOptions{
+	// Cost Analytics: purchase orders, shipment charges and landed cost, gated by the
+	// costs.view row of the same roles matrix OAM edits.
+	costStore := costinfra.NewStore(conn)
+	costService := costapp.NewService(costapp.Deps{
+		Catalog: costStore.Catalog(), Orders: costStore.Orders(), Shipments: costStore.Shipments(),
+		Permissions: infra.NewSQLitePermissionRepository(conn), Tx: costinfra.Tx{DB: conn}, Clock: clock, NewID: costinfra.NewID,
+	})
+
+	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, authService, hrService, costService), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

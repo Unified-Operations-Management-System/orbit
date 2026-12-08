@@ -1,0 +1,4 @@
+title: CostingStatus
+type: string
+description: Provisional until settled and complete, then final (RULE-CA-10, RULE-CA-11).
+enum: [provisional, final]

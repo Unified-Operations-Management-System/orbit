@@ -23,13 +23,15 @@ type Store struct{ db *sql.DB }
 func NewStore(conn *sql.DB) *Store { return &Store{db: conn} }
 
 // Repositories, each a view of the same store.
-func (s *Store) Shifts() domain.ShiftRepository           { return shiftRepo{s.db} }
-func (s *Store) TimeOff() domain.TimeOffRepository        { return timeOffRepo{s.db} }
-func (s *Store) Entries() domain.TimeEntryRepository      { return entryRepo{s.db} }
-func (s *Store) Corrections() domain.CorrectionRepository { return correctionRepo{s.db} }
-func (s *Store) Periods() domain.PayPeriodRepository      { return periodRepo{s.db} }
-func (s *Store) Settings() domain.SettingsRepository      { return settingsRepo{s.db} }
-func (s *Store) People() domain.People                    { return peopleRepo{s.db} }
+func (s *Store) Shifts() domain.ShiftRepository              { return shiftRepo{s.db} }
+func (s *Store) TimeOff() domain.TimeOffRepository           { return timeOffRepo{s.db} }
+func (s *Store) Entries() domain.TimeEntryRepository         { return entryRepo{s.db} }
+func (s *Store) Availability() domain.AvailabilityRepository { return availabilityRepo{s.db} }
+func (s *Store) Swaps() domain.SwapRepository                { return swapRepo{s.db} }
+func (s *Store) Corrections() domain.CorrectionRepository    { return correctionRepo{s.db} }
+func (s *Store) Periods() domain.PayPeriodRepository         { return periodRepo{s.db} }
+func (s *Store) Settings() domain.SettingsRepository         { return settingsRepo{s.db} }
+func (s *Store) People() domain.People                       { return peopleRepo{s.db} }
 
 // ---------- shared helpers ----------
 
@@ -326,6 +328,203 @@ func (r timeOffRepo) Save(ctx context.Context, t domain.TimeOff) error {
 	return nil
 }
 
+// ---------- shift swaps ----------
+
+type swapRepo struct{ db *sql.DB }
+
+const swapSelect = `
+	SELECT w.id, w.org_id, w.shift_id, w.from_member_id, m.name, w.to_member_id, t.name, w.status, w.note,
+	       w.submitted_at, COALESCE(w.reviewer_id, ''), w.reviewed_at
+	FROM hr_shift_swaps w
+	JOIN members m ON m.id = w.from_member_id AND m.org_id = w.org_id
+	JOIN members t ON t.id = w.to_member_id AND t.org_id = w.org_id`
+
+// query reads swap rows, then their shifts (a handful per screen, so one lookup each).
+func (r swapRepo) query(ctx context.Context, q string, args ...any) ([]domain.Swap, error) {
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list swaps: %w", err)
+	}
+	var out []domain.Swap
+	for rows.Next() {
+		var (
+			w                                          domain.Swap
+			id, org, shift, from, to, status, reviewer string
+			submitted                                  string
+			reviewed                                   sql.NullString
+		)
+		if err := rows.Scan(&id, &org, &shift, &from, &w.FromName, &to, &w.ToName, &status, &w.Note, &submitted, &reviewer, &reviewed); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		w.ID, w.OrgID, w.Shift.ID = domain.SwapID(id), oam.OrgID(org), domain.ShiftID(shift)
+		w.FromID, w.ToID, w.ReviewerID, w.Status = oam.MemberID(from), oam.MemberID(to), oam.MemberID(reviewer), domain.SwapStatus(status)
+		if w.SubmittedAt, err = parseTS(submitted); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if reviewed.Valid {
+			at, err := parseTS(reviewed.String)
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			w.ReviewedAt = &at
+		}
+		out = append(out, w)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	shifts := shiftRepo(r)
+	for i := range out {
+		if out[i].Shift, err = shifts.Get(ctx, out[i].OrgID, out[i].Shift.ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (r swapRepo) List(ctx context.Context, f domain.SwapFilter) ([]domain.Swap, error) {
+	var w where
+	w.scope(f.Scope)
+	if f.MemberID != "" {
+		w.add("w.from_member_id = ?", string(f.MemberID))
+	}
+	if f.ShiftID != "" {
+		w.add("w.shift_id = ?", string(f.ShiftID))
+	}
+	if f.Status != "" {
+		w.add("w.status = ?", string(f.Status))
+	}
+	return r.query(ctx, swapSelect+` WHERE `+w.sql()+` ORDER BY w.submitted_at DESC`, w.args...)
+}
+
+func (r swapRepo) Get(ctx context.Context, org oam.OrgID, id domain.SwapID) (domain.Swap, error) {
+	out, err := r.query(ctx, swapSelect+` WHERE w.org_id = ? AND w.id = ?`, string(org), string(id))
+	if err != nil {
+		return domain.Swap{}, err
+	}
+	if len(out) == 0 {
+		return domain.Swap{}, domain.ErrNotFound
+	}
+	return out[0], nil
+}
+
+func (r swapRepo) Save(ctx context.Context, w domain.Swap) error {
+	_, err := db.Q(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO hr_shift_swaps (id, org_id, shift_id, from_member_id, to_member_id, status, note, submitted_at, reviewer_id, reviewed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			status = excluded.status, reviewer_id = excluded.reviewer_id, reviewed_at = excluded.reviewed_at`,
+		string(w.ID), string(w.OrgID), string(w.Shift.ID), string(w.FromID), string(w.ToID), string(w.Status),
+		strings.TrimSpace(w.Note), ts(w.SubmittedAt), nullStr(string(w.ReviewerID)), nullTS(w.ReviewedAt))
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: hr_shift_swaps.shift_id") {
+		return domain.ErrSwapPending
+	}
+	if err != nil {
+		return fmt.Errorf("save swap: %w", err)
+	}
+	return nil
+}
+
+// ---------- availability ----------
+
+type availabilityRepo struct{ db *sql.DB }
+
+// load fills in the saved days of each member matched by w, starting from a full week.
+func (r availabilityRepo) load(ctx context.Context, w where) ([]domain.Availability, error) {
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, `
+		SELECT a.org_id, a.member_id, m.name, a.weekday, a.available, a.from_min, a.to_min, a.updated_at
+		FROM hr_availability a JOIN members m ON m.id = a.member_id AND m.org_id = a.org_id
+		WHERE `+w.sql()+` ORDER BY m.name, a.member_id, a.weekday`, w.args...)
+	if err != nil {
+		return nil, fmt.Errorf("list availability: %w", err)
+	}
+	defer rows.Close()
+	var out []domain.Availability
+	for rows.Next() {
+		var (
+			org, member, name, updated   string
+			weekday, available, from, to int
+		)
+		if err := rows.Scan(&org, &member, &name, &weekday, &available, &from, &to, &updated); err != nil {
+			return nil, err
+		}
+		if len(out) == 0 || out[len(out)-1].MemberID != oam.MemberID(member) {
+			out = append(out, domain.FullAvailability(oam.OrgID(org), oam.MemberID(member), name))
+		}
+		a := &out[len(out)-1]
+		a.Days[weekday-1] = domain.DayAvailability{Weekday: domain.Weekdays[weekday-1], Available: available == 1, From: from, To: to}
+		at, err := parseTS(updated)
+		if err != nil {
+			return nil, err
+		}
+		if a.UpdatedAt == nil || at.After(*a.UpdatedAt) {
+			a.UpdatedAt = &at
+		}
+	}
+	return out, rows.Err()
+}
+
+func (r availabilityRepo) Get(ctx context.Context, org oam.OrgID, member oam.MemberID) (domain.Availability, error) {
+	var w where
+	w.add("a.org_id = ?", string(org))
+	w.add("a.member_id = ?", string(member))
+	out, err := r.load(ctx, w)
+	if err != nil || len(out) > 0 {
+		if err != nil {
+			return domain.Availability{}, err
+		}
+		return out[0], nil
+	}
+	var name string
+	err = db.Q(ctx, r.db).QueryRowContext(ctx, `SELECT name FROM members WHERE org_id = ? AND id = ?`, string(org), string(member)).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Availability{}, domain.ErrNotFound
+	}
+	return domain.FullAvailability(org, member, name), err
+}
+
+func (r availabilityRepo) List(ctx context.Context, s domain.Scope, team oam.TeamID) ([]domain.Availability, error) {
+	var w where
+	w.scope(s)
+	w.add("m.status = 'Active'")
+	if team != "" {
+		w.add("m.team_id = ?", string(team))
+	}
+	return r.load(ctx, w)
+}
+
+// Save stores only the days with limits; a day available all day needs no row.
+func (r availabilityRepo) Save(ctx context.Context, a domain.Availability) error {
+	q := db.Q(ctx, r.db)
+	if _, err := q.ExecContext(ctx, `DELETE FROM hr_availability WHERE org_id = ? AND member_id = ?`, string(a.OrgID), string(a.MemberID)); err != nil {
+		return fmt.Errorf("save availability: %w", err)
+	}
+	at := time.Now()
+	if a.UpdatedAt != nil {
+		at = *a.UpdatedAt
+	}
+	for _, d := range a.Days {
+		if d.Available && d.AllDay() {
+			continue
+		}
+		from, to := d.From, d.To
+		if !d.Available {
+			from, to = 0, domain.EndOfDay
+		}
+		if _, err := q.ExecContext(ctx, `
+			INSERT INTO hr_availability (org_id, member_id, weekday, available, from_min, to_min, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			string(a.OrgID), string(a.MemberID), domain.IsoDay(d.Weekday), b2i(d.Available), from, to, ts(at)); err != nil {
+			return fmt.Errorf("save availability: %w", err)
+		}
+	}
+	return nil
+}
+
 // ---------- time entries ----------
 
 type entryRepo struct{ db *sql.DB }
@@ -616,13 +815,16 @@ type settingsRepo struct{ db *sql.DB }
 func (r settingsRepo) Get(ctx context.Context, org oam.OrgID) (domain.Settings, error) {
 	s := domain.DefaultSettings()
 	var (
-		tz                 string
-		window             int
-		overtime, maxShift float64
+		tz                       string
+		window                   int
+		overtime, maxShift       float64
+		vacation, sick, personal int
 	)
-	err := db.Q(ctx, r.db).QueryRowContext(ctx,
-		`SELECT timezone, clock_in_window_min, overtime_weekly_hours, max_shift_hours FROM hr_settings WHERE org_id = ?`,
-		string(org)).Scan(&tz, &window, &overtime, &maxShift)
+	err := db.Q(ctx, r.db).QueryRowContext(ctx, `
+		SELECT timezone, clock_in_window_min, overtime_weekly_hours, max_shift_hours,
+		       vacation_days_per_year, sick_days_per_year, personal_days_per_year
+		FROM hr_settings WHERE org_id = ?`,
+		string(org)).Scan(&tz, &window, &overtime, &maxShift, &vacation, &sick, &personal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return s, nil
 	}
@@ -635,6 +837,7 @@ func (r settingsRepo) Get(ctx context.Context, org oam.OrgID) (domain.Settings, 
 	s.ClockInWindow = time.Duration(window) * time.Minute
 	s.OvertimeWeeklyHours = overtime
 	s.MaxShift = time.Duration(maxShift * float64(time.Hour))
+	s.LeaveDays = map[domain.TimeOffKind]int{domain.TimeOffVacation: vacation, domain.TimeOffSick: sick, domain.TimeOffPersonal: personal}
 	return s, nil
 }
 

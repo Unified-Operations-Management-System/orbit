@@ -1,23 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { browserApi } from "@/lib/api/browser";
+import { authHeaders } from "@/lib/role";
 import {
   chargeTypeLabels,
+  problemMessage,
   type AllocationMethod,
   type ChargeType,
   type CurrencyCode,
   type Item,
   type PurchaseOrder,
   type Shipment,
-  type ShipmentCharge,
-} from "../data/cost-capture";
+} from "../api";
+import { useCost } from "../cost-data";
 import { formatMoney, formatQuantity, formatUnitCost, toCents } from "../format";
 import { Alert, Badge, Button, DateInput, Input, RadioGroup, Select } from "@/components/ui";
-import { PrototypeNotice, Section, numClass, tableClass, tdClass, thClass } from "./ui";
+import { Section, numClass, tableClass, tdClass, thClass } from "./ui";
 
-// Interactive part of W-CA-04 (UC-CA-12 Record Shipment Costs).
-// The allocation shown is the API's precomputed result for the sample shipment; charges added
-// here are listed but not allocated, because the calculation belongs to the Go API (UC-CA-15).
+// Interactive part of W-CA-04 (UC-CA-12 Record Shipment Costs). Every change is saved by the
+// Go API, which re-applies the rules and returns the shipment with its landed cost recalculated
+// (UC-CA-15); the screen then shows what the API returned.
 
 type DraftCharge = { type: ChargeType; amount: string; currency: CurrencyCode; invoiceRef: string; basis: string };
 const emptyDraft: DraftCharge = { type: "freight", amount: "", currency: "USD", invoiceRef: "", basis: "shared" };
@@ -30,13 +33,14 @@ const messageTone = { error: "error", warn: "warning", info: "info" } as const;
 
 export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipment; order: PurchaseOrder; items: Item[] }) {
   const isFinal = shipment.costingStatus === "final";
-  const [added, setAdded] = useState<ShipmentCharge[]>([]);
+  const cost = useCost();
+  const [lastAdded, setLastAdded] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<DraftCharge>({ ...emptyDraft, currency: order.currency });
   const [message, setMessage] = useState<{ tone: "error" | "warn" | "info"; text: string } | null>(null);
   const [pendingDuplicate, setPendingDuplicate] = useState(false);
   const [method, setMethod] = useState<AllocationMethod>(shipment.allocationMethod);
   const [settlement, setSettlement] = useState({ rate: "", date: "" });
-  const [finalized, setFinalized] = useState(false);
   const [settlementError, setSettlementError] = useState<string>();
 
   const itemFor = (shipmentLineId: string) => {
@@ -45,9 +49,21 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
     return items.find((i) => i.id === poLine?.itemId);
   };
   const lineLabel = (lineId: string) => itemFor(lineId)?.name ?? lineId;
-  const allCharges = [...shipment.charges, ...added];
+  const allCharges = shipment.charges;
 
-  function addCharge() {
+  /** Applies a change the API returned, or shows why it was refused. */
+  function applied(result: { data?: Shipment; error?: Parameters<typeof problemMessage>[0] }, ok: string) {
+    setBusy(false);
+    if (!result.data) {
+      setMessage({ tone: "error", text: problemMessage(result.error) });
+      return false;
+    }
+    cost.replaceShipment(result.data);
+    setMessage({ tone: "info", text: ok });
+    return true;
+  }
+
+  async function addCharge() {
     const cents = toCents(draft.amount.replace(/^-/, ""));
     const isCredit = draft.type === "supplier-credit";
     if (cents === null || cents === 0) {
@@ -68,20 +84,49 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
       setMessage({ tone: "warn", text: `Invoice ${draft.invoiceRef} is already on this shipment. Add it again only if it's a different charge.` });
       return;
     }
-    setAdded([
-      ...added,
-      {
-        id: `NEW-${added.length + 1}`,
+    setBusy(true);
+    const before = new Set(shipment.charges.map((c) => c.id));
+    const result = await browserApi.POST("/cost/shipments/{shipmentId}/charges", {
+      headers: authHeaders(cost.role),
+      params: { path: { shipmentId: shipment.id } },
+      body: {
         type: draft.type,
-        amount: isCredit ? `-${draft.amount.replace(/^-/, "")}` : draft.amount,
+        amount: draft.amount.replace(/^-/, ""),
         currency: draft.currency,
-        invoiceRef: draft.invoiceRef.trim(),
-        basis: draft.basis === "shared" ? "shared" : { lineId: draft.basis },
+        ...(draft.invoiceRef.trim() ? { invoiceRef: draft.invoiceRef.trim() } : {}),
+        ...(draft.basis !== "shared" ? { lineId: draft.basis } : {}),
       },
-    ]);
-    setDraft({ ...emptyDraft, currency: order.currency });
-    setPendingDuplicate(false);
-    setMessage({ tone: "info", text: "Charge added. The API recalculates the allocation when it's saved (UC-CA-15)." });
+    });
+    if (applied(result, "Charge saved. Landed cost recalculated (UC-CA-15).")) {
+      setLastAdded(result.data?.charges.find((c) => !before.has(c.id))?.id);
+      setDraft({ ...emptyDraft, currency: order.currency });
+      setPendingDuplicate(false);
+    }
+  }
+
+  async function confirmMethod() {
+    setBusy(true);
+    const result = await browserApi.PUT("/cost/shipments/{shipmentId}/allocation-method", {
+      headers: authHeaders(cost.role),
+      params: { path: { shipmentId: shipment.id } },
+      body: { method },
+    });
+    applied(result, `Allocation set to by ${method}.`);
+  }
+
+  async function complete() {
+    setBusy(true);
+    const result = await browserApi.POST("/cost/shipments/{shipmentId}/complete", {
+      headers: authHeaders(cost.role),
+      params: { path: { shipmentId: shipment.id } },
+      body: order.currency !== "CAD" ? { settlement: { rate: Number(settlement.rate).toFixed(4), date: settlement.date } } : {},
+    });
+    if (!result.data) {
+      setBusy(false);
+      setSettlementError(problemMessage(result.error));
+      return;
+    }
+    applied(result, "Charges marked complete. The landed cost is now final (RULE-CA-11).");
   }
 
   const results = shipment.landedCost[shipment.allocationMethod];
@@ -157,13 +202,13 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
               <tr key={c.id}>
                 <td className={tdClass}>
                   <span className="flex flex-wrap items-center gap-2">
-                    {chargeTypeLabels[c.type]} {c.id.startsWith("NEW") && <Badge tone="info">Added now</Badge>}
+                    {chargeTypeLabels[c.type]} {c.id === lastAdded && <Badge tone="info">Added now</Badge>}
                   </span>
                 </td>
                 <td className={tdClass}>{c.invoiceRef || "—"}</td>
                 <td className={`${tdClass} ${numClass}`}>{formatMoney(c.amount, c.currency)}</td>
                 <td className={tdClass}>
-                  {c.basis === "shared" ? `Shared, by ${shipment.allocationMethod}` : `Only ${lineLabel(c.basis.lineId)}`}
+                  {c.lineId ? `Only ${lineLabel(c.lineId)}` : `Shared, by ${shipment.allocationMethod}`}
                 </td>
               </tr>
             ))}
@@ -216,7 +261,7 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
               />
             </div>
             <div>
-              <Button type="button" onClick={addCharge}>
+              <Button type="button" disabled={busy} onClick={() => void addCharge()}>
                 {pendingDuplicate ? "Add anyway" : "Add charge"}
               </Button>
             </div>
@@ -270,11 +315,7 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
               title={`Switch this shipment to by ${method}?`}
               action={
                 <span className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setMessage({ tone: "info", text: `Allocation set to by ${method}. Saved when the API is connected.` })}
-                  >
+                  <Button type="button" variant="secondary" disabled={busy} onClick={() => void confirmMethod()}>
                     Confirm
                   </Button>
                   <Button type="button" variant="ghost" onClick={() => setMethod(shipment.allocationMethod)}>
@@ -294,16 +335,15 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
       </Section>
 
       <Section title="Settlement and completion">
-        {shipment.settlement ? (
+        {isFinal ? (
           <p>
-            Supplier paid on {shipment.settlement.date} at <strong>{shipment.settlement.rate} CAD per {order.currency}</strong>. All charges complete. The landed cost is final.
+            {shipment.settlement && (
+              <>
+                Supplier paid on {shipment.settlement.date} at <strong>{shipment.settlement.rate} CAD per {order.currency}</strong>.{" "}
+              </>
+            )}
+            All charges complete. The landed cost is final.
           </p>
-        ) : finalized ? (
-          <Alert tone="success" title="Charges marked complete">
-            <span className="text-sm">
-              {order.currency !== "CAD" && `Settled at ${settlement.rate}. `}The API would now mark this landed cost <strong>Final</strong> (RULE-CA-11).
-            </span>
-          </Alert>
         ) : (
           <form
             className="flex flex-wrap items-end gap-4"
@@ -314,7 +354,7 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
                 return;
               }
               setSettlementError(undefined);
-              setFinalized(true);
+              void complete();
             }}
           >
             {order.currency !== "CAD" ? (
@@ -335,7 +375,7 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
             ) : (
               <p className="text-muted">CAD purchase: no settlement rate needed.</p>
             )}
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="secondary" disabled={busy}>
               Mark charges complete
             </Button>
             {settlementError && (
@@ -346,11 +386,6 @@ export function ShipmentCostEditor({ shipment, order, items }: { shipment: Shipm
           </form>
         )}
       </Section>
-
-      <PrototypeNotice>
-        sample data for shipment {shipment.reference}. Added charges, method changes and settlement aren&apos;t saved until the cost endpoints exist
-        (SCRUM-64, SCRUM-66, SCRUM-68).
-      </PrototypeNotice>
     </div>
   );
 }

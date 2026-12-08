@@ -1,0 +1,9 @@
+name: purchaseOrderId
+in: path
+required: true
+description: Purchase order ID.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+example: po-1042

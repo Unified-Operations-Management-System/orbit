@@ -82,6 +82,32 @@ type TimeOffRepository interface {
 	Save(ctx context.Context, t TimeOff) error
 }
 
+// SwapFilter narrows a swap query. Scope applies to the person giving the shift away.
+type SwapFilter struct {
+	Scope
+	MemberID oam.MemberID // gives the shift away
+	ShiftID  ShiftID
+	Status   SwapStatus
+}
+
+// SwapRepository reads and writes hr_shift_swaps.
+type SwapRepository interface {
+	List(ctx context.Context, f SwapFilter) ([]Swap, error)
+	Get(ctx context.Context, org oam.OrgID, id SwapID) (Swap, error)
+	// Save inserts or updates a swap. A second pending swap on a shift is ErrSwapPending.
+	Save(ctx context.Context, s Swap) error
+}
+
+// AvailabilityRepository reads and writes hr_availability.
+type AvailabilityRepository interface {
+	// Get returns a member's week; days they haven't set are available all day.
+	Get(ctx context.Context, org oam.OrgID, member oam.MemberID) (Availability, error)
+	// List returns the weeks of everyone in scope (optionally one team) who set any limits.
+	List(ctx context.Context, s Scope, team oam.TeamID) ([]Availability, error)
+	// Save replaces the member's week.
+	Save(ctx context.Context, a Availability) error
+}
+
 // TimeEntryRepository reads and writes hr_time_entries.
 type TimeEntryRepository interface {
 	List(ctx context.Context, f EntryFilter) ([]TimeEntry, error)

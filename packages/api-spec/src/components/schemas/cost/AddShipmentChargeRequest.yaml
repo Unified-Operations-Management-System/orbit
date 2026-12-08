@@ -1,0 +1,20 @@
+title: AddShipmentChargeRequest
+type: object
+additionalProperties: false
+description: A charge to add (UC-CA-12). Amounts are positive; a supplier credit is stored as negative.
+required: [type, amount, currency]
+properties:
+  type:
+    $ref: ChargeType.yaml
+  amount:
+    type: string
+    pattern: '^\d+(\.\d{1,2})?$'
+    examples: ["650.00"]
+  currency:
+    $ref: CurrencyCode.yaml
+  invoiceRef:
+    type: string
+    maxLength: 60
+  lineId:
+    type: string
+    description: Charge only this line. Required for duty (RULE-CA-08) and supplier credits (RULE-CA-17).

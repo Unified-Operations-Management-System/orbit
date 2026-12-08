@@ -78,7 +78,7 @@ func newTestAPI(t *testing.T) *testAPI {
 		Org:         infra.DemoOrg,
 	})
 
-	strict := oapi.NewStrictHandlerWithOptions(New(svc, authSvc, nil), nil, oapi.StrictHTTPServerOptions{
+	strict := oapi.NewStrictHandlerWithOptions(New(svc, authSvc, nil, nil), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

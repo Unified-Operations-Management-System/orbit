@@ -1,0 +1,11 @@
+title: RecoverableTax
+type: object
+description: GST/HST paid on import. Shown, but never part of landed cost (RULE-CA-09).
+required: [id, label, amount]
+properties:
+  id:
+    type: string
+  label:
+    type: string
+  amount:
+    $ref: Money.yaml

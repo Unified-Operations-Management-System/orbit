@@ -1,0 +1,14 @@
+title: ReceiptLine
+type: object
+required: [shipmentLineId, received, damaged, rejected]
+properties:
+  shipmentLineId:
+    type: string
+  received:
+    type: integer
+  damaged:
+    type: integer
+  rejected:
+    type: integer
+  reason:
+    type: string

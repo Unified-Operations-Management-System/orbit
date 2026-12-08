@@ -1,0 +1,27 @@
+parameters:
+  - $ref: ../../components/parameters/ShipmentId.yaml
+
+get:
+  operationId: getShipment
+  summary: Get a shipment with its landed cost
+  description: |
+    One shipment with lines, charges, receipt and landed cost per line under both allocation
+    methods (UC-CA-14 Review Landed Cost Breakdown, UC-CA-15 Calculate Landed Cost). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The shipment.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/Shipment.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

@@ -1,9 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import type { ColorToken } from "@orbit/design-tokens";
 import { Alert, Badge, buttonClass, Card, StatCard } from "@/components/ui";
 import { centsToAmount, formatMoney, toCents } from "../format";
-import { getPurchaseOrder, getPurchaseOrders, getShipments } from "../queries";
-import { missingForFinal } from "../status";
+import { missingForFinal } from "../api";
+import { useCost } from "../cost-data";
 import { AnalyticsPage, linkClass } from "./ui";
 
 // W-CA-01: landing page of the Cost Analytics and Reporting area (UC-CA-00).
@@ -57,8 +59,7 @@ const features = [
 ];
 
 export function AnalyticsOverview() {
-  const orders = getPurchaseOrders();
-  const shipments = getShipments();
+  const { purchaseOrders: orders, shipments } = useCost();
 
   const openOrders = orders.filter((po) => po.status === "open").length;
   const provisional = shipments.filter((s) => s.costingStatus === "provisional");
@@ -96,7 +97,7 @@ export function AnalyticsOverview() {
           ))}
           {provisional.map((s) => (
             <Alert key={`p-${s.id}`} tone="info" title={`${s.reference}: landed cost is provisional`} action={<Link className={linkClass} href={`/analytics/shipments/${s.id}`}>Open shipment</Link>}>
-              <span className="text-sm">Missing: {missingForFinal(s, getPurchaseOrder(s.purchaseOrderId)).join(", ")}.</span>
+              <span className="text-sm">Missing: {missingForFinal(s).join(", ")}.</span>
             </Alert>
           ))}
         </section>

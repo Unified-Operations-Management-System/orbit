@@ -30,6 +30,8 @@ tags:
     description: History of access changes (Organization and Access Management).
   - name: hr
     description: Schedules, time and attendance and time corrections (HR Management).
+  - name: cost
+    description: Purchase orders, shipment charges and landed cost (Cost Analytics and Reporting).
 paths:
   /health:
     get:
@@ -1118,6 +1120,244 @@ paths:
           $ref: '#/components/responses/Conflict'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /hr/shifts/{shiftId}/swap-candidates:
+    parameters:
+      - $ref: '#/components/parameters/ShiftId'
+    get:
+      operationId: listSwapCandidates
+      summary: Who could take a shift
+      description: |
+        The shift owner's active teammates, and for each whether they're free to take it and if
+        not, why. Employees can ask for their own published shifts only (SCRUM-15).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Teammates.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SwapCandidate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps:
+    get:
+      operationId: listShiftSwaps
+      summary: List shift swaps
+      description: |
+        Swaps the caller may see, newest first: an employee's own, a supervisor's team, or the
+        whole company for the owner and HR administrators (SCRUM-15).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SwapStatus'
+      responses:
+        '200':
+          description: Swaps.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: requestShiftSwap
+      summary: Ask to hand a shift to a teammate
+      description: |
+        Only for the caller's own published shift that hasn't started. 422 if the teammate isn't
+        active on the same team or can't take it (another shift, approved time off, availability);
+        409 if the shift already has a pending swap; 404 for a shift that isn't the caller's.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestSwapRequest'
+      responses:
+        '201':
+          description: The pending swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps/{swapId}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/SwapId'
+    post:
+      operationId: withdrawShiftSwap
+      summary: Withdraw a shift swap
+      description: |
+        The employee cancels their own pending swap. 404 for someone else's, 409 if it is no longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps/{swapId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/SwapId'
+    post:
+      operationId: approveShiftSwap
+      summary: Approve a shift swap
+      description: |
+        Moves the shift to the teammate, who sees it as picked up. A supervisor, HR administrator or the owner who isn't part of the swap decides (403 otherwise). 409 if no longer pending; 422 if the teammate can no longer take it.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/shift-swaps/{swapId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/SwapId'
+    post:
+      operationId: rejectShiftSwap
+      summary: Reject a shift swap
+      description: |
+        The shift stays with the employee. 403 for someone who is part of the swap or can't schedule; 409 if no longer pending.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftSwap'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/availability:
+    get:
+      operationId: getAvailability
+      summary: Get weekly availability
+      description: |
+        The caller's own week, or with memberId someone they may see (a supervisor's team, anyone
+        for the owner and HR administrators). 404 outside the caller's scope (SCRUM-12).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    put:
+      operationId: setAvailability
+      summary: Set my weekly availability
+      description: |
+        Replaces the caller's week. Supervisors can't schedule shifts outside it afterwards;
+        shifts already on the schedule stay. 422 for a missing day or bad hours.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAvailabilityRequest'
+      responses:
+        '200':
+          description: The saved week.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /hr/timecard:
     get:
       operationId: getTimecard
@@ -1399,7 +1639,8 @@ paths:
       summary: Request time off
       description: |
         Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
-        invalid, already over, longer than 30 days, or overlap another pending or approved request.
+        invalid, already over, longer than 30 days, overlap another pending or approved request, or
+        ask for more days than are left this year (see /hr/time-off/balance).
       tags:
         - hr
       security:
@@ -1421,6 +1662,45 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/time-off/balance:
+    get:
+      operationId: getLeaveBalance
+      summary: Get leave balance
+      description: |
+        Days allowed, used, pending and left of each kind of time off for a calendar year: the
+        caller's own, or with memberId someone they may see. Requests for more days than are
+        left are refused with 422 (SCRUM-20).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: year
+          in: query
+          required: false
+          description: Defaults to this year.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        '200':
+          description: The balances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveBalances'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /hr/time-off/{timeOffId}/withdraw:
@@ -1563,6 +1843,371 @@ paths:
                 $ref: '#/components/schemas/HrEmployeeList'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/suppliers:
+    get:
+      operationId: listCostSuppliers
+      summary: List suppliers
+      description: |
+        Suppliers available on purchase orders, by name. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Suppliers.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: createCostSupplier
+      summary: Add a supplier
+      description: |
+        Adds a supplier from the purchase order form (UC-CA-11 extension 3a). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSupplierRequest'
+      responses:
+        '201':
+          description: The new supplier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/items:
+    get:
+      operationId: listCostItems
+      summary: List purchasable items
+      description: |
+        Raw materials and packaging that can be ordered, by code. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/exchange-rates:
+    get:
+      operationId: listExchangeRates
+      summary: Latest exchange rates
+      description: |
+        The latest recorded rate for each foreign currency. New orders use it as their provisional rate (RULE-CA-10). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Rates.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExchangeRate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/purchase-orders:
+    get:
+      operationId: listPurchaseOrders
+      summary: List purchase orders
+      description: |
+        Purchase orders, newest first. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Purchase orders.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: createPurchaseOrder
+      summary: Record a purchase order
+      description: |
+        Records a purchase order (UC-CA-11). The API assigns the number and order date and stamps the
+        latest exchange rate as the provisional rate. 422 when the supplier or an item is unknown
+        (RULE-CA-03), a quantity or price is not above zero (RULE-CA-04), or an open order has no lines
+        or delivery date. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePurchaseOrderRequest'
+      responses:
+        '201':
+          description: The saved purchase order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/purchase-orders/{purchaseOrderId}:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseOrderId'
+    get:
+      operationId: getPurchaseOrder
+      summary: Get a purchase order
+      description: |
+        One purchase order with its lines. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The purchase order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments:
+    get:
+      operationId: listShipments
+      summary: List shipments
+      description: |
+        Shipments with their charges and landed cost under both allocation methods, calculated on
+        request (UC-CA-15), by expected arrival. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: purchaseOrderId
+          in: query
+          required: false
+          description: Only shipments for this purchase order.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Shipments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments/{shipmentId}:
+    parameters:
+      - $ref: '#/components/parameters/ShipmentId'
+    get:
+      operationId: getShipment
+      summary: Get a shipment with its landed cost
+      description: |
+        One shipment with lines, charges, receipt and landed cost per line under both allocation
+        methods (UC-CA-14 Review Landed Cost Breakdown, UC-CA-15 Calculate Landed Cost). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The shipment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments/{shipmentId}/charges:
+    parameters:
+      - $ref: '#/components/parameters/ShipmentId'
+    post:
+      operationId: addShipmentCharge
+      summary: Add a shipment charge
+      description: |
+        Adds a charge and returns the recalculated shipment (UC-CA-12). 422 for an amount not above
+        zero, duty or a supplier credit without a line (RULE-CA-08, RULE-CA-17), a currency other than
+        CAD or the order's, or an unknown line. 409 once the landed cost is final (RULE-CA-13). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddShipmentChargeRequest'
+      responses:
+        '201':
+          description: The shipment with the new charge.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments/{shipmentId}/allocation-method:
+    parameters:
+      - $ref: '#/components/parameters/ShipmentId'
+    put:
+      operationId: setAllocationMethod
+      summary: Change the allocation method
+      description: |
+        Switches how shared charges are split and returns the recalculated shipment. 409 once the
+        landed cost is final (RULE-CA-12). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAllocationMethodRequest'
+      responses:
+        '200':
+          description: The recalculated shipment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments/{shipmentId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/ShipmentId'
+    post:
+      operationId: completeShipmentCosts
+      summary: Mark shipment charges complete
+      description: |
+        Marks every charge recorded and, for a foreign-currency order, records the settlement rate.
+        The landed cost then becomes final (RULE-CA-11). 422 when a foreign-currency order has no
+        settlement; 409 if already final. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteShipmentCostsRequest'
+      responses:
+        '200':
+          description: The shipment, now final.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
         default:
@@ -2543,15 +3188,72 @@ components:
           type: integer
           minimum: 0
           description: For reviewers, how many of the employee's shifts fall in the time off.
+    DayAvailability:
+      title: DayAvailability
+      type: object
+      description: One day of an employee's week (SCRUM-12). Times are local to the company.
+      required:
+        - weekday
+        - available
+        - from
+        - to
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 1 is Monday, 7 is Sunday.
+        available:
+          type: boolean
+        from:
+          type: string
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          description: Earliest start, e.g. "08:00". "00:00" when there's no limit.
+          examples:
+            - '08:00'
+        to:
+          type: string
+          pattern: ^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$
+          description: Latest end, e.g. "16:00". "24:00" means midnight at the end of the day.
+          examples:
+            - '16:00'
+    Availability:
+      title: Availability
+      type: object
+      description: When an employee can work, Monday to Sunday. Days they never set are available all day.
+      required:
+        - memberId
+        - memberName
+        - days
+      properties:
+        memberId:
+          type: string
+          examples:
+            - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/DayAvailability'
+        updatedAt:
+          type: string
+          format: date-time
+          description: When the employee last changed it; missing if they never have.
     Schedule:
       title: Schedule
       type: object
-      description: Shifts and time off in a date range.
+      description: Shifts and time off in a date range, plus availability for supervisors.
       required:
         - from
         - to
         - shifts
         - timeOff
+        - availability
       properties:
         from:
           type: string
@@ -2567,6 +3269,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimeOff'
+        availability:
+          type: array
+          description: For supervisors and HR, the weeks of people who limited when they can work. Empty for employees.
+          items:
+            $ref: '#/components/schemas/Availability'
     CreateShiftRequest:
       title: CreateShiftRequest
       type: object
@@ -2644,6 +3351,118 @@ components:
         notes:
           type: string
           maxLength: 500
+    SwapCandidate:
+      title: SwapCandidate
+      type: object
+      description: A teammate who might take a shift.
+      required:
+        - memberId
+        - name
+        - free
+      properties:
+        memberId:
+          type: string
+        name:
+          type: string
+        free:
+          type: boolean
+        reason:
+          type: string
+          description: Why they can't take it, when free is false.
+          examples:
+            - Jordan Lee already has a shift Wed 6:30 AM – 2:30 PM
+    SwapStatus:
+      title: SwapStatus
+      type: string
+      description: Pending until a reviewer decides; the employee can withdraw a pending swap.
+      enum:
+        - Pending
+        - Approved
+        - Rejected
+        - Withdrawn
+      x-enum-varnames:
+        - SwapPending
+        - SwapApproved
+        - SwapRejected
+        - SwapWithdrawn
+    ShiftSwap:
+      title: ShiftSwap
+      type: object
+      description: A request to hand a shift to a teammate (SCRUM-15).
+      required:
+        - id
+        - shift
+        - fromMemberId
+        - fromName
+        - toMemberId
+        - toName
+        - status
+        - note
+        - submittedAt
+      properties:
+        id:
+          type: string
+          examples:
+            - sw-1a2b3c4d5e6f
+        shift:
+          $ref: '#/components/schemas/Shift'
+        fromMemberId:
+          type: string
+          examples:
+            - m-3
+        fromName:
+          type: string
+          examples:
+            - Sam Patel
+        toMemberId:
+          type: string
+          examples:
+            - m-2
+        toName:
+          type: string
+          examples:
+            - Jordan Lee
+        status:
+          $ref: '#/components/schemas/SwapStatus'
+        note:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reviewerId:
+          type: string
+        reviewedAt:
+          type: string
+          format: date-time
+    RequestSwapRequest:
+      title: RequestSwapRequest
+      type: object
+      description: Hand one of the caller's upcoming published shifts to a teammate.
+      required:
+        - shiftId
+        - toMemberId
+      properties:
+        shiftId:
+          type: string
+        toMemberId:
+          type: string
+        note:
+          type: string
+          maxLength: 500
+          description: Why, for the supervisor.
+    SetAvailabilityRequest:
+      title: SetAvailabilityRequest
+      type: object
+      description: The caller's whole week. Available days need at least an hour, on the quarter hour.
+      required:
+        - days
+      properties:
+        days:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/DayAvailability'
     HrEmployee:
       title: HrEmployee
       type: object
@@ -2867,6 +3686,59 @@ components:
           type: string
           maxLength: 500
           description: Anything the supervisor should know.
+    LeaveBalance:
+      title: LeaveBalance
+      type: object
+      description: One kind of time off for one calendar year (SCRUM-20).
+      required:
+        - kind
+        - allowed
+        - used
+        - pending
+        - remaining
+      properties:
+        kind:
+          type: string
+          enum:
+            - Vacation
+            - Sick
+            - Personal
+        allowed:
+          type: integer
+          minimum: 0
+          description: Days per year.
+        used:
+          type: integer
+          minimum: 0
+          description: Approved days.
+        pending:
+          type: integer
+          minimum: 0
+          description: Days asked for and not reviewed yet; they're held until then.
+        remaining:
+          type: integer
+          minimum: 0
+    LeaveBalances:
+      title: LeaveBalances
+      type: object
+      description: A member's leave balance for one year.
+      required:
+        - memberId
+        - year
+        - balances
+      properties:
+        memberId:
+          type: string
+          examples:
+            - m-3
+        year:
+          type: integer
+          examples:
+            - 2026
+        balances:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveBalance'
     HrEmployeeList:
       title: HrEmployeeList
       type: object
@@ -2879,6 +3751,531 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HrEmployee'
+    CurrencyCode:
+      title: CurrencyCode
+      type: string
+      description: ISO 4217 code. CAD is the home currency (RULE-CA-01).
+      enum:
+        - CAD
+        - USD
+    Supplier:
+      title: Supplier
+      type: object
+      required:
+        - id
+        - name
+        - country
+        - currency
+        - paymentTerms
+      properties:
+        id:
+          type: string
+          examples:
+            - SUP-01
+        name:
+          type: string
+          examples:
+            - Lagos Agro Exports Ltd
+        country:
+          type: string
+          examples:
+            - Nigeria
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        paymentTerms:
+          type: string
+          examples:
+            - Net 30
+    CreateSupplierRequest:
+      title: CreateSupplierRequest
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - currency
+        - paymentTerms
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        country:
+          type: string
+          maxLength: 80
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        paymentTerms:
+          type: string
+          minLength: 1
+          maxLength: 40
+    Item:
+      title: Item
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - unit
+        - weightKg
+      properties:
+        id:
+          type: string
+          examples:
+            - ITM-YAM
+        code:
+          type: string
+          examples:
+            - RM-1001
+        name:
+          type: string
+          examples:
+            - Yam flour
+        unit:
+          type: string
+          examples:
+            - 25 kg bag
+        weightKg:
+          type: number
+          description: Shipping weight of one unit, the basis for allocation by weight.
+          examples:
+            - 25
+    ExchangeRateValue:
+      title: ExchangeRateValue
+      type: string
+      description: CAD per one unit of a foreign currency, as a decimal string with four decimals.
+      pattern: ^\d+\.\d{4}$
+      examples:
+        - '1.3720'
+    ExchangeRate:
+      title: ExchangeRate
+      type: object
+      description: The latest recorded rate for a currency, used as the provisional rate on new orders.
+      required:
+        - currency
+        - rate
+        - date
+      properties:
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        rate:
+          $ref: '#/components/schemas/ExchangeRateValue'
+        date:
+          type: string
+          format: date
+    PurchaseOrderStatus:
+      title: PurchaseOrderStatus
+      type: string
+      enum:
+        - draft
+        - open
+        - closed
+    Money:
+      title: Money
+      type: string
+      description: |
+        A money amount as a decimal string with exactly two decimals. Money never travels as a
+        float (Financial accuracy NFR). Negative only for supplier credits.
+      pattern: ^-?\d+\.\d{2}$
+      examples:
+        - '3200.00'
+    PurchaseOrderLine:
+      title: PurchaseOrderLine
+      type: object
+      required:
+        - id
+        - itemId
+        - quantity
+        - unitPrice
+      properties:
+        id:
+          type: string
+          examples:
+            - POL-1
+        itemId:
+          type: string
+          examples:
+            - ITM-YAM
+        quantity:
+          type: integer
+          minimum: 1
+          examples:
+            - 400
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+    PurchaseOrder:
+      title: PurchaseOrder
+      type: object
+      required:
+        - id
+        - number
+        - supplierId
+        - orderDate
+        - currency
+        - status
+        - lines
+      properties:
+        id:
+          type: string
+          examples:
+            - po-1042
+        number:
+          type: string
+          examples:
+            - PO-1042
+        supplierId:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        expectedDelivery:
+          type: string
+          format: date
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        provisionalRate:
+          $ref: '#/components/schemas/ExchangeRateValue'
+          description: CAD per unit of currency on the order date (RULE-CA-10); absent for CAD orders.
+        status:
+          $ref: '#/components/schemas/PurchaseOrderStatus'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+    CreatePurchaseOrderRequest:
+      title: CreatePurchaseOrderRequest
+      type: object
+      additionalProperties: false
+      description: A new purchase order (UC-CA-11). Drafts may leave out lines and the delivery date.
+      required:
+        - supplierId
+        - currency
+        - status
+        - lines
+      properties:
+        supplierId:
+          type: string
+          minLength: 1
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        expectedDelivery:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+            - draft
+            - open
+        lines:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required:
+              - itemId
+              - quantity
+              - unitPrice
+            properties:
+              itemId:
+                type: string
+                minLength: 1
+              quantity:
+                type: integer
+              unitPrice:
+                $ref: '#/components/schemas/Money'
+    AllocationMethod:
+      title: AllocationMethod
+      type: string
+      description: How shared charges are split across a shipment's lines (RULE-CA-06).
+      enum:
+        - value
+        - weight
+    CostingStatus:
+      title: CostingStatus
+      type: string
+      description: Provisional until settled and complete, then final (RULE-CA-10, RULE-CA-11).
+      enum:
+        - provisional
+        - final
+    Settlement:
+      title: Settlement
+      type: object
+      required:
+        - date
+        - rate
+      properties:
+        date:
+          type: string
+          format: date
+        rate:
+          $ref: '#/components/schemas/ExchangeRateValue'
+    ShipmentLine:
+      title: ShipmentLine
+      type: object
+      required:
+        - id
+        - purchaseOrderLineId
+        - quantityShipped
+      properties:
+        id:
+          type: string
+          examples:
+            - L1
+        purchaseOrderLineId:
+          type: string
+          examples:
+            - POL-1
+        quantityShipped:
+          type: integer
+          examples:
+            - 400
+    ChargeType:
+      title: ChargeType
+      type: string
+      description: Kind of shipment charge. A supplier credit is negative and always line-specific.
+      enum:
+        - freight
+        - insurance
+        - duty
+        - brokerage
+        - port
+        - drayage
+        - delivery
+        - supplier-credit
+        - other
+    ShipmentCharge:
+      title: ShipmentCharge
+      type: object
+      required:
+        - id
+        - type
+        - amount
+        - currency
+        - invoiceRef
+      properties:
+        id:
+          type: string
+          examples:
+            - C1
+        type:
+          $ref: '#/components/schemas/ChargeType'
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        invoiceRef:
+          type: string
+          examples:
+            - FWD-88231
+        lineId:
+          type: string
+          description: The shipment line this charge belongs to; absent when it is shared across lines.
+    RecoverableTax:
+      title: RecoverableTax
+      type: object
+      description: GST/HST paid on import. Shown, but never part of landed cost (RULE-CA-09).
+      required:
+        - id
+        - label
+        - amount
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+    ReceiptLine:
+      title: ReceiptLine
+      type: object
+      required:
+        - shipmentLineId
+        - received
+        - damaged
+        - rejected
+      properties:
+        shipmentLineId:
+          type: string
+        received:
+          type: integer
+        damaged:
+          type: integer
+        rejected:
+          type: integer
+        reason:
+          type: string
+    GoodsReceipt:
+      title: GoodsReceipt
+      type: object
+      description: What arrived (UC-CA-13), recorded on the mobile app.
+      required:
+        - receivedAt
+        - receivedBy
+        - lines
+      properties:
+        receivedAt:
+          type: string
+          format: date-time
+        receivedBy:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptLine'
+        discrepancy:
+          type: string
+    LandedCostLine:
+      title: LandedCostLine
+      type: object
+      description: One line's landed cost (RULE-CA-05), calculated by the API (UC-CA-15).
+      required:
+        - lineId
+        - purchaseValueCad
+        - charges
+        - total
+        - perOrderedUnit
+      properties:
+        lineId:
+          type: string
+        purchaseValueCad:
+          $ref: '#/components/schemas/Money'
+        charges:
+          type: object
+          description: CAD allocated to this line, keyed by charge id. Every charge on the shipment appears.
+          additionalProperties:
+            $ref: '#/components/schemas/Money'
+        total:
+          $ref: '#/components/schemas/Money'
+        perOrderedUnit:
+          type: string
+          description: Total divided by the quantity shipped, four decimals.
+          examples:
+            - '31.5717'
+        perUsableUnit:
+          type: string
+          description: Total divided by units received in usable condition, four decimals; absent until goods are received.
+          examples:
+            - '32.0524'
+    LandedCost:
+      title: LandedCost
+      type: object
+      description: Landed cost under both allocation methods, so the screen can compare them (UC-CA-12 6a).
+      required:
+        - value
+        - weight
+      properties:
+        value:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandedCostLine'
+        weight:
+          type: array
+          items:
+            $ref: '#/components/schemas/LandedCostLine'
+    Shipment:
+      title: Shipment
+      type: object
+      required:
+        - id
+        - purchaseOrderId
+        - carrier
+        - reference
+        - expectedArrival
+        - allocationMethod
+        - costingStatus
+        - chargesComplete
+        - lines
+        - charges
+        - recoverableTax
+        - landedCost
+        - missingForFinal
+      properties:
+        id:
+          type: string
+          examples:
+            - shp-0007
+        purchaseOrderId:
+          type: string
+        carrier:
+          type: string
+        reference:
+          type: string
+        expectedArrival:
+          type: string
+          format: date
+        allocationMethod:
+          $ref: '#/components/schemas/AllocationMethod'
+        costingStatus:
+          $ref: '#/components/schemas/CostingStatus'
+        chargesComplete:
+          type: boolean
+        settlement:
+          $ref: '#/components/schemas/Settlement'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShipmentLine'
+        charges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShipmentCharge'
+        recoverableTax:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecoverableTax'
+        receipt:
+          $ref: '#/components/schemas/GoodsReceipt'
+        landedCost:
+          $ref: '#/components/schemas/LandedCost'
+        missingForFinal:
+          type: array
+          description: What still keeps the cost provisional (RULE-CA-11). Empty when final.
+          items:
+            type: string
+            enum:
+              - settlement-rate
+              - charges-complete
+    AddShipmentChargeRequest:
+      title: AddShipmentChargeRequest
+      type: object
+      additionalProperties: false
+      description: A charge to add (UC-CA-12). Amounts are positive; a supplier credit is stored as negative.
+      required:
+        - type
+        - amount
+        - currency
+      properties:
+        type:
+          $ref: '#/components/schemas/ChargeType'
+        amount:
+          type: string
+          pattern: ^\d+(\.\d{1,2})?$
+          examples:
+            - '650.00'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        invoiceRef:
+          type: string
+          maxLength: 60
+        lineId:
+          type: string
+          description: Charge only this line. Required for duty (RULE-CA-08) and supplier credits (RULE-CA-17).
+    SetAllocationMethodRequest:
+      title: SetAllocationMethodRequest
+      type: object
+      additionalProperties: false
+      required:
+        - method
+      properties:
+        method:
+          $ref: '#/components/schemas/AllocationMethod'
+    CompleteShipmentCostsRequest:
+      title: CompleteShipmentCostsRequest
+      type: object
+      additionalProperties: false
+      description: Marks charges complete. Foreign-currency orders must also give the settlement (RULE-CA-11).
+      properties:
+        settlement:
+          $ref: '#/components/schemas/Settlement'
   responses:
     UnexpectedError:
       description: Unexpected error.
@@ -2998,6 +4395,16 @@ components:
         minLength: 1
         maxLength: 64
       example: sh-sam-w0-mon
+    SwapId:
+      name: swapId
+      in: path
+      required: true
+      description: Shift swap ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: sw-1a2b3c4d5e6f
     CorrectionId:
       name: correctionId
       in: path
@@ -3018,3 +4425,23 @@ components:
         minLength: 1
         maxLength: 64
       example: to-sam-w2-fri
+    PurchaseOrderId:
+      name: purchaseOrderId
+      in: path
+      required: true
+      description: Purchase order ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: po-1042
+    ShipmentId:
+      name: shipmentId
+      in: path
+      required: true
+      description: Shipment ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: shp-0007

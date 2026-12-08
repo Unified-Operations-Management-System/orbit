@@ -1,0 +1,37 @@
+get:
+  operationId: getLeaveBalance
+  summary: Get leave balance
+  description: |
+    Days allowed, used, pending and left of each kind of time off for a calendar year: the
+    caller's own, or with memberId someone they may see. Requests for more days than are
+    left are refused with 422 (SCRUM-20).
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: memberId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: year
+      in: query
+      required: false
+      description: Defaults to this year.
+      schema:
+        type: integer
+        minimum: 2000
+        maximum: 2100
+  responses:
+    "200":
+      description: The balances.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/LeaveBalances.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

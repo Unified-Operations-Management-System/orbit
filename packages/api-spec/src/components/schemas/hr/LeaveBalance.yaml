@@ -1,0 +1,23 @@
+title: LeaveBalance
+type: object
+description: One kind of time off for one calendar year (SCRUM-20).
+required: [kind, allowed, used, pending, remaining]
+properties:
+  kind:
+    type: string
+    enum: [Vacation, Sick, Personal]
+  allowed:
+    type: integer
+    minimum: 0
+    description: Days per year.
+  used:
+    type: integer
+    minimum: 0
+    description: Approved days.
+  pending:
+    type: integer
+    minimum: 0
+    description: Days asked for and not reviewed yet; they're held until then.
+  remaining:
+    type: integer
+    minimum: 0

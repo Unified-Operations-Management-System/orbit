@@ -727,6 +727,164 @@ export interface paths {
         patch: operations["updateShift"];
         trace?: never;
     };
+    "/hr/shifts/{shiftId}/swap-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Who could take a shift
+         * @description The shift owner's active teammates, and for each whether they're free to take it and if
+         *     not, why. Employees can ask for their own published shifts only (SCRUM-15).
+         */
+        get: operations["listSwapCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shift swaps
+         * @description Swaps the caller may see, newest first: an employee's own, a supervisor's team, or the
+         *     whole company for the owner and HR administrators (SCRUM-15).
+         */
+        get: operations["listShiftSwaps"];
+        put?: never;
+        /**
+         * Ask to hand a shift to a teammate
+         * @description Only for the caller's own published shift that hasn't started. 422 if the teammate isn't
+         *     active on the same team or can't take it (another shift, approved time off, availability);
+         *     409 if the shift already has a pending swap; 404 for a shift that isn't the caller's.
+         */
+        post: operations["requestShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps/{swapId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a shift swap
+         * @description The employee cancels their own pending swap. 404 for someone else's, 409 if it is no longer pending.
+         */
+        post: operations["withdrawShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps/{swapId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a shift swap
+         * @description Moves the shift to the teammate, who sees it as picked up. A supervisor, HR administrator or the owner who isn't part of the swap decides (403 otherwise). 409 if no longer pending; 422 if the teammate can no longer take it.
+         */
+        post: operations["approveShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/shift-swaps/{swapId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a shift swap
+         * @description The shift stays with the employee. 403 for someone who is part of the swap or can't schedule; 409 if no longer pending.
+         */
+        post: operations["rejectShiftSwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get weekly availability
+         * @description The caller's own week, or with memberId someone they may see (a supervisor's team, anyone
+         *     for the owner and HR administrators). 404 outside the caller's scope (SCRUM-12).
+         */
+        get: operations["getAvailability"];
+        /**
+         * Set my weekly availability
+         * @description Replaces the caller's week. Supervisors can't schedule shifts outside it afterwards;
+         *     shifts already on the schedule stay. 422 for a missing day or bad hours.
+         */
+        put: operations["setAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/timecard": {
         parameters: {
             query?: never;
@@ -895,9 +1053,32 @@ export interface paths {
         /**
          * Request time off
          * @description Asks for time off for the caller; it waits for their supervisor. 422 if the dates are
-         *     invalid, already over, longer than 30 days, or overlap another pending or approved request.
+         *     invalid, already over, longer than 30 days, overlap another pending or approved request, or
+         *     ask for more days than are left this year (see /hr/time-off/balance).
          */
         post: operations["requestTimeOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/time-off/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get leave balance
+         * @description Days allowed, used, pending and left of each kind of time off for a calendar year: the
+         *     caller's own, or with memberId someone they may see. Requests for more days than are
+         *     left are refused with 422 (SCRUM-20).
+         */
+        get: operations["getLeaveBalance"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -999,6 +1180,254 @@ export interface paths {
         get: operations["listHrEmployees"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List suppliers
+         * @description Suppliers available on purchase orders, by name. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listCostSuppliers"];
+        put?: never;
+        /**
+         * Add a supplier
+         * @description Adds a supplier from the purchase order form (UC-CA-11 extension 3a). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["createCostSupplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List purchasable items
+         * @description Raw materials and packaging that can be ordered, by code. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listCostItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/exchange-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest exchange rates
+         * @description The latest recorded rate for each foreign currency. New orders use it as their provisional rate (RULE-CA-10). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listExchangeRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List purchase orders
+         * @description Purchase orders, newest first. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listPurchaseOrders"];
+        put?: never;
+        /**
+         * Record a purchase order
+         * @description Records a purchase order (UC-CA-11). The API assigns the number and order date and stamps the
+         *     latest exchange rate as the provisional rate. 422 when the supplier or an item is unknown
+         *     (RULE-CA-03), a quantity or price is not above zero (RULE-CA-04), or an open order has no lines
+         *     or delivery date. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["createPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/purchase-orders/{purchaseOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Purchase order ID.
+                 * @example po-1042
+                 */
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a purchase order
+         * @description One purchase order with its lines. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["getPurchaseOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shipments
+         * @description Shipments with their charges and landed cost under both allocation methods, calculated on
+         *     request (UC-CA-15), by expected arrival. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["listShipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a shipment with its landed cost
+         * @description One shipment with lines, charges, receipt and landed cost per line under both allocation
+         *     methods (UC-CA-14 Review Landed Cost Breakdown, UC-CA-15 Calculate Landed Cost). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["getShipment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a shipment charge
+         * @description Adds a charge and returns the recalculated shipment (UC-CA-12). 422 for an amount not above
+         *     zero, duty or a supplier credit without a line (RULE-CA-08, RULE-CA-17), a currency other than
+         *     CAD or the order's, or an unknown line. 409 once the landed cost is final (RULE-CA-13). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["addShipmentCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}/allocation-method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the allocation method
+         * @description Switches how shared charges are split and returns the recalculated shipment. 409 once the
+         *     landed cost is final (RULE-CA-12). Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        put: operations["setAllocationMethod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/shipments/{shipmentId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark shipment charges complete
+         * @description Marks every charge recorded and, for a foreign-currency order, records the settlement rate.
+         *     The landed cost then becomes final (RULE-CA-11). 422 when a foreign-currency order has no
+         *     settlement; 409 if already final. Requires the costs.view permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        post: operations["completeShipmentCosts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1618,8 +2047,43 @@ export interface components {
             shiftsAffected?: number;
         };
         /**
+         * DayAvailability
+         * @description One day of an employee's week (SCRUM-12). Times are local to the company.
+         */
+        DayAvailability: {
+            /** @description 1 is Monday, 7 is Sunday. */
+            weekday: number;
+            available: boolean;
+            /**
+             * @description Earliest start, e.g. "08:00". "00:00" when there's no limit.
+             * @example 08:00
+             */
+            from: string;
+            /**
+             * @description Latest end, e.g. "16:00". "24:00" means midnight at the end of the day.
+             * @example 16:00
+             */
+            to: string;
+        };
+        /**
+         * Availability
+         * @description When an employee can work, Monday to Sunday. Days they never set are available all day.
+         */
+        Availability: {
+            /** @example m-3 */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            days: components["schemas"]["DayAvailability"][];
+            /**
+             * Format: date-time
+             * @description When the employee last changed it; missing if they never have.
+             */
+            updatedAt?: string;
+        };
+        /**
          * Schedule
-         * @description Shifts and time off in a date range.
+         * @description Shifts and time off in a date range, plus availability for supervisors.
          */
         Schedule: {
             /** Format: date-time */
@@ -1628,6 +2092,8 @@ export interface components {
             to: string;
             shifts: components["schemas"]["Shift"][];
             timeOff: components["schemas"]["TimeOff"][];
+            /** @description For supervisors and HR, the weeks of people who limited when they can work. Empty for employees. */
+            availability: components["schemas"]["Availability"][];
         };
         /**
          * CreateShiftRequest
@@ -1679,6 +2145,67 @@ export interface components {
             endsAt?: string;
             station?: string;
             notes?: string;
+        };
+        /**
+         * SwapCandidate
+         * @description A teammate who might take a shift.
+         */
+        SwapCandidate: {
+            memberId: string;
+            name: string;
+            free: boolean;
+            /**
+             * @description Why they can't take it, when free is false.
+             * @example Jordan Lee already has a shift Wed 6:30 AM – 2:30 PM
+             */
+            reason?: string;
+        };
+        /**
+         * SwapStatus
+         * @description Pending until a reviewer decides; the employee can withdraw a pending swap.
+         * @enum {string}
+         */
+        SwapStatus: "Pending" | "Approved" | "Rejected" | "Withdrawn";
+        /**
+         * ShiftSwap
+         * @description A request to hand a shift to a teammate (SCRUM-15).
+         */
+        ShiftSwap: {
+            /** @example sw-1a2b3c4d5e6f */
+            id: string;
+            shift: components["schemas"]["Shift"];
+            /** @example m-3 */
+            fromMemberId: string;
+            /** @example Sam Patel */
+            fromName: string;
+            /** @example m-2 */
+            toMemberId: string;
+            /** @example Jordan Lee */
+            toName: string;
+            status: components["schemas"]["SwapStatus"];
+            note: string;
+            /** Format: date-time */
+            submittedAt: string;
+            reviewerId?: string;
+            /** Format: date-time */
+            reviewedAt?: string;
+        };
+        /**
+         * RequestSwapRequest
+         * @description Hand one of the caller's upcoming published shifts to a teammate.
+         */
+        RequestSwapRequest: {
+            shiftId: string;
+            toMemberId: string;
+            /** @description Why, for the supervisor. */
+            note?: string;
+        };
+        /**
+         * SetAvailabilityRequest
+         * @description The caller's whole week. Available days need at least an hour, on the quarter hour.
+         */
+        SetAvailabilityRequest: {
+            days: components["schemas"]["DayAvailability"][];
         };
         /**
          * HrEmployee
@@ -1813,10 +2340,298 @@ export interface components {
             /** @description Anything the supervisor should know. */
             note?: string;
         };
+        /**
+         * LeaveBalance
+         * @description One kind of time off for one calendar year (SCRUM-20).
+         */
+        LeaveBalance: {
+            /** @enum {string} */
+            kind: "Vacation" | "Sick" | "Personal";
+            /** @description Days per year. */
+            allowed: number;
+            /** @description Approved days. */
+            used: number;
+            /** @description Days asked for and not reviewed yet; they're held until then. */
+            pending: number;
+            remaining: number;
+        };
+        /**
+         * LeaveBalances
+         * @description A member's leave balance for one year.
+         */
+        LeaveBalances: {
+            /** @example m-3 */
+            memberId: string;
+            /** @example 2026 */
+            year: number;
+            balances: components["schemas"]["LeaveBalance"][];
+        };
         /** HrEmployeeList */
         HrEmployeeList: {
             payPeriod?: components["schemas"]["PayPeriod"];
             employees: components["schemas"]["HrEmployee"][];
+        };
+        /**
+         * CurrencyCode
+         * @description ISO 4217 code. CAD is the home currency (RULE-CA-01).
+         * @enum {string}
+         */
+        CurrencyCode: "CAD" | "USD";
+        /** Supplier */
+        Supplier: {
+            /** @example SUP-01 */
+            id: string;
+            /** @example Lagos Agro Exports Ltd */
+            name: string;
+            /** @example Nigeria */
+            country: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @example Net 30 */
+            paymentTerms: string;
+        };
+        /** CreateSupplierRequest */
+        CreateSupplierRequest: {
+            name: string;
+            country?: string;
+            currency: components["schemas"]["CurrencyCode"];
+            paymentTerms: string;
+        };
+        /** Item */
+        Item: {
+            /** @example ITM-YAM */
+            id: string;
+            /** @example RM-1001 */
+            code: string;
+            /** @example Yam flour */
+            name: string;
+            /** @example 25 kg bag */
+            unit: string;
+            /**
+             * @description Shipping weight of one unit, the basis for allocation by weight.
+             * @example 25
+             */
+            weightKg: number;
+        };
+        /**
+         * ExchangeRateValue
+         * @description CAD per one unit of a foreign currency, as a decimal string with four decimals.
+         * @example 1.3720
+         */
+        ExchangeRateValue: string;
+        /**
+         * ExchangeRate
+         * @description The latest recorded rate for a currency, used as the provisional rate on new orders.
+         */
+        ExchangeRate: {
+            currency: components["schemas"]["CurrencyCode"];
+            rate: components["schemas"]["ExchangeRateValue"];
+            /** Format: date */
+            date: string;
+        };
+        /**
+         * PurchaseOrderStatus
+         * @enum {string}
+         */
+        PurchaseOrderStatus: "draft" | "open" | "closed";
+        /**
+         * Money
+         * @description A money amount as a decimal string with exactly two decimals. Money never travels as a
+         *     float (Financial accuracy NFR). Negative only for supplier credits.
+         * @example 3200.00
+         */
+        Money: string;
+        /** PurchaseOrderLine */
+        PurchaseOrderLine: {
+            /** @example POL-1 */
+            id: string;
+            /** @example ITM-YAM */
+            itemId: string;
+            /** @example 400 */
+            quantity: number;
+            unitPrice: components["schemas"]["Money"];
+        };
+        /** PurchaseOrder */
+        PurchaseOrder: {
+            /** @example po-1042 */
+            id: string;
+            /** @example PO-1042 */
+            number: string;
+            supplierId: string;
+            /** Format: date */
+            orderDate: string;
+            /** Format: date */
+            expectedDelivery?: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** @description CAD per unit of currency on the order date (RULE-CA-10); absent for CAD orders. */
+            provisionalRate?: components["schemas"]["ExchangeRateValue"];
+            status: components["schemas"]["PurchaseOrderStatus"];
+            lines: components["schemas"]["PurchaseOrderLine"][];
+        };
+        /**
+         * CreatePurchaseOrderRequest
+         * @description A new purchase order (UC-CA-11). Drafts may leave out lines and the delivery date.
+         */
+        CreatePurchaseOrderRequest: {
+            supplierId: string;
+            currency: components["schemas"]["CurrencyCode"];
+            /** Format: date */
+            expectedDelivery?: string;
+            /** @enum {string} */
+            status: "draft" | "open";
+            lines: {
+                itemId: string;
+                quantity: number;
+                unitPrice: components["schemas"]["Money"];
+            }[];
+        };
+        /**
+         * AllocationMethod
+         * @description How shared charges are split across a shipment's lines (RULE-CA-06).
+         * @enum {string}
+         */
+        AllocationMethod: "value" | "weight";
+        /**
+         * CostingStatus
+         * @description Provisional until settled and complete, then final (RULE-CA-10, RULE-CA-11).
+         * @enum {string}
+         */
+        CostingStatus: "provisional" | "final";
+        /** Settlement */
+        Settlement: {
+            /** Format: date */
+            date: string;
+            rate: components["schemas"]["ExchangeRateValue"];
+        };
+        /** ShipmentLine */
+        ShipmentLine: {
+            /** @example L1 */
+            id: string;
+            /** @example POL-1 */
+            purchaseOrderLineId: string;
+            /** @example 400 */
+            quantityShipped: number;
+        };
+        /**
+         * ChargeType
+         * @description Kind of shipment charge. A supplier credit is negative and always line-specific.
+         * @enum {string}
+         */
+        ChargeType: "freight" | "insurance" | "duty" | "brokerage" | "port" | "drayage" | "delivery" | "supplier-credit" | "other";
+        /** ShipmentCharge */
+        ShipmentCharge: {
+            /** @example C1 */
+            id: string;
+            type: components["schemas"]["ChargeType"];
+            amount: components["schemas"]["Money"];
+            currency: components["schemas"]["CurrencyCode"];
+            /** @example FWD-88231 */
+            invoiceRef: string;
+            /** @description The shipment line this charge belongs to; absent when it is shared across lines. */
+            lineId?: string;
+        };
+        /**
+         * RecoverableTax
+         * @description GST/HST paid on import. Shown, but never part of landed cost (RULE-CA-09).
+         */
+        RecoverableTax: {
+            id: string;
+            label: string;
+            amount: components["schemas"]["Money"];
+        };
+        /** ReceiptLine */
+        ReceiptLine: {
+            shipmentLineId: string;
+            received: number;
+            damaged: number;
+            rejected: number;
+            reason?: string;
+        };
+        /**
+         * GoodsReceipt
+         * @description What arrived (UC-CA-13), recorded on the mobile app.
+         */
+        GoodsReceipt: {
+            /** Format: date-time */
+            receivedAt: string;
+            receivedBy: string;
+            lines: components["schemas"]["ReceiptLine"][];
+            discrepancy?: string;
+        };
+        /**
+         * LandedCostLine
+         * @description One line's landed cost (RULE-CA-05), calculated by the API (UC-CA-15).
+         */
+        LandedCostLine: {
+            lineId: string;
+            purchaseValueCad: components["schemas"]["Money"];
+            /** @description CAD allocated to this line, keyed by charge id. Every charge on the shipment appears. */
+            charges: {
+                [key: string]: components["schemas"]["Money"];
+            };
+            total: components["schemas"]["Money"];
+            /**
+             * @description Total divided by the quantity shipped, four decimals.
+             * @example 31.5717
+             */
+            perOrderedUnit: string;
+            /**
+             * @description Total divided by units received in usable condition, four decimals; absent until goods are received.
+             * @example 32.0524
+             */
+            perUsableUnit?: string;
+        };
+        /**
+         * LandedCost
+         * @description Landed cost under both allocation methods, so the screen can compare them (UC-CA-12 6a).
+         */
+        LandedCost: {
+            value: components["schemas"]["LandedCostLine"][];
+            weight: components["schemas"]["LandedCostLine"][];
+        };
+        /** Shipment */
+        Shipment: {
+            /** @example shp-0007 */
+            id: string;
+            purchaseOrderId: string;
+            carrier: string;
+            reference: string;
+            /** Format: date */
+            expectedArrival: string;
+            allocationMethod: components["schemas"]["AllocationMethod"];
+            costingStatus: components["schemas"]["CostingStatus"];
+            chargesComplete: boolean;
+            settlement?: components["schemas"]["Settlement"];
+            lines: components["schemas"]["ShipmentLine"][];
+            charges: components["schemas"]["ShipmentCharge"][];
+            recoverableTax: components["schemas"]["RecoverableTax"][];
+            receipt?: components["schemas"]["GoodsReceipt"];
+            landedCost: components["schemas"]["LandedCost"];
+            /** @description What still keeps the cost provisional (RULE-CA-11). Empty when final. */
+            missingForFinal: ("settlement-rate" | "charges-complete")[];
+        };
+        /**
+         * AddShipmentChargeRequest
+         * @description A charge to add (UC-CA-12). Amounts are positive; a supplier credit is stored as negative.
+         */
+        AddShipmentChargeRequest: {
+            type: components["schemas"]["ChargeType"];
+            /** @example 650.00 */
+            amount: string;
+            currency: components["schemas"]["CurrencyCode"];
+            invoiceRef?: string;
+            /** @description Charge only this line. Required for duty (RULE-CA-08) and supplier credits (RULE-CA-17). */
+            lineId?: string;
+        };
+        /** SetAllocationMethodRequest */
+        SetAllocationMethodRequest: {
+            method: components["schemas"]["AllocationMethod"];
+        };
+        /**
+         * CompleteShipmentCostsRequest
+         * @description Marks charges complete. Foreign-currency orders must also give the settlement (RULE-CA-11).
+         */
+        CompleteShipmentCostsRequest: {
+            settlement?: components["schemas"]["Settlement"];
         };
     };
     responses: {
@@ -1949,6 +2764,11 @@ export interface components {
          */
         ShiftId: string;
         /**
+         * @description Shift swap ID.
+         * @example sw-1a2b3c4d5e6f
+         */
+        SwapId: string;
+        /**
          * @description Time correction ID.
          * @example tc-sam-w-1-fri
          */
@@ -1958,6 +2778,16 @@ export interface components {
          * @example to-sam-w2-fri
          */
         TimeOffId: string;
+        /**
+         * @description Purchase order ID.
+         * @example po-1042
+         */
+        PurchaseOrderId: string;
+        /**
+         * @description Shipment ID.
+         * @example shp-0007
+         */
+        ShipmentId: string;
     };
     requestBodies: never;
     headers: never;
@@ -3032,6 +3862,233 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    listSwapCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift ID.
+                 * @example sh-sam-w0-mon
+                 */
+                shiftId: components["parameters"]["ShiftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Teammates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapCandidate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listShiftSwaps: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SwapStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Swaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    requestShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The pending swap. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    withdrawShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectShiftSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shift swap ID.
+                 * @example sw-1a2b3c4d5e6f
+                 */
+                swapId: components["parameters"]["SwapId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftSwap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query?: {
+                memberId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved week. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     getTimecard: {
         parameters: {
             query?: {
@@ -3290,6 +4347,33 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    getLeaveBalance: {
+        parameters: {
+            query?: {
+                memberId?: string;
+                /** @description Defaults to this year. */
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The balances. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveBalances"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     withdrawTimeOff: {
         parameters: {
             query?: never;
@@ -3413,6 +4497,347 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCostSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suppliers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createCostSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierRequest"];
+            };
+        };
+        responses: {
+            /** @description The new supplier. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCostItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listExchangeRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExchangeRate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPurchaseOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Purchase orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePurchaseOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved purchase order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Purchase order ID.
+                 * @example po-1042
+                 */
+                purchaseOrderId: components["parameters"]["PurchaseOrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The purchase order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listShipments: {
+        parameters: {
+            query?: {
+                /** @description Only shipments for this purchase order. */
+                purchaseOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getShipment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shipment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    addShipmentCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddShipmentChargeRequest"];
+            };
+        };
+        responses: {
+            /** @description The shipment with the new charge. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setAllocationMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAllocationMethodRequest"];
+            };
+        };
+        responses: {
+            /** @description The recalculated shipment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeShipmentCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteShipmentCostsRequest"];
+            };
+        };
+        responses: {
+            /** @description The shipment, now final. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };

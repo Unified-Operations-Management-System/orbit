@@ -1,0 +1,4 @@
+title: AllocationMethod
+type: string
+description: How shared charges are split across a shipment's lines (RULE-CA-06).
+enum: [value, weight]
