@@ -18,18 +18,18 @@ func TestGrossPay(t *testing.T) {
 
 func TestEstimateDeductions(t *testing.T) {
 	d := domain.EstimateDeductions(1520_00) // 80 h at $19
-	// CPP: (1520 − 3500/26) × 5.95% = 82.43; EI: 1520 × 1.64% = 24.93
+	// CPP: (1520 − 3500/26) × 5.95% = 82.43; EI: 1520 × 1.63% = 24.78
 	// tax: ((39520 − 16452) × 14% + (39520 − 12747) × 5.05%) / 26 = 176.21
-	if d.CPP != 82_43 || d.EI != 24_93 || d.IncomeTax != 176_21 {
+	if d.CPP != 82_43 || d.EI != 24_78 || d.IncomeTax != 176_21 {
 		t.Fatalf("deductions: %+v", d)
 	}
 	s := domain.NewStatement(80, 0, 19_00)
-	if s.Net != s.Gross-d.Total() || s.Net != 1236_43 {
+	if s.Net != s.Gross-d.Total() || s.Net != 1236_58 {
 		t.Fatalf("net: %v", s.Net.Dollars())
 	}
 	// A tiny pay owes nothing but EI.
 	small := domain.EstimateDeductions(100_00)
-	if small.CPP != 0 || small.IncomeTax != 0 || small.EI != 1_64 {
+	if small.CPP != 0 || small.IncomeTax != 0 || small.EI != 1_63 {
 		t.Fatalf("small pay: %+v", small)
 	}
 }

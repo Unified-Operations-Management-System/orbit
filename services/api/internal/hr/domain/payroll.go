@@ -45,7 +45,7 @@ const (
 	PaysPerYear       = 26
 	CPPRate           = 0.0595 // employee CPP contribution rate
 	CPPYearlyExempt   = 3500.0 // basic exemption, spread over the year's pays
-	EIRate            = 0.0164 // employee EI premium rate (estimate)
+	EIRate            = 0.0163 // employee EI premium rate for 2026
 	FederalTaxRate    = 0.14   // lowest federal bracket
 	OntarioTaxRate    = 0.0505 // lowest Ontario bracket
 	FederalBasicAmt   = 16452.0
