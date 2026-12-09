@@ -29,3 +29,40 @@ get:
       $ref: ../../components/responses/Forbidden.yaml
     default:
       $ref: ../../components/responses/UnexpectedError.yaml
+post:
+  operationId: recordShipment
+  summary: Record a shipment
+  description: |
+    Records a shipment for an open purchase order (UC-CA-12 steps 1–3). With no lines it carries
+    everything still to ship; with lines, only those quantities, and the rest stays open on the order
+    (extension 2a). The API assigns the id and starts it provisional, allocated by value. 409 if the
+    order is not open or is fully shipped; 422 when the order is unknown, a field is missing, the
+    arrival is before the order date, the reference is already used on the order, or a quantity is
+    more than is left to ship. Requires the costs.view permission in the roles matrix (owner by
+    default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/cost/RecordShipmentRequest.yaml
+  responses:
+    "201":
+      description: The new shipment, with its landed cost so far.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/Shipment.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

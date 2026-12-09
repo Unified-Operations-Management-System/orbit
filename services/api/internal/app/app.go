@@ -66,7 +66,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 	// HR Management: schedules, time and attendance and corrections over the same database.
 	hrStore := hrinfra.NewStore(conn)
 	hrService := hrapp.NewService(hrapp.Deps{
-		Shifts: hrStore.Shifts(), TimeOff: hrStore.TimeOff(), Availability: hrStore.Availability(), Swaps: hrStore.Swaps(), Entries: hrStore.Entries(), Corrections: hrStore.Corrections(),
+		Shifts: hrStore.Shifts(), TimeOff: hrStore.TimeOff(), Availability: hrStore.Availability(), Swaps: hrStore.Swaps(), Payroll: hrStore.Payroll(), Entries: hrStore.Entries(), Corrections: hrStore.Corrections(),
 		Periods: hrStore.Periods(), Settings: hrStore.Settings(), People: hrStore.People(),
 		Tx: hrinfra.Tx{DB: conn}, Clock: clock, NewID: hrinfra.NewID,
 	})

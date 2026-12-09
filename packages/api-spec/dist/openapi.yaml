@@ -1847,6 +1847,227 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-rates:
+    get:
+      operationId: listPayRates
+      summary: List pay rates
+      description: Everyone's hourly rate. Owner and HR administrators only (403 for others).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pay rates.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayRate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-rates/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    put:
+      operationId: setPayRate
+      summary: Set a member's pay rate
+      description: |
+        Owner and HR administrators only. Pay stubs already issued keep the rate they were paid
+        at. 422 for a rate outside $0.01-$500.00 an hour.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPayRateRequest'
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayRate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/payroll-runs:
+    get:
+      operationId: listPayrollRuns
+      summary: List payroll runs
+      description: Past runs, newest first, with their statements. Owner and HR administrators only.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Runs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayrollRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: runPayroll
+      summary: Run payroll for a pay period
+      description: |
+        Simulated payroll (SCRUM-21). Pays approved hours in a closed pay period: regular and
+        weekly overtime (time and a half) at each person's rate, minus estimated CPP, EI and
+        income tax. 409 if the period was already paid; 422 if the period is still open, time
+        corrections in it are pending, or someone with hours has no pay rate.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunPayrollRequest'
+      responses:
+        '201':
+          description: The run and its pay statements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayrollRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-statements:
+    get:
+      operationId: listPayStatements
+      summary: List pay statements
+      description: |
+        Pay stubs, newest pay date first (SCRUM-18): the caller's own, or anyone's for the owner
+        and HR administrators. Supervisors see only their own; pay is private. 404 when asking
+        for someone else's without access.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: periodId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pay statements.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayStatement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-statements/{statementId}:
+    parameters:
+      - $ref: '#/components/parameters/StatementId'
+    get:
+      operationId: getPayStatement
+      summary: Get a pay statement
+      description: One pay stub. 404 for someone else's unless the caller is the owner or HR.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The pay statement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayStatement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/tax-summary:
+    get:
+      operationId: getTaxSummary
+      summary: Get the yearly tax summary
+      description: |
+        A member's year of pay in T4 boxes (SCRUM-19): the caller's own, or anyone's for the
+        owner and HR administrators. 404 for someone else's without access.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: year
+          in: query
+          required: false
+          description: Defaults to this year.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        '200':
+          description: The tax summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /cost/suppliers:
     get:
       operationId: listCostSuppliers
@@ -2070,6 +2291,44 @@ paths:
           $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: recordShipment
+      summary: Record a shipment
+      description: |
+        Records a shipment for an open purchase order (UC-CA-12 steps 1–3). With no lines it carries
+        everything still to ship; with lines, only those quantities, and the rest stays open on the order
+        (extension 2a). The API assigns the id and starts it provisional, allocated by value. 409 if the
+        order is not open or is fully shipped; 422 when the order is unknown, a field is missing, the
+        arrival is before the order date, the reference is already used on the order, or a quantity is
+        more than is left to ship. Requires the costs.view permission in the roles matrix (owner by
+        default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordShipmentRequest'
+      responses:
+        '201':
+          description: The new shipment, with its landed cost so far.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /cost/shipments/{shipmentId}:
     parameters:
       - $ref: '#/components/parameters/ShipmentId'
@@ -2210,6 +2469,113 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/shipments/{shipmentId}/receipt:
+    parameters:
+      - $ref: '#/components/parameters/ShipmentId'
+    post:
+      operationId: recordGoodsReceipt
+      summary: Record a goods receipt
+      description: |
+        Records what arrived for every line of the shipment (UC-CA-13 Record Goods Receipt), with the
+        time and the signed-in receiver. 422 when a line is missing or repeated, damaged plus rejected
+        exceeds received (RULE-CA-14), damaged or rejected goods have no reason, an overage is not
+        confirmed, or a difference of more than 2% has no note (RULE-CA-16). A difference over 2% is
+        recorded as the receipt's discrepancy for the bookkeeper. 409 if the shipment was already
+        received (extension 8b). The landed cost per usable unit follows from the receipt (UC-CA-15).
+        Requires the goods.receive permission in the roles matrix (owner and supervisor by default);
+        403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordGoodsReceiptRequest'
+      responses:
+        '201':
+          description: The shipment with its new receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivingShipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/receiving:
+    get:
+      operationId: listReceivingShipments
+      summary: List shipments to receive
+      description: |
+        Shipments for the receiving dock by expected arrival, with each line's item, unit and shipped
+        quantity and the goods receipt once recorded (UC-CA-13 steps 1–2). Carries no prices or charges,
+        so supervisors can receive without seeing costs. Requires the goods.receive permission in the
+        roles matrix (owner and supervisor by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Shipments to receive, and those already received.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReceivingShipment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /cost/analysis:
+    get:
+      operationId: getCostAnalysis
+      summary: Analyze landed cost
+      description: |
+        UC-CA-61 Analyze Landed Cost. Totals the landed cost of every shipment (each under its own
+        allocation method) by charge type and by item and supplier, with the average landed cost
+        per unit (RULE-CA-19) and the uplift over the purchase price (RULE-CA-20). Items come
+        highest uplift first. Calculated on request (UC-CA-15). Requires the costs.view
+        permission in the roles matrix (owner by default); 403 otherwise.
+      tags:
+        - cost
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: finalOnly
+          in: query
+          required: false
+          description: Only shipments whose landed cost is final (RULE-CA-21). Defaults to all shipments.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The analysis.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostAnalysis'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         default:
           $ref: '#/components/responses/UnexpectedError'
 components:
@@ -2821,6 +3187,7 @@ components:
         - schedules.publish
         - timecards.approve
         - costs.view
+        - goods.receive
         - shift.clock
       description: A row of the roles matrix. members.manage covers invite, approve and deactivate.
       examples:
@@ -3751,6 +4118,237 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HrEmployee'
+    PayRate:
+      title: PayRate
+      type: object
+      description: A member's hourly pay rate (SCRUM-21). Money is in cents.
+      required:
+        - memberId
+        - memberName
+        - hourlyRateCents
+        - updatedAt
+      properties:
+        memberId:
+          type: string
+          examples:
+            - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
+        hourlyRateCents:
+          type: integer
+          minimum: 1
+          maximum: 50000
+          examples:
+            - 1900
+        updatedAt:
+          type: string
+          format: date-time
+    SetPayRateRequest:
+      title: SetPayRateRequest
+      type: object
+      required:
+        - hourlyRateCents
+      properties:
+        hourlyRateCents:
+          type: integer
+          description: Dollars an hour times 100, from $0.01 to $500.00.
+          examples:
+            - 1900
+    PayStatement:
+      title: PayStatement
+      type: object
+      description: |
+        One member's pay for one pay period (SCRUM-18). Money is in cents. Payroll is simulated:
+        CPP, EI and income tax are estimates for a bi-weekly pay, not real withholding tables.
+      required:
+        - id
+        - runId
+        - periodId
+        - periodStartsAt
+        - periodEndsAt
+        - payDate
+        - memberId
+        - memberName
+        - regularHours
+        - overtimeHours
+        - hourlyRateCents
+        - grossCents
+        - cppCents
+        - eiCents
+        - incomeTaxCents
+        - deductionsCents
+        - netCents
+      properties:
+        id:
+          type: string
+          examples:
+            - ps-1a2b3c4d5e6f
+        runId:
+          type: string
+        periodId:
+          type: string
+          examples:
+            - pp-prev
+        periodStartsAt:
+          type: string
+          format: date-time
+        periodEndsAt:
+          type: string
+          format: date-time
+        payDate:
+          type: string
+          format: date
+          examples:
+            - '2026-11-27'
+        memberId:
+          type: string
+          examples:
+            - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
+        regularHours:
+          type: number
+          examples:
+            - 80
+        overtimeHours:
+          type: number
+          description: Weekly overtime, paid at time and a half.
+          examples:
+            - 4
+        hourlyRateCents:
+          type: integer
+          examples:
+            - 1900
+        grossCents:
+          type: integer
+          examples:
+            - 163400
+        cppCents:
+          type: integer
+        eiCents:
+          type: integer
+        incomeTaxCents:
+          type: integer
+        deductionsCents:
+          type: integer
+        netCents:
+          type: integer
+    PayrollRun:
+      title: PayrollRun
+      type: object
+      description: One run of simulated payroll for a closed pay period (SCRUM-21), with its pay statements.
+      required:
+        - id
+        - periodId
+        - periodStartsAt
+        - periodEndsAt
+        - payDate
+        - runById
+        - runByName
+        - runAt
+        - statements
+        - grossCents
+        - deductionsCents
+        - netCents
+      properties:
+        id:
+          type: string
+          examples:
+            - pr-1a2b3c4d5e6f
+        periodId:
+          type: string
+          examples:
+            - pp-prev
+        periodStartsAt:
+          type: string
+          format: date-time
+        periodEndsAt:
+          type: string
+          format: date-time
+        payDate:
+          type: string
+          format: date
+        runById:
+          type: string
+        runByName:
+          type: string
+          examples:
+            - Riley Chen
+        runAt:
+          type: string
+          format: date-time
+        statements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayStatement'
+        grossCents:
+          type: integer
+        deductionsCents:
+          type: integer
+        netCents:
+          type: integer
+    RunPayrollRequest:
+      title: RunPayrollRequest
+      type: object
+      required:
+        - periodId
+      properties:
+        periodId:
+          type: string
+          description: A closed pay period that hasn't been paid yet.
+          examples:
+            - pp-prev
+    TaxSummary:
+      title: TaxSummary
+      type: object
+      description: |
+        A member's year of pay in the boxes of a T4 slip (SCRUM-19), added up from the pay
+        statements paid that year. Money is in cents.
+      required:
+        - memberId
+        - memberName
+        - year
+        - statements
+        - employmentIncomeCents
+        - cppCents
+        - eiCents
+        - incomeTaxCents
+        - eiInsurableCents
+        - cppPensionableCents
+      properties:
+        memberId:
+          type: string
+        memberName:
+          type: string
+        year:
+          type: integer
+          examples:
+            - 2026
+        statements:
+          type: integer
+          description: Pay statements counted.
+        employmentIncomeCents:
+          type: integer
+          description: Box 14, employment income.
+        cppCents:
+          type: integer
+          description: Box 16, employee's CPP contributions.
+        eiCents:
+          type: integer
+          description: Box 18, employee's EI premiums.
+        incomeTaxCents:
+          type: integer
+          description: Box 22, income tax deducted.
+        eiInsurableCents:
+          type: integer
+          description: Box 24, EI insurable earnings.
+        cppPensionableCents:
+          type: integer
+          description: Box 26, CPP pensionable earnings.
     CurrencyCode:
       title: CurrencyCode
       type: string
@@ -4234,6 +4832,57 @@ components:
             enum:
               - settlement-rate
               - charges-complete
+    RecordShipmentRequest:
+      title: RecordShipmentRequest
+      type: object
+      additionalProperties: false
+      description: A new shipment for an open purchase order (UC-CA-12). Leave out lines to ship everything still to ship.
+      required:
+        - purchaseOrderId
+        - carrier
+        - reference
+        - expectedArrival
+      properties:
+        purchaseOrderId:
+          type: string
+          minLength: 1
+          examples:
+            - po-1045
+        carrier:
+          type: string
+          maxLength: 100
+          examples:
+            - CMA CGM
+        reference:
+          type: string
+          maxLength: 100
+          description: Container, bill of lading or delivery number.
+          examples:
+            - CMAU 771045-2
+        expectedArrival:
+          type: string
+          format: date
+        lines:
+          type: array
+          maxItems: 100
+          description: Quantities on this shipment. A zero quantity leaves that line for a later shipment (extension 2a).
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - purchaseOrderLineId
+              - quantity
+            properties:
+              purchaseOrderLineId:
+                type: string
+                minLength: 1
+                examples:
+                  - POL-1
+              quantity:
+                type: integer
+                minimum: 0
+                examples:
+                  - 300
     AddShipmentChargeRequest:
       title: AddShipmentChargeRequest
       type: object
@@ -4276,6 +4925,297 @@ components:
       properties:
         settlement:
           $ref: '#/components/schemas/Settlement'
+    NewReceiptLine:
+      title: NewReceiptLine
+      type: object
+      description: What arrived for one shipment line, as entered on the phone (UC-CA-13 steps 5–6).
+      required:
+        - shipmentLineId
+        - received
+      properties:
+        shipmentLineId:
+          type: string
+          examples:
+            - L1
+        received:
+          type: integer
+          minimum: 0
+          examples:
+            - 300
+        damaged:
+          type: integer
+          minimum: 0
+          default: 0
+        rejected:
+          type: integer
+          minimum: 0
+          default: 0
+        reason:
+          type: string
+          description: Why goods were damaged or rejected. Required when either is above zero.
+        note:
+          type: string
+          description: Explains a difference of more than 2% from the shipped quantity (RULE-CA-16).
+        overageConfirmed:
+          type: boolean
+          description: The receiver confirmed that more arrived than was shipped (extension 5c).
+        returnedToSupplier:
+          type: boolean
+          description: Rejected goods go back to the supplier for a credit (extension 6b, RULE-CA-17).
+    RecordGoodsReceiptRequest:
+      title: RecordGoodsReceiptRequest
+      type: object
+      required:
+        - lines
+      properties:
+        lines:
+          type: array
+          description: One entry for every line on the shipment.
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/NewReceiptLine'
+    ReceivingLine:
+      title: ReceivingLine
+      type: object
+      required:
+        - id
+        - itemName
+        - unit
+        - quantityShipped
+      properties:
+        id:
+          type: string
+          examples:
+            - L1
+        itemName:
+          type: string
+          examples:
+            - Yam flour
+        unit:
+          type: string
+          examples:
+            - 25 kg bag
+        quantityShipped:
+          type: integer
+          examples:
+            - 300
+    ReceivingShipment:
+      title: ReceivingShipment
+      type: object
+      description: A shipment as the receiving dock sees it (UC-CA-13). No prices or charges.
+      required:
+        - id
+        - reference
+        - carrier
+        - purchaseOrderId
+        - purchaseOrderNumber
+        - supplierName
+        - expectedArrival
+        - lines
+      properties:
+        id:
+          type: string
+          examples:
+            - shp-0009
+        reference:
+          type: string
+          description: Container number or carrier reference.
+          examples:
+            - CMAU 771045-2
+        carrier:
+          type: string
+        purchaseOrderId:
+          type: string
+        purchaseOrderNumber:
+          type: string
+          examples:
+            - PO-1045
+        supplierName:
+          type: string
+        expectedArrival:
+          type: string
+          format: date
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceivingLine'
+        receipt:
+          $ref: '#/components/schemas/GoodsReceipt'
+    ChargeTotal:
+      title: ChargeTotal
+      type: object
+      description: The CAD total of one charge type across the analysed shipments.
+      required:
+        - type
+        - amount
+      properties:
+        type:
+          $ref: '#/components/schemas/ChargeType'
+        amount:
+          $ref: '#/components/schemas/Money'
+    ShipmentCostPoint:
+      title: ShipmentCostPoint
+      type: object
+      description: One shipment's landed cost per unit for an item and supplier, a point on its trend.
+      required:
+        - shipmentId
+        - reference
+        - expectedArrival
+        - costingStatus
+        - awaitingReceipt
+        - units
+      properties:
+        shipmentId:
+          type: string
+          examples:
+            - shp-0007
+        reference:
+          type: string
+          examples:
+            - MSKU 482913-7
+        expectedArrival:
+          type: string
+          format: date
+        costingStatus:
+          $ref: '#/components/schemas/CostingStatus'
+        awaitingReceipt:
+          type: boolean
+          description: Goods are not received yet, so units are the quantity shipped (RULE-CA-15).
+        units:
+          type: integer
+          description: Usable units once received, otherwise units shipped.
+          examples:
+            - 394
+        landedPerUnit:
+          type: string
+          description: Landed cost per unit, four decimals; absent when nothing usable arrived.
+          examples:
+            - '32.0524'
+    ItemLandedCost:
+      title: ItemLandedCost
+      type: object
+      description: The landed cost of one item from one supplier across the analysed shipments.
+      required:
+        - itemId
+        - itemName
+        - unit
+        - supplierId
+        - supplierName
+        - shipments
+        - units
+        - quantityShipped
+        - purchaseValueCad
+        - landedCostCad
+        - purchasePerUnit
+        - awaitingReceipt
+        - provisional
+        - history
+      properties:
+        itemId:
+          type: string
+          examples:
+            - ITM-YAM
+        itemName:
+          type: string
+          examples:
+            - Yam flour
+        unit:
+          type: string
+          examples:
+            - 25 kg bag
+        supplierId:
+          type: string
+          examples:
+            - SUP-01
+        supplierName:
+          type: string
+          examples:
+            - Lagos Agro Exports Ltd
+        shipments:
+          type: integer
+          examples:
+            - 2
+        units:
+          type: integer
+          description: Usable units once received, otherwise units shipped (RULE-CA-19).
+          examples:
+            - 694
+        quantityShipped:
+          type: integer
+          examples:
+            - 700
+        purchaseValueCad:
+          $ref: '#/components/schemas/Money'
+        landedCostCad:
+          $ref: '#/components/schemas/Money'
+        purchasePerUnit:
+          type: string
+          description: Purchase value in CAD divided by the quantity shipped, four decimals.
+          examples:
+            - '25.5009'
+        landedPerUnit:
+          type: string
+          description: Landed cost divided by units, four decimals (RULE-CA-19); absent when nothing usable arrived.
+          examples:
+            - '32.1833'
+        upliftPercent:
+          type: string
+          description: Landed per unit over purchase per unit, less one, as a percentage with one decimal (RULE-CA-20).
+          examples:
+            - '26.2'
+        awaitingReceipt:
+          type: boolean
+          description: At least one shipment of it has not been received yet.
+        provisional:
+          type: boolean
+          description: At least one shipment of it still has a provisional landed cost.
+        history:
+          type: array
+          description: One point per shipment, oldest expected arrival first.
+          items:
+            $ref: '#/components/schemas/ShipmentCostPoint'
+    CostAnalysis:
+      title: CostAnalysis
+      type: object
+      description: |
+        UC-CA-61 Analyze Landed Cost. Every amount is in CAD (RULE-CA-01). Purchase value plus the
+        charge totals is exactly the landed cost.
+      required:
+        - finalOnly
+        - shipments
+        - provisionalIncluded
+        - purchaseValueCad
+        - charges
+        - landedCostCad
+        - items
+      properties:
+        finalOnly:
+          type: boolean
+          description: True when only final shipments were analysed (RULE-CA-21).
+        shipments:
+          type: integer
+          description: Shipments analysed.
+          examples:
+            - 3
+        provisionalIncluded:
+          type: integer
+          description: How many of them are still provisional.
+          examples:
+            - 2
+        purchaseValueCad:
+          $ref: '#/components/schemas/Money'
+        charges:
+          type: array
+          description: Totals per charge type, in the order the shipment screens use; types with no charges are left out.
+          items:
+            $ref: '#/components/schemas/ChargeTotal'
+        landedCostCad:
+          $ref: '#/components/schemas/Money'
+        items:
+          type: array
+          description: One row per item and supplier, highest uplift first.
+          items:
+            $ref: '#/components/schemas/ItemLandedCost'
   responses:
     UnexpectedError:
       description: Unexpected error.
@@ -4425,6 +5365,16 @@ components:
         minLength: 1
         maxLength: 64
       example: to-sam-w2-fri
+    StatementId:
+      name: statementId
+      in: path
+      required: true
+      description: Pay statement ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: ps-1a2b3c4d5e6f
     PurchaseOrderId:
       name: purchaseOrderId
       in: path

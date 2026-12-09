@@ -7,6 +7,7 @@ const links = [
   { href: "/analytics", label: "Overview", exact: true },
   { href: "/analytics/purchase-orders", label: "Purchase orders" },
   { href: "/analytics/shipments", label: "Shipments and landed cost" },
+  { href: "/analytics/cost-analysis", label: "Cost analysis" },
 ];
 
 // Second-level navigation inside the Cost Analytics area. Links rather than Tabs because each

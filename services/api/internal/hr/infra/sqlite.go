@@ -28,6 +28,7 @@ func (s *Store) TimeOff() domain.TimeOffRepository           { return timeOffRep
 func (s *Store) Entries() domain.TimeEntryRepository         { return entryRepo{s.db} }
 func (s *Store) Availability() domain.AvailabilityRepository { return availabilityRepo{s.db} }
 func (s *Store) Swaps() domain.SwapRepository                { return swapRepo{s.db} }
+func (s *Store) Payroll() domain.PayrollRepository           { return payrollRepo{s.db} }
 func (s *Store) Corrections() domain.CorrectionRepository    { return correctionRepo{s.db} }
 func (s *Store) Periods() domain.PayPeriodRepository         { return periodRepo{s.db} }
 func (s *Store) Settings() domain.SettingsRepository         { return settingsRepo{s.db} }
@@ -326,6 +327,197 @@ func (r timeOffRepo) Save(ctx context.Context, t domain.TimeOff) error {
 		return fmt.Errorf("save time off: %w", err)
 	}
 	return nil
+}
+
+// ---------- payroll ----------
+
+type payrollRepo struct{ db *sql.DB }
+
+func (r payrollRepo) Rates(ctx context.Context, org oam.OrgID) ([]domain.PayRate, error) {
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, `
+		SELECT p.org_id, p.member_id, m.name, p.hourly_cents, p.updated_at
+		FROM hr_pay_rates p JOIN members m ON m.id = p.member_id AND m.org_id = p.org_id
+		WHERE p.org_id = ? ORDER BY m.name`, string(org))
+	if err != nil {
+		return nil, fmt.Errorf("list pay rates: %w", err)
+	}
+	defer rows.Close()
+	var out []domain.PayRate
+	for rows.Next() {
+		var (
+			pr                  domain.PayRate
+			orgID, member, when string
+			cents               int64
+		)
+		if err := rows.Scan(&orgID, &member, &pr.MemberName, &cents, &when); err != nil {
+			return nil, err
+		}
+		pr.OrgID, pr.MemberID, pr.Hourly = oam.OrgID(orgID), oam.MemberID(member), domain.Cents(cents)
+		if pr.UpdatedAt, err = parseTS(when); err != nil {
+			return nil, err
+		}
+		out = append(out, pr)
+	}
+	return out, rows.Err()
+}
+
+func (r payrollRepo) SaveRate(ctx context.Context, pr domain.PayRate) error {
+	_, err := db.Q(ctx, r.db).ExecContext(ctx, `
+		INSERT INTO hr_pay_rates (org_id, member_id, hourly_cents, updated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (member_id) DO UPDATE SET hourly_cents = excluded.hourly_cents, updated_at = excluded.updated_at`,
+		string(pr.OrgID), string(pr.MemberID), int64(pr.Hourly), ts(pr.UpdatedAt))
+	if err != nil {
+		return fmt.Errorf("save pay rate: %w", err)
+	}
+	return nil
+}
+
+const runSelect = `
+	SELECT r.id, r.org_id, r.period_id, r.run_by_id, m.name, r.run_at
+	FROM hr_payroll_runs r JOIN members m ON m.id = r.run_by_id AND m.org_id = r.org_id`
+
+// runs reads run rows, then each run's period and statements.
+func (r payrollRepo) runs(ctx context.Context, q string, args ...any) ([]domain.PayrollRun, error) {
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list payroll runs: %w", err)
+	}
+	var out []domain.PayrollRun
+	for rows.Next() {
+		var (
+			run                        domain.PayrollRun
+			id, org, period, by, runAt string
+		)
+		if err := rows.Scan(&id, &org, &period, &by, &run.RunByName, &runAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		run.ID, run.OrgID, run.Period.ID, run.RunByID = domain.RunID(id), oam.OrgID(org), domain.PeriodID(period), oam.MemberID(by)
+		if run.RunAt, err = parseTS(runAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, run)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	periods := periodRepo{r.db}
+	for i := range out {
+		if out[i].Period, err = periods.Get(ctx, out[i].OrgID, out[i].Period.ID); err != nil {
+			return nil, err
+		}
+		if out[i].Statements, err = r.Statements(ctx, out[i].OrgID, "", out[i].Period.ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (r payrollRepo) Runs(ctx context.Context, org oam.OrgID) ([]domain.PayrollRun, error) {
+	return r.runs(ctx, runSelect+` WHERE r.org_id = ? ORDER BY r.run_at DESC`, string(org))
+}
+
+func (r payrollRepo) RunFor(ctx context.Context, org oam.OrgID, period domain.PeriodID) (domain.PayrollRun, error) {
+	out, err := r.runs(ctx, runSelect+` WHERE r.org_id = ? AND r.period_id = ?`, string(org), string(period))
+	if err != nil {
+		return domain.PayrollRun{}, err
+	}
+	if len(out) == 0 {
+		return domain.PayrollRun{}, domain.ErrNotFound
+	}
+	return out[0], nil
+}
+
+func (r payrollRepo) SaveRun(ctx context.Context, run domain.PayrollRun) error {
+	q := db.Q(ctx, r.db)
+	_, err := q.ExecContext(ctx, `INSERT INTO hr_payroll_runs (id, org_id, period_id, run_by_id, run_at) VALUES (?, ?, ?, ?, ?)`,
+		string(run.ID), string(run.OrgID), string(run.Period.ID), string(run.RunByID), ts(run.RunAt))
+	if err != nil && strings.Contains(err.Error(), "UNIQUE constraint failed: hr_payroll_runs.period_id") {
+		return domain.ErrAlreadyRun
+	}
+	if err != nil {
+		return fmt.Errorf("save payroll run: %w", err)
+	}
+	for _, st := range run.Statements {
+		d := st.Deductions
+		if _, err := q.ExecContext(ctx, `
+			INSERT INTO hr_pay_statements (id, org_id, run_id, member_id, regular_hours, overtime_hours, hourly_cents,
+			                               gross_cents, cpp_cents, ei_cents, tax_cents, net_cents)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			string(st.ID), string(run.OrgID), string(run.ID), string(st.MemberID), st.RegularHours, st.OvertimeHours,
+			int64(st.Hourly), int64(st.Gross), int64(d.CPP), int64(d.EI), int64(d.IncomeTax), int64(st.Net)); err != nil {
+			return fmt.Errorf("save pay statement: %w", err)
+		}
+	}
+	return nil
+}
+
+const statementSelect = `
+	SELECT s.id, s.org_id, s.run_id, r.period_id, s.member_id, m.name, s.regular_hours, s.overtime_hours,
+	       s.hourly_cents, s.gross_cents, s.cpp_cents, s.ei_cents, s.tax_cents, s.net_cents
+	FROM hr_pay_statements s
+	JOIN hr_payroll_runs r ON r.id = s.run_id
+	JOIN hr_pay_periods p ON p.id = r.period_id
+	JOIN members m ON m.id = s.member_id AND m.org_id = s.org_id`
+
+func (r payrollRepo) statements(ctx context.Context, q string, args ...any) ([]domain.PayStatement, error) {
+	rows, err := db.Q(ctx, r.db).QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list pay statements: %w", err)
+	}
+	var out []domain.PayStatement
+	for rows.Next() {
+		var (
+			st                               domain.PayStatement
+			id, org, run, period, member     string
+			hourly, gross, cpp, ei, tax, net int64
+		)
+		if err := rows.Scan(&id, &org, &run, &period, &member, &st.MemberName, &st.RegularHours, &st.OvertimeHours,
+			&hourly, &gross, &cpp, &ei, &tax, &net); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		st.ID, st.OrgID, st.RunID, st.Period.ID, st.MemberID = domain.StatementID(id), oam.OrgID(org), domain.RunID(run), domain.PeriodID(period), oam.MemberID(member)
+		st.Hourly, st.Gross, st.Net = domain.Cents(hourly), domain.Cents(gross), domain.Cents(net)
+		st.Deductions = domain.Deductions{CPP: domain.Cents(cpp), EI: domain.Cents(ei), IncomeTax: domain.Cents(tax)}
+		out = append(out, st)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	periods := periodRepo{r.db}
+	for i := range out {
+		if out[i].Period, err = periods.Get(ctx, out[i].OrgID, out[i].Period.ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (r payrollRepo) Statements(ctx context.Context, org oam.OrgID, member oam.MemberID, period domain.PeriodID) ([]domain.PayStatement, error) {
+	var w where
+	w.add("s.org_id = ?", string(org))
+	if member != "" {
+		w.add("s.member_id = ?", string(member))
+	}
+	if period != "" {
+		w.add("r.period_id = ?", string(period))
+	}
+	return r.statements(ctx, statementSelect+` WHERE `+w.sql()+` ORDER BY p.pay_date DESC, m.name`, w.args...)
+}
+
+func (r payrollRepo) Statement(ctx context.Context, org oam.OrgID, id domain.StatementID) (domain.PayStatement, error) {
+	out, err := r.statements(ctx, statementSelect+` WHERE s.org_id = ? AND s.id = ?`, string(org), string(id))
+	if err != nil {
+		return domain.PayStatement{}, err
+	}
+	if len(out) == 0 {
+		return domain.PayStatement{}, domain.ErrNotFound
+	}
+	return out[0], nil
 }
 
 // ---------- shift swaps ----------

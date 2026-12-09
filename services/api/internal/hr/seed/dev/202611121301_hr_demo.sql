@@ -122,3 +122,30 @@ FROM (SELECT date('now', '-6 days', 'weekday 1') AS d);
 INSERT INTO hr_availability (org_id, member_id, weekday, available, from_min, to_min, updated_at) VALUES
     ('org-invex', 'm-3', 6, 1, 480, 960, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-10 days')),
     ('org-invex', 'm-3', 7, 0, 0, 1440, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-10 days'));
+
+-- Pay rates (SCRUM-21). The owner isn't paid through payroll.
+INSERT INTO hr_pay_rates (org_id, member_id, hourly_cents, updated_at) VALUES
+    ('org-invex', 'm-2', 2600, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days')),
+    ('org-invex', 'm-3', 1900, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days')),
+    ('org-invex', 'm-4', 3100, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days'));
+
+-- Punches for the closed pay period (pp-prev, days -21 to -8) so payroll has hours to pay.
+-- Sam works a 4-hour Saturday in the first week, so that week has 4 hours of overtime.
+WITH base(d) AS (SELECT date('now', '-6 days', 'weekday 1')),
+v(id, member_id, day, in_min, out_min) AS (VALUES
+    ('te-sam-pp-1', 'm-3', -21, 720, 1200), ('te-sam-pp-2', 'm-3', -20, 720, 1200),
+    ('te-sam-pp-3', 'm-3', -19, 720, 1200), ('te-sam-pp-4', 'm-3', -18, 720, 1200),
+    ('te-sam-pp-5', 'm-3', -17, 720, 1200), ('te-sam-pp-6', 'm-3', -16, 780, 1020),
+    ('te-sam-pp-7', 'm-3', -14, 720, 1200), ('te-sam-pp-8', 'm-3', -13, 720, 1200),
+    ('te-sam-pp-9', 'm-3', -12, 720, 1200), ('te-sam-pp-10', 'm-3', -11, 720, 1200),
+    ('te-jor-pp-1', 'm-2', -21, 690, 1170), ('te-jor-pp-2', 'm-2', -20, 690, 1170),
+    ('te-jor-pp-3', 'm-2', -19, 690, 1170), ('te-jor-pp-4', 'm-2', -18, 690, 1170),
+    ('te-jor-pp-5', 'm-2', -17, 690, 1170), ('te-jor-pp-6', 'm-2', -14, 690, 1170),
+    ('te-jor-pp-7', 'm-2', -13, 690, 1170), ('te-jor-pp-8', 'm-2', -12, 690, 1170),
+    ('te-jor-pp-9', 'm-2', -11, 690, 1170), ('te-jor-pp-10', 'm-2', -10, 690, 1170))
+INSERT INTO hr_time_entries (id, org_id, member_id, shift_id, clock_in, clock_out, late, source)
+SELECT v.id, 'org-invex', v.member_id, NULL,
+       strftime('%Y-%m-%dT%H:%M:%SZ', base.d, printf('%+d days', v.day), printf('+%d minutes', v.in_min)),
+       strftime('%Y-%m-%dT%H:%M:%SZ', base.d, printf('%+d days', v.day), printf('+%d minutes', v.out_min)),
+       0, 'Clock'
+FROM v, base;
