@@ -375,3 +375,54 @@ func TestAcceptInviteWithInvalidNameIsUnprocessable(t *testing.T) {
 		t.Fatalf("POST accept with a blank name: got %d, want 422: %s", code, body)
 	}
 }
+
+// A tablet checks its pasted token before storing it: GET /kiosk/device takes
+// only X-Orbit-Kiosk, so no member session is involved.
+func TestGetKioskDeviceByToken(t *testing.T) {
+	a := newTestAPI(t)
+	code, body := a.do(http.MethodPost, "/kiosk/devices", "dev:owner", map[string]any{"name": "Line 1 tablet"})
+	if code != http.StatusCreated {
+		t.Fatalf("POST /kiosk/devices: got %d, want 201: %s", code, body)
+	}
+	var issued oapi.KioskDeviceIssued
+	if err := json.Unmarshal(body, &issued); err != nil {
+		t.Fatalf("decode device: %v\nbody: %s", err, body)
+	}
+
+	get := func(token string) (int, []byte) {
+		req := httptest.NewRequest(http.MethodGet, "/kiosk/device", nil)
+		if token != "" {
+			req.Header.Set("X-Orbit-Kiosk", token)
+		}
+		rec := httptest.NewRecorder()
+		a.handler.ServeHTTP(rec, req)
+		out, _ := io.ReadAll(rec.Body)
+		return rec.Code, out
+	}
+
+	code, body = get(issued.DeviceToken)
+	if code != http.StatusOK {
+		t.Fatalf("GET /kiosk/device: got %d, want 200: %s", code, body)
+	}
+	var device oapi.KioskDevice
+	if err := json.Unmarshal(body, &device); err != nil {
+		t.Fatalf("decode device: %v\nbody: %s", err, body)
+	}
+	if device.Id != issued.Id || device.Name != "Line 1 tablet" {
+		t.Fatalf("device = %+v, want %s/Line 1 tablet", device, issued.Id)
+	}
+
+	if code, _ := get("not-a-token"); code != http.StatusUnauthorized {
+		t.Fatalf("GET /kiosk/device with an unknown token: got %d, want 401", code)
+	}
+	if code, _ := get(""); code != http.StatusUnauthorized {
+		t.Fatalf("GET /kiosk/device without a token: got %d, want 401", code)
+	}
+
+	if code, body := a.do(http.MethodDelete, "/kiosk/devices/"+issued.Id, "dev:owner", nil); code != http.StatusNoContent {
+		t.Fatalf("DELETE /kiosk/devices/{id}: got %d, want 204: %s", code, body)
+	}
+	if code, _ := get(issued.DeviceToken); code != http.StatusUnauthorized {
+		t.Fatalf("GET /kiosk/device with a revoked token: got %d, want 401", code)
+	}
+}

@@ -598,7 +598,9 @@ paths:
         Creates the member's badge or rotates the old one: the previous QR secret and
         NFC tag stop working immediately. Returns the QR secret once — only its hash is
         stored — and the payload to print. The owner and HR administrators may do this;
-        the change is recorded in the audit history.
+        only the owner may do it to the owner's own badge, so an HR administrator cannot
+        mint the owner a badge with a PIN of their choosing. The change is recorded in
+        the audit history.
       tags:
         - members
       security:
@@ -631,8 +633,8 @@ paths:
       summary: Revoke a member's badge
       description: |
         Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
-        owner and HR administrators may do this; the change is recorded in the audit
-        history.
+        owner and HR administrators may do this, but an HR administrator cannot revoke
+        the owner's badge; the change is recorded in the audit history.
       tags:
         - members
       security:
@@ -657,8 +659,8 @@ paths:
       description: |
         Stores the hash of the tag UID on the member's existing badge. UIDs are
         normalised, so upper- or lower-case hex with or without colons is the same tag.
-        The owner and HR administrators may do this; the change is recorded in the audit
-        history.
+        The owner and HR administrators may do this, but only the owner may change the
+        owner's own tag. The change is recorded in the audit history.
       tags:
         - members
       security:
@@ -736,6 +738,34 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /kiosk/device:
+    get:
+      operationId: getKioskDevice
+      summary: Check a tablet's device token
+      description: |
+        Resolves the X-Orbit-Kiosk token to the tablet it was issued to. A tablet
+        calls this before storing a freshly pasted token, so a typo or a revoked
+        token is rejected at setup rather than at the first badge scan.
+      tags:
+        - kiosk
+      parameters:
+        - name: X-Orbit-Kiosk
+          in: header
+          required: false
+          description: Device token of the shared tablet. An absent or unknown token is rejected as 401.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The tablet this token belongs to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KioskDevice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /kiosk/devices/{id}:

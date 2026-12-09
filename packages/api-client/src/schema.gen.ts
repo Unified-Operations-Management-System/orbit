@@ -436,14 +436,16 @@ export interface paths {
          * @description Creates the member's badge or rotates the old one: the previous QR secret and
          *     NFC tag stop working immediately. Returns the QR secret once — only its hash is
          *     stored — and the payload to print. The owner and HR administrators may do this;
-         *     the change is recorded in the audit history.
+         *     only the owner may do it to the owner's own badge, so an HR administrator cannot
+         *     mint the owner a badge with a PIN of their choosing. The change is recorded in
+         *     the audit history.
          */
         post: operations["issueBadge"];
         /**
          * Revoke a member's badge
          * @description Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
-         *     owner and HR administrators may do this; the change is recorded in the audit
-         *     history.
+         *     owner and HR administrators may do this, but an HR administrator cannot revoke
+         *     the owner's badge; the change is recorded in the audit history.
          */
         delete: operations["revokeBadge"];
         options?: never;
@@ -469,8 +471,8 @@ export interface paths {
          * Map an NFC tag to a member's badge
          * @description Stores the hash of the tag UID on the member's existing badge. UIDs are
          *     normalised, so upper- or lower-case hex with or without colons is the same tag.
-         *     The owner and HR administrators may do this; the change is recorded in the audit
-         *     history.
+         *     The owner and HR administrators may do this, but only the owner may change the
+         *     owner's own tag. The change is recorded in the audit history.
          */
         put: operations["setBadgeNFC"];
         post?: never;
@@ -500,6 +502,28 @@ export interface paths {
          *     Owner only; the change is recorded in the audit history.
          */
         post: operations["registerKioskDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kiosk/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a tablet's device token
+         * @description Resolves the X-Orbit-Kiosk token to the tablet it was issued to. A tablet
+         *     calls this before storing a freshly pasted token, so a typo or a revoked
+         *     token is rejected at setup rather than at the first badge scan.
+         */
+        get: operations["getKioskDevice"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4068,6 +4092,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Device token of the shared tablet. An absent or unknown token is rejected as 401. */
+                "X-Orbit-Kiosk"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tablet this token belongs to. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDevice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             default: components["responses"]["UnexpectedError"];
         };
     };

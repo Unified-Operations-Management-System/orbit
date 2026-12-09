@@ -13,7 +13,15 @@ import { parseBadgePayload, type BadgeScan } from "./api";
  * tag where the device supports NFC (never in Expo Go or on web). In dev builds
  * the badge code can be typed instead, so simulators work too.
  */
-export function IdleView({ deviceName, onBadge }: { deviceName: string; onBadge: (badge: BadgeScan) => void }) {
+export function IdleView({
+  deviceName,
+  onBadge,
+  onReset,
+}: {
+  deviceName: string;
+  onBadge: (badge: BadgeScan) => void;
+  onReset: () => void;
+}) {
   const [permission, requestPermission] = useCameraPermissions();
   const [nfc, setNfc] = useState(false);
   const [devCode, setDevCode] = useState("");
@@ -69,7 +77,10 @@ export function IdleView({ deviceName, onBadge }: { deviceName: string; onBadge:
   return (
     <SafeAreaView style={styles.flex}>
       <View style={styles.header}>
-        <T variant="h2">{deviceName}</T>
+        <View style={styles.headerRow}>
+          <T variant="h2">{deviceName}</T>
+          <Button variant="ghost" title="Reset tablet" onPress={onReset} />
+        </View>
         <T variant="display">Scan your badge</T>
       </View>
       {permission === null ? (
@@ -107,6 +118,7 @@ export function IdleView({ deviceName, onBadge }: { deviceName: string; onBadge:
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.paper },
   header: { padding: space[6], paddingBottom: space[3], gap: space[1] },
+  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[3] },
   cameraWrap: { flex: 1, overflow: "hidden" },
   camera: { flex: 1 },
   center: { padding: space[6], gap: space[3] },

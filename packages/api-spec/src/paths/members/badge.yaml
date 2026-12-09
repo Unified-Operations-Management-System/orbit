@@ -8,7 +8,9 @@ post:
     Creates the member's badge or rotates the old one: the previous QR secret and
     NFC tag stop working immediately. Returns the QR secret once — only its hash is
     stored — and the payload to print. The owner and HR administrators may do this;
-    the change is recorded in the audit history.
+    only the owner may do it to the owner's own badge, so an HR administrator cannot
+    mint the owner a badge with a PIN of their choosing. The change is recorded in
+    the audit history.
   tags: [members]
   security:
     - bearerAuth: []
@@ -41,8 +43,8 @@ delete:
   summary: Revoke a member's badge
   description: |
     Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
-    owner and HR administrators may do this; the change is recorded in the audit
-    history.
+    owner and HR administrators may do this, but an HR administrator cannot revoke
+    the owner's badge; the change is recorded in the audit history.
   tags: [members]
   security:
     - bearerAuth: []

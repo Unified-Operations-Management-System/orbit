@@ -73,6 +73,8 @@ paths:
     $ref: paths/members/badge-nfc.yaml
   /kiosk/devices:
     $ref: paths/kiosk/devices.yaml
+  /kiosk/device:
+    $ref: paths/kiosk/device-token.yaml
   /kiosk/devices/{id}:
     $ref: paths/kiosk/device.yaml
   /permissions:

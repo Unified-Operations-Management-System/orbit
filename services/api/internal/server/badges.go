@@ -76,6 +76,24 @@ func (s *Server) SetBadgeNFC(ctx context.Context, req oapi.SetBadgeNFCRequestObj
 	}
 }
 
+// GetKioskDevice lets a tablet check the token it is about to store. No caller
+// session is involved: the token itself is the only credential.
+func (s *Server) GetKioskDevice(ctx context.Context, req oapi.GetKioskDeviceRequestObject) (oapi.GetKioskDeviceResponseObject, error) {
+	token := ""
+	if req.Params.XOrbitKiosk != nil {
+		token = *req.Params.XOrbitKiosk
+	}
+	device, err := s.auth.KioskDeviceByToken(ctx, token)
+	switch {
+	case err == nil:
+		return oapi.GetKioskDevice200JSONResponse{Id: string(device.ID), Name: device.Name, CreatedAt: device.CreatedAt}, nil
+	case errors.Is(err, domain.ErrNotFound):
+		return oapi.GetKioskDevice401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	default:
+		return nil, err
+	}
+}
+
 func (s *Server) ListKioskDevices(ctx context.Context, _ oapi.ListKioskDevicesRequestObject) (oapi.ListKioskDevicesResponseObject, error) {
 	p, ok := PrincipalFrom(ctx)
 	if !ok {

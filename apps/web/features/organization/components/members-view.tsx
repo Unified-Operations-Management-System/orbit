@@ -6,6 +6,7 @@ import type { Member, MemberRole, MemberStatus, Problem } from "@orbit/api-clien
 import { Alert, Button, Dialog, Input, Panel, Select, Shape, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
+import { BadgeDialog } from "./badge-dialog";
 import { ChangeRoleDialog } from "./change-role-dialog";
 import { DeactivateDialog } from "./deactivate-dialog";
 import { RevokeInviteDialog } from "./revoke-invite-dialog";
@@ -47,6 +48,7 @@ export function MembersView() {
   const [roleTarget, setRoleTarget] = useState<Member | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<Member | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Member | null>(null);
+  const [badgeTarget, setBadgeTarget] = useState<Member | null>(null);
   const [notice, setNotice] = useState<string>();
 
   const headers = signedInAs ? authHeaders(signedInAs) : undefined;
@@ -165,6 +167,9 @@ export function MembersView() {
                     <Button variant="ghost" onClick={() => setRevokeTarget(m)}>Revoke</Button>
                   </>
                 ) : null}
+                {m.status === "Active" && signedInAs === "owner" ? (
+                  <Button variant="ghost" onClick={() => setBadgeTarget(m)}>Badge</Button>
+                ) : null}
                 {m.status === "Active" && m.role !== "Owner" ? (
                   <>
                     <Button variant="ghost" onClick={() => setRoleTarget(m)}>Change role</Button>
@@ -214,6 +219,15 @@ export function MembersView() {
           open
           onClose={() => setRevokeTarget(null)}
           onConfirm={() => void revokeInvite(revokeTarget)}
+        />
+      ) : null}
+      {badgeTarget && headers ? (
+        <BadgeDialog
+          key={badgeTarget.id}
+          member={badgeTarget}
+          headers={headers}
+          open
+          onClose={() => setBadgeTarget(null)}
         />
       ) : null}
     </Panel>

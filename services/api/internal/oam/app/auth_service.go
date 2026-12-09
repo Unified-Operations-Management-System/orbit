@@ -236,6 +236,20 @@ func (s *AuthService) signInBadge(ctx context.Context, in SignInInput, method do
 	return s.startSession(ctx, member, method, policy)
 }
 
+// KioskDeviceByToken resolves a device token so a tablet can check its
+// registration before storing it. An absent, unknown or revoked token yields
+// ErrNotFound.
+func (s *AuthService) KioskDeviceByToken(ctx context.Context, token string) (domain.KioskDevice, error) {
+	device, err := s.kioskDevice(ctx, token)
+	if err != nil {
+		return domain.KioskDevice{}, err
+	}
+	if device == nil {
+		return domain.KioskDevice{}, domain.ErrNotFound
+	}
+	return *device, nil
+}
+
 // kioskDevice resolves the X-Orbit-Kiosk token, returning nil when it is absent,
 // unknown or revoked. Callers treat nil as "no trusted kiosk".
 func (s *AuthService) kioskDevice(ctx context.Context, token string) (*domain.KioskDevice, error) {
@@ -411,6 +425,9 @@ func (s *AuthService) IssueBadge(ctx context.Context, p Principal, memberID doma
 	if err != nil {
 		return BadgeIssue{}, err
 	}
+	if err := canManageOwnersBadge(p, member); err != nil {
+		return BadgeIssue{}, err
+	}
 	code, err := s.tokens.NewToken()
 	if err != nil {
 		return BadgeIssue{}, fmt.Errorf("generate badge code: %w", err)
@@ -445,6 +462,13 @@ func (s *AuthService) RevokeBadge(ctx context.Context, p Principal, memberID dom
 	if err := canManageBadges(p); err != nil {
 		return domain.Badge{}, err
 	}
+	member, err := s.members.GetByID(ctx, p.OrgID, memberID)
+	if err != nil {
+		return domain.Badge{}, err
+	}
+	if err := canManageOwnersBadge(p, member); err != nil {
+		return domain.Badge{}, err
+	}
 	badge, err := s.badges.GetByMember(ctx, p.OrgID, memberID)
 	if err != nil {
 		return domain.Badge{}, err
@@ -467,6 +491,13 @@ func (s *AuthService) RevokeBadge(ctx context.Context, p Principal, memberID dom
 // normalised, so lower-case and colon-separated readings are the same tag.
 func (s *AuthService) SetBadgeNFC(ctx context.Context, p Principal, memberID domain.MemberID, uid string) (domain.Badge, error) {
 	if err := canManageBadges(p); err != nil {
+		return domain.Badge{}, err
+	}
+	member, err := s.members.GetByID(ctx, p.OrgID, memberID)
+	if err != nil {
+		return domain.Badge{}, err
+	}
+	if err := canManageOwnersBadge(p, member); err != nil {
 		return domain.Badge{}, err
 	}
 	normalised, err := domain.NormalizeNFCUID(uid)
@@ -568,6 +599,16 @@ func (s *AuthService) RevokeKioskDevice(ctx context.Context, p Principal, id dom
 
 func canManageBadges(p Principal) error {
 	if p.Role != domain.RoleOwner && p.Role != domain.RoleHRAdmin {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
+// canManageOwnersBadge narrows badge management to the owner for the owner's own
+// badge, on top of canManageBadges. Otherwise an HR admin could mint the owner a
+// badge with a PIN of their choosing and sign in as the owner.
+func canManageOwnersBadge(p Principal, member domain.Member) error {
+	if member.Role == domain.RoleOwner && p.Role != domain.RoleOwner {
 		return domain.ErrForbidden
 	}
 	return nil
