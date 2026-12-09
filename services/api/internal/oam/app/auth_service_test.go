@@ -412,6 +412,69 @@ func TestBadgeAndKioskUseCases(t *testing.T) {
 			t.Fatalf("revoking a badge that was never issued: got %v", err)
 		}
 	})
+
+	t.Run("only the owner manages the owner's badge", func(t *testing.T) {
+		f := newAuthFixture(t)
+		owner := principalFor(t, f.members, "m-1")
+		hr := principalFor(t, f.members, "m-4")
+
+		// An HR admin must not mint (or rotate) the owner's badge, whatever PIN
+		// they would choose: that would let them sign in as the owner.
+		if _, err := f.svc.IssueBadge(ctx, hr, "m-1", "1234"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("HR admin issues the owner's badge: got %v", err)
+		}
+		if _, err := f.svc.IssueBadge(ctx, owner, "m-1", "1234"); err != nil {
+			t.Fatalf("owner issues their own badge: %v", err)
+		}
+		if _, err := f.svc.SetBadgeNFC(ctx, hr, "m-1", "04:A1:B2:C3:D4"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("HR admin sets the owner's NFC tag: got %v", err)
+		}
+		// Owners can still manage their own tag.
+		if _, err := f.svc.SetBadgeNFC(ctx, owner, "m-1", "04:A1:B2:C3:D4"); err != nil {
+			t.Fatalf("owner sets their own NFC tag: %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, hr, "m-1"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("HR admin revokes the owner's badge: got %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, owner, "m-1"); err != nil {
+			t.Fatalf("owner revokes their own badge: %v", err)
+		}
+
+		// Non-owner badges stay within an HR admin's remit.
+		if _, err := f.svc.IssueBadge(ctx, hr, "m-3", "1234"); err != nil {
+			t.Fatalf("HR admin issues an employee badge: %v", err)
+		}
+		if _, err := f.svc.SetBadgeNFC(ctx, hr, "m-3", "04:11:22:33:44"); err != nil {
+			t.Fatalf("HR admin sets an employee NFC tag: %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, hr, "m-3"); err != nil {
+			t.Fatalf("HR admin revokes an employee badge: %v", err)
+		}
+	})
+}
+
+func TestKioskDeviceByToken(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+	owner := principalFor(t, f.members, "m-1")
+
+	issued, err := f.svc.RegisterKioskDevice(ctx, owner, "Line 1 tablet")
+	if err != nil {
+		t.Fatalf("RegisterKioskDevice: %v", err)
+	}
+	device, err := f.svc.KioskDeviceByToken(ctx, issued.Token)
+	if err != nil || device.ID != issued.Device.ID || device.Name != "Line 1 tablet" {
+		t.Fatalf("KioskDeviceByToken = %+v, %v", device, err)
+	}
+	if _, err := f.svc.KioskDeviceByToken(ctx, "not-a-token"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("unknown token: got %v", err)
+	}
+	if _, err := f.svc.RevokeKioskDevice(ctx, owner, issued.Device.ID); err != nil {
+		t.Fatalf("RevokeKioskDevice: %v", err)
+	}
+	if _, err := f.svc.KioskDeviceByToken(ctx, issued.Token); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("revoked token: got %v", err)
+	}
 }
 
 func TestBadgeAndKioskAreAudited(t *testing.T) {

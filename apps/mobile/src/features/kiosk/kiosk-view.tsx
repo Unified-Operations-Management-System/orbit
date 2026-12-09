@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { Alert, BackHandler } from "react-native";
 
 import { kioskSignIn, kioskSignOut, type BadgeScan, type KioskSession } from "./api";
 import { IdleView } from "./idle-view";
 import { PinPadView } from "./pin-pad-view";
 import { SessionView } from "./session-view";
 import { SetupView } from "./setup-view";
-import { loadDevice, type KioskDevice } from "./storage";
+import { clearDevice, loadDevice, type KioskDevice } from "./storage";
 
 // One shared tablet, one flow: register (once) → wait for a badge → PIN → the
 // person's shift session. The session token lives only in this state: it is
@@ -48,6 +49,33 @@ export function KioskView() {
     setFailures(0);
   }, []);
 
+  // Android back on the PIN screen means "different badge", not "leave kiosk mode".
+  useEffect(() => {
+    if (!badge) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setBadge(null);
+      setBusy(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [badge]);
+
+  const reset = () => {
+    Alert.alert("Reset this tablet?", "The device token is removed and this tablet has to be set up again.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Reset",
+        style: "destructive",
+        onPress: () => {
+          void clearDevice().then(() => {
+            setDevice(null);
+            setReady(false);
+          });
+        },
+      },
+    ]);
+  };
+
   if (!ready) return null;
   if (session) return <SessionView session={session} onSignOut={() => endShift(session)} />;
   if (!device) return <SetupView onSaved={() => setReady(false)} />;
@@ -69,6 +97,7 @@ export function KioskView() {
         setBadge(b);
         setFailures(0);
       }}
+      onReset={reset}
     />
   );
 }

@@ -11,6 +11,15 @@ export type BadgeScan = { method: "badge_qr"; badgeCode: string } | { method: "b
 
 export type KioskSession = { token: string; expiresAt: Date; member: Member };
 
+export type KioskDeviceInfo = { id: string; name: string };
+
+/** Resolves the tablet a token belongs to, or null when it is unknown or revoked. */
+export async function kioskDevice(deviceToken: string): Promise<KioskDeviceInfo | null> {
+  const { data, error } = await api.GET("/kiosk/device", { params: { header: { "X-Orbit-Kiosk": deviceToken } } });
+  if (error || !data) return null;
+  return { id: data.id, name: data.name };
+}
+
 /** Returns the session, or null when the badge or PIN was rejected (401/422). */
 export async function kioskSignIn(deviceToken: string, badge: BadgeScan, pin: string): Promise<KioskSession | null> {  const { data, error } = await api.POST("/auth/sign-in", {
     headers: { "X-Orbit-Kiosk": deviceToken },

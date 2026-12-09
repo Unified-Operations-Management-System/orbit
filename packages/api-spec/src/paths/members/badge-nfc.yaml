@@ -7,8 +7,8 @@ put:
   description: |
     Stores the hash of the tag UID on the member's existing badge. UIDs are
     normalised, so upper- or lower-case hex with or without colons is the same tag.
-    The owner and HR administrators may do this; the change is recorded in the audit
-    history.
+    The owner and HR administrators may do this, but only the owner may change the
+    owner's own tag. The change is recorded in the audit history.
   tags: [members]
   security:
     - bearerAuth: []

@@ -24,11 +24,3 @@ export async function clearDevice(): Promise<void> {
   await SecureStore.deleteItemAsync(TOKEN_KEY);
   await SecureStore.deleteItemAsync(NAME_KEY);
 }
-
-/** "dev-kiosk-line-1" → "Line 1 tablet"; a real token is a secret, so it never becomes the name. */
-export function defaultDeviceName(token: string): string {
-  if (!token.startsWith("dev-kiosk-")) return "Kiosk tablet";
-  const rest = token.replace(/^dev-kiosk-/, "").replace(/-/g, " ").trim();
-  const named = rest ? rest[0].toUpperCase() + rest.slice(1) : "Kiosk";
-  return `${named} tablet`;
-}
