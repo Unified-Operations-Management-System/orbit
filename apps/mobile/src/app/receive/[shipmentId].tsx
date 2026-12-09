@@ -4,15 +4,28 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Alert, Button, Card, Checkbox, Input, PageHeader, T } from "@/components/ui";
-import { isDiscrepancy, receivableShipments, type ReceivableLine } from "@/features/cost/receiving";
+import {
+  isDiscrepancy,
+  useReceivingShipments,
+  useRecordReceipt,
+  type GoodsReceipt,
+  type NewReceiptLine,
+  type ReceivableLine,
+  type ReceivableShipment,
+} from "@/features/cost/receiving";
+import { problemMessage } from "@/lib/problem";
 import { colors, fonts, minTouch, space } from "@/theme";
 
 // W-CA-M2 (enter quantities) and W-CA-M3 (confirmation) for UC-CA-13 Record Goods Receipt.
-// Prototype: checks mirror RULE-CA-14 and RULE-CA-16 for the demo; the API will own them.
+// The screen checks RULE-CA-14 and RULE-CA-16 as the supervisor types so problems show on
+// the right line; the API applies the same rules and has the final say.
 
 type Entry = { received: string; damaged: string; rejected: string; reason: string; note: string; returned: boolean; overageOk: boolean };
 const blank: Entry = { received: "", damaged: "", rejected: "", reason: "", note: "", returned: false, overageOk: false };
 const num = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v) : null);
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 // The root Stack hides headers, so each screen draws its own back link and title.
 function Screen({ eyebrow, title, back, children }: { eyebrow: string; title: string; back: { label: string; onPress: () => void }; children: ReactNode }) {
@@ -33,13 +46,46 @@ function Screen({ eyebrow, title, back, children }: { eyebrow: string; title: st
 
 const toList = { label: "Shipments", onPress: () => router.back() };
 
+// What was recorded, line by line, from the API's receipt.
+function ReceiptLines({ shipment, receipt }: { shipment: ReceivableShipment; receipt: GoodsReceipt }) {
+  return receipt.lines.map((r) => {
+    const line = shipment.lines.find((l) => l.id === r.shipmentLineId);
+    return (
+      <Card key={r.shipmentLineId}>
+        <T variant="h2">{line?.itemName ?? r.shipmentLineId}</T>
+        <T style={styles.muted}>
+          {r.received} of {line?.quantityShipped ?? "?"} received · {r.damaged} damaged · {r.rejected} rejected · {r.received - r.damaged - r.rejected} usable
+        </T>
+        {r.reason ? <T style={styles.small}>{r.reason}</T> : null}
+      </Card>
+    );
+  });
+}
+
 export default function ReceiveShipmentScreen() {
   const { shipmentId } = useLocalSearchParams<{ shipmentId: string }>();
-  const shipment = receivableShipments.find((s) => s.id === shipmentId);
+  const list = useReceivingShipments();
+  const record = useRecordReceipt();
   const [entries, setEntries] = useState<Record<string, Entry>>({});
-  const [confirmed, setConfirmed] = useState(false);
   const [attempted, setAttempted] = useState(false);
 
+  if (list.isPending) {
+    return (
+      <Screen eyebrow="Receive shipment" title="Loading…" back={toList}>
+        <T style={styles.muted}>Loading the shipment…</T>
+      </Screen>
+    );
+  }
+  if (list.isError) {
+    return (
+      <Screen eyebrow="Receive shipment" title="Couldn't load" back={toList}>
+        <Alert tone="error" title="Couldn't load the shipment" message={problemMessage(list.error)} />
+        <Button variant="secondary" title="Retry" onPress={() => list.refetch()} />
+      </Screen>
+    );
+  }
+
+  const shipment = list.data.find((s) => s.id === shipmentId);
   if (!shipment) {
     return (
       <Screen eyebrow="Receive shipment" title="Not found" back={toList}>
@@ -48,22 +94,38 @@ export default function ReceiveShipmentScreen() {
     );
   }
 
+  // W-CA-M3: the API recorded the receipt. Show what it stored, including its discrepancy.
+  const saved = record.data;
+  if (saved?.receipt) {
+    const returned = saved.receipt.lines.filter((r) => r.reason?.includes("Returned to supplier"));
+    return (
+      <Screen eyebrow="Receive shipment" title="Receipt recorded" back={toList}>
+        <Alert
+          tone="success"
+          title={`${saved.reference} received`}
+          message={`Recorded by ${saved.receipt.receivedBy} at ${when(saved.receipt.receivedAt)}. Landed cost per usable unit is recalculated from this receipt.`}
+        />
+        <ReceiptLines shipment={saved} receipt={saved.receipt} />
+        {saved.receipt.discrepancy ? <Alert tone="warning" title="Discrepancy" message={saved.receipt.discrepancy} /> : null}
+        {returned.length > 0 && (
+          <Alert tone="warning" title="Returned to supplier" message="The bookkeeper will request a supplier credit for the returned goods." />
+        )}
+        <Button variant="secondary" title="Back to shipments" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
+
   // Extension 8b: someone already received it. Show it read-only.
   if (shipment.receipt) {
     return (
       <Screen eyebrow="Receive shipment" title={shipment.reference} back={toList}>
-        <Alert tone="success" title="Already received" message={`Received on ${shipment.receipt.receivedAt}. Only a correction note can be added.`} />
-        {shipment.receipt.lines.map((r) => {
-          const line = shipment.lines.find((l) => l.id === r.lineId);
-          return (
-            <Card key={r.lineId}>
-              <T variant="h2">{line?.itemName}</T>
-              <T style={styles.muted}>
-                {r.received} received · {r.damaged} damaged · {r.rejected} rejected · {r.received - r.damaged - r.rejected} usable
-              </T>
-            </Card>
-          );
-        })}
+        <Alert
+          tone="success"
+          title="Already received"
+          message={`Received by ${shipment.receipt.receivedBy} on ${when(shipment.receipt.receivedAt)}. Only a correction note can be added.`}
+        />
+        <ReceiptLines shipment={shipment} receipt={shipment.receipt} />
+        {shipment.receipt.discrepancy ? <Alert tone="warning" title="Discrepancy" message={shipment.receipt.discrepancy} /> : null}
       </Screen>
     );
   }
@@ -88,46 +150,28 @@ export default function ReceiveShipmentScreen() {
 
   const allProblems = shipment.lines.flatMap((l) => problems(l));
 
-  if (confirmed) {
-    const flagged = shipment.lines.filter((l) => isDiscrepancy(num(entry(l.id).received) ?? 0, l.quantityShipped));
-    const returned = shipment.lines.filter((l) => entry(l.id).returned);
-    return (
-      <Screen eyebrow="Receive shipment" title="Receipt recorded" back={toList}>
-        <Alert
-          tone="success"
-          title={`${shipment.reference} received`}
-          message="Landed cost per usable unit has been recalculated (provisional)."
-        />
-        {shipment.lines.map((l) => {
-          const e = entry(l.id);
-          const usable = (num(e.received) ?? 0) - (num(e.damaged || "0") ?? 0) - (num(e.rejected || "0") ?? 0);
-          return (
-            <Card key={l.id}>
-              <T variant="h2">{l.itemName}</T>
-              <T style={styles.muted}>
-                {e.received} of {l.quantityShipped} received · {usable} usable
-              </T>
-            </Card>
-          );
-        })}
-        {flagged.length > 0 && (
-          <Alert tone="warning" title="Discrepancy" message={`${flagged.map((l) => l.itemName).join(", ")}. The bookkeeper has been notified.`} />
-        )}
-        {returned.length > 0 && (
-          <Alert
-            tone="warning"
-            title="Returned to supplier"
-            message={`${returned.map((l) => l.itemName).join(", ")}. The bookkeeper will request a supplier credit.`}
-          />
-        )}
-        <Button variant="secondary" title="Back to shipments" onPress={() => router.back()} />
-        <T style={styles.small}>Prototype: the receipt isn&apos;t saved yet (SCRUM-67, SCRUM-78).</T>
-      </Screen>
-    );
+  function confirm() {
+    setAttempted(true);
+    if (allProblems.length > 0 || !shipment) return;
+    const lines: NewReceiptLine[] = shipment.lines.map((l) => {
+      const e = entry(l.id);
+      const rejected = num(e.rejected || "0") ?? 0;
+      return {
+        shipmentLineId: l.id,
+        received: num(e.received) ?? 0,
+        damaged: num(e.damaged || "0") ?? 0,
+        rejected,
+        reason: e.reason.trim() || undefined,
+        note: e.note.trim() || undefined,
+        overageConfirmed: e.overageOk || undefined,
+        returnedToSupplier: (rejected > 0 && e.returned) || undefined,
+      };
+    });
+    record.mutate({ params: { path: { shipmentId: shipment.id } }, body: { lines } });
   }
 
   return (
-    <Screen eyebrow={`${shipment.purchaseOrder} · ${shipment.supplier}`} title={shipment.reference} back={toList}>
+    <Screen eyebrow={`${shipment.purchaseOrderNumber} · ${shipment.supplierName}`} title={shipment.reference} back={toList}>
       <Button
         variant="secondary"
         title="All received as shipped"
@@ -192,15 +236,9 @@ export default function ReceiveShipmentScreen() {
         );
       })}
 
-      <Button
-        large
-        title="Confirm receipt"
-        onPress={() => {
-          setAttempted(true);
-          if (allProblems.length === 0) setConfirmed(true);
-        }}
-      />
-      <T style={styles.small}>Prototype: sample shipment. Scanning item labels arrives with Inventory (extension point &quot;identify items&quot;).</T>
+      {record.error ? <Alert tone="error" title="Receipt not recorded" message={problemMessage(record.error)} /> : null}
+      <Button large title={record.isPending ? "Recording…" : "Confirm receipt"} disabled={record.isPending} onPress={confirm} />
+      <T style={styles.small}>Scanning item labels arrives with Inventory (extension point &quot;identify items&quot;).</T>
     </Screen>
   );
 }

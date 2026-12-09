@@ -37,6 +37,7 @@ type ShipmentRepository interface {
 	// Create stores a new shipment with its lines (UC-CA-12 steps 1–3).
 	Create(ctx context.Context, s Shipment) error
 	// Save updates the shipment's method, completion and settlement and inserts any
-	// charges not yet stored. Recorded charges are never changed (RULE-CA-13).
+	// charges, and the goods receipt, not yet stored. Recorded charges are never changed
+	// (RULE-CA-13) and a stored receipt is never overwritten (UC-CA-13 extension 8b).
 	Save(ctx context.Context, s Shipment) error
 }

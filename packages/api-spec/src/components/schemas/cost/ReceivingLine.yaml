@@ -1,0 +1,16 @@
+title: ReceivingLine
+type: object
+required: [id, itemName, unit, quantityShipped]
+properties:
+  id:
+    type: string
+    examples: [L1]
+  itemName:
+    type: string
+    examples: [Yam flour]
+  unit:
+    type: string
+    examples: [25 kg bag]
+  quantityShipped:
+    type: integer
+    examples: [300]

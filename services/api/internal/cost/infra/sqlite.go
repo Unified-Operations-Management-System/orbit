@@ -413,5 +413,25 @@ func (r shipmentRepo) Save(ctx context.Context, s domain.Shipment) error {
 			return fmt.Errorf("insert charge: %w", err)
 		}
 	}
+	// One receipt per shipment (UC-CA-13 extension 8b): stored once, never overwritten.
+	if r := s.Receipt; r != nil {
+		res, err := q.ExecContext(ctx, `
+			INSERT INTO cost_goods_receipts (shipment_id, received_at, received_by, discrepancy)
+			VALUES (?, ?, ?, ?) ON CONFLICT (shipment_id) DO NOTHING`,
+			s.ID, r.ReceivedAt.UTC().Format(time.RFC3339), r.ReceivedBy, nullStr(r.Discrepancy))
+		if err != nil {
+			return fmt.Errorf("insert receipt: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			for _, l := range r.Lines {
+				if _, err := q.ExecContext(ctx, `
+					INSERT INTO cost_receipt_lines (shipment_id, shipment_line_id, received, damaged, rejected, reason)
+					VALUES (?, ?, ?, ?, ?, ?)`,
+					s.ID, l.ShipmentLineID, l.Received, l.Damaged, l.Rejected, nullStr(l.Reason)); err != nil {
+					return fmt.Errorf("insert receipt line: %w", err)
+				}
+			}
+		}
+	}
 	return nil
 }

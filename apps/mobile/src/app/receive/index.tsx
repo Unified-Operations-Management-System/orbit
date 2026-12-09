@@ -3,13 +3,14 @@ import { useState } from "react";
 import { Alert as NativeAlert, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Button, ListRow, PageHeader, SearchInput, Shape, T } from "@/components/ui";
-import { receivableShipments, type ReceivableShipment } from "@/features/cost/receiving";
+import { Alert, Button, ListRow, PageHeader, SearchInput, Shape, T } from "@/components/ui";
+import { useReceivingShipments, type ReceivableShipment } from "@/features/cost/receiving";
+import { problemMessage } from "@/lib/problem";
 import { colors, fonts, minTouch, space } from "@/theme";
 
 // Shape + label so the status never relies on colour alone (design rule 5).
 function ReceiptStatus({ shipment }: { shipment: ReceivableShipment }) {
-  const received = shipment.receipt !== null;
+  const received = shipment.receipt != null;
   return (
     <View style={styles.status}>
       <Shape shape={received ? "circle" : "bar"} color={received ? colors.blue : colors.ink} size={10} />
@@ -21,11 +22,13 @@ function ReceiptStatus({ shipment }: { shipment: ReceivableShipment }) {
 // W-CA-M1: shipments to receive (UC-CA-13 steps 1–3).
 export default function ReceiveShipmentsScreen() {
   const [query, setQuery] = useState("");
+  const list = useReceivingShipments();
 
+  // To receive first, then by expected arrival (the API sorts by arrival).
   const q = query.trim().toLowerCase();
-  const shipments = receivableShipments.filter(
-    (s) => !q || s.reference.toLowerCase().includes(q) || s.purchaseOrder.toLowerCase().includes(q),
-  );
+  const shipments = (list.data ?? [])
+    .filter((s) => !q || s.reference.toLowerCase().includes(q) || s.purchaseOrderNumber.toLowerCase().includes(q))
+    .sort((a, b) => Number(a.receipt != null) - Number(b.receipt != null));
 
   return (
     <SafeAreaView edges={["top"]} style={styles.flex}>
@@ -33,6 +36,8 @@ export default function ReceiveShipmentsScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.body}
         data={shipments}
+        refreshing={list.isRefetching}
+        onRefresh={() => list.refetch()}
         keyExtractor={(s) => s.id}
         ListHeaderComponent={
           <View style={styles.header}>
@@ -47,14 +52,22 @@ export default function ReceiveShipmentsScreen() {
         renderItem={({ item: s }) => (
           <ListRow
             title={s.reference}
-            subtitle={`${s.purchaseOrder} · ${s.supplier}\n${s.lines.length} lines · expected ${s.expectedArrival}`}
+            subtitle={`${s.purchaseOrderNumber} · ${s.supplierName}\n${s.lines.length} lines · expected ${s.expectedArrival}`}
             right={<ReceiptStatus shipment={s} />}
             onPress={() => router.push({ pathname: "/receive/[shipmentId]", params: { shipmentId: s.id } })}
           />
         )}
         ListEmptyComponent={
+          list.isPending ? (
+            <T style={styles.muted}>Loading shipments…</T>
+          ) : list.isError ? (
+            <View style={styles.empty}>
+              <Alert tone="error" title="Couldn't load shipments" message={problemMessage(list.error)} />
+              <Button variant="secondary" title="Retry" onPress={() => list.refetch()} />
+            </View>
+          ) : (
           <View style={styles.empty}>
-            <T style={{ color: colors.muted }}>No shipment matches &quot;{query}&quot;.</T>
+            <T style={styles.muted}>{q ? <>No shipment matches &quot;{query}&quot;.</> : "No shipments are expected."}</T>
             {/* Extension 3a2: goods arrived that nobody ordered (or the PO isn't in yet). */}
             <Button
               variant="secondary"
@@ -62,13 +75,13 @@ export default function ReceiveShipmentsScreen() {
               onPress={() =>
                 NativeAlert.alert(
                   "Unexpected delivery recorded",
-                  "The bookkeeper has been notified to create or find the purchase order. Nothing is received until then. (Prototype: not sent.)",
+                  "Tell the bookkeeper so they can create or find the purchase order. Nothing is received until then. (Notifications arrive in a later release.)",
                 )
               }
             />
           </View>
+          )
         }
-        ListFooterComponent={<T style={styles.footer}>Prototype: sample shipments, nothing is saved yet.</T>}
       />
     </SafeAreaView>
   );
@@ -84,5 +97,5 @@ const styles = StyleSheet.create({
   status: { flexDirection: "row", alignItems: "center", gap: space[1] },
   statusLabel: { fontFamily: fonts.bold, fontSize: 14 },
   empty: { paddingVertical: space[6], gap: space[4] },
-  footer: { paddingVertical: space[4], color: colors.muted, fontSize: 13 },
+  muted: { color: colors.muted },
 });

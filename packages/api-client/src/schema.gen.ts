@@ -1266,6 +1266,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cost/shipments/{shipmentId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a goods receipt
+         * @description Records what arrived for every line of the shipment (UC-CA-13 Record Goods Receipt), with the
+         *     time and the signed-in receiver. 422 when a line is missing or repeated, damaged plus rejected
+         *     exceeds received (RULE-CA-14), damaged or rejected goods have no reason, an overage is not
+         *     confirmed, or a difference of more than 2% has no note (RULE-CA-16). A difference over 2% is
+         *     recorded as the receipt's discrepancy for the bookkeeper. 409 if the shipment was already
+         *     received (extension 8b). The landed cost per usable unit follows from the receipt (UC-CA-15).
+         *     Requires the goods.receive permission in the roles matrix (owner and supervisor by default);
+         *     403 otherwise.
+         */
+        post: operations["recordGoodsReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/receiving": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shipments to receive
+         * @description Shipments for the receiving dock by expected arrival, with each line's item, unit and shipped
+         *     quantity and the goods receipt once recorded (UC-CA-13 steps 1–2). Carries no prices or charges,
+         *     so supervisors can receive without seeing costs. Requires the goods.receive permission in the
+         *     roles matrix (owner and supervisor by default); 403 otherwise.
+         */
+        get: operations["listReceivingShipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analyze landed cost
+         * @description UC-CA-61 Analyze Landed Cost. Totals the landed cost of every shipment (each under its own
+         *     allocation method) by charge type and by item and supplier, with the average landed cost
+         *     per unit (RULE-CA-19) and the uplift over the purchase price (RULE-CA-20). Items come
+         *     highest uplift first. Calculated on request (UC-CA-15). Requires the costs.view
+         *     permission in the roles matrix (owner by default); 403 otherwise.
+         */
+        get: operations["getCostAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1429,7 +1509,7 @@ export interface components {
          * @example members.manage
          * @enum {string}
          */
-        PermissionAction: "company.edit" | "members.manage" | "roles.assign" | "schedules.publish" | "timecards.approve" | "costs.view" | "shift.clock";
+        PermissionAction: "company.edit" | "members.manage" | "roles.assign" | "schedules.publish" | "timecards.approve" | "costs.view" | "goods.receive" | "shift.clock";
         /** PermissionRow */
         PermissionRow: {
             action: components["schemas"]["PermissionAction"];
@@ -2381,6 +2461,172 @@ export interface components {
          */
         CompleteShipmentCostsRequest: {
             settlement?: components["schemas"]["Settlement"];
+        };
+        /**
+         * NewReceiptLine
+         * @description What arrived for one shipment line, as entered on the phone (UC-CA-13 steps 5–6).
+         */
+        NewReceiptLine: {
+            /** @example L1 */
+            shipmentLineId: string;
+            /** @example 300 */
+            received: number;
+            /** @default 0 */
+            damaged: number;
+            /** @default 0 */
+            rejected: number;
+            /** @description Why goods were damaged or rejected. Required when either is above zero. */
+            reason?: string;
+            /** @description Explains a difference of more than 2% from the shipped quantity (RULE-CA-16). */
+            note?: string;
+            /** @description The receiver confirmed that more arrived than was shipped (extension 5c). */
+            overageConfirmed?: boolean;
+            /** @description Rejected goods go back to the supplier for a credit (extension 6b, RULE-CA-17). */
+            returnedToSupplier?: boolean;
+        };
+        /** RecordGoodsReceiptRequest */
+        RecordGoodsReceiptRequest: {
+            /** @description One entry for every line on the shipment. */
+            lines: components["schemas"]["NewReceiptLine"][];
+        };
+        /** ReceivingLine */
+        ReceivingLine: {
+            /** @example L1 */
+            id: string;
+            /** @example Yam flour */
+            itemName: string;
+            /** @example 25 kg bag */
+            unit: string;
+            /** @example 300 */
+            quantityShipped: number;
+        };
+        /**
+         * ReceivingShipment
+         * @description A shipment as the receiving dock sees it (UC-CA-13). No prices or charges.
+         */
+        ReceivingShipment: {
+            /** @example shp-0009 */
+            id: string;
+            /**
+             * @description Container number or carrier reference.
+             * @example CMAU 771045-2
+             */
+            reference: string;
+            carrier: string;
+            purchaseOrderId: string;
+            /** @example PO-1045 */
+            purchaseOrderNumber: string;
+            supplierName: string;
+            /** Format: date */
+            expectedArrival: string;
+            lines: components["schemas"]["ReceivingLine"][];
+            receipt?: components["schemas"]["GoodsReceipt"];
+        };
+        /**
+         * ChargeTotal
+         * @description The CAD total of one charge type across the analysed shipments.
+         */
+        ChargeTotal: {
+            type: components["schemas"]["ChargeType"];
+            amount: components["schemas"]["Money"];
+        };
+        /**
+         * ShipmentCostPoint
+         * @description One shipment's landed cost per unit for an item and supplier, a point on its trend.
+         */
+        ShipmentCostPoint: {
+            /** @example shp-0007 */
+            shipmentId: string;
+            /** @example MSKU 482913-7 */
+            reference: string;
+            /** Format: date */
+            expectedArrival: string;
+            costingStatus: components["schemas"]["CostingStatus"];
+            /** @description Goods are not received yet, so units are the quantity shipped (RULE-CA-15). */
+            awaitingReceipt: boolean;
+            /**
+             * @description Usable units once received, otherwise units shipped.
+             * @example 394
+             */
+            units: number;
+            /**
+             * @description Landed cost per unit, four decimals; absent when nothing usable arrived.
+             * @example 32.0524
+             */
+            landedPerUnit?: string;
+        };
+        /**
+         * ItemLandedCost
+         * @description The landed cost of one item from one supplier across the analysed shipments.
+         */
+        ItemLandedCost: {
+            /** @example ITM-YAM */
+            itemId: string;
+            /** @example Yam flour */
+            itemName: string;
+            /** @example 25 kg bag */
+            unit: string;
+            /** @example SUP-01 */
+            supplierId: string;
+            /** @example Lagos Agro Exports Ltd */
+            supplierName: string;
+            /** @example 2 */
+            shipments: number;
+            /**
+             * @description Usable units once received, otherwise units shipped (RULE-CA-19).
+             * @example 694
+             */
+            units: number;
+            /** @example 700 */
+            quantityShipped: number;
+            purchaseValueCad: components["schemas"]["Money"];
+            landedCostCad: components["schemas"]["Money"];
+            /**
+             * @description Purchase value in CAD divided by the quantity shipped, four decimals.
+             * @example 25.5009
+             */
+            purchasePerUnit: string;
+            /**
+             * @description Landed cost divided by units, four decimals (RULE-CA-19); absent when nothing usable arrived.
+             * @example 32.1833
+             */
+            landedPerUnit?: string;
+            /**
+             * @description Landed per unit over purchase per unit, less one, as a percentage with one decimal (RULE-CA-20).
+             * @example 26.2
+             */
+            upliftPercent?: string;
+            /** @description At least one shipment of it has not been received yet. */
+            awaitingReceipt: boolean;
+            /** @description At least one shipment of it still has a provisional landed cost. */
+            provisional: boolean;
+            /** @description One point per shipment, oldest expected arrival first. */
+            history: components["schemas"]["ShipmentCostPoint"][];
+        };
+        /**
+         * CostAnalysis
+         * @description UC-CA-61 Analyze Landed Cost. Every amount is in CAD (RULE-CA-01). Purchase value plus the
+         *     charge totals is exactly the landed cost.
+         */
+        CostAnalysis: {
+            /** @description True when only final shipments were analysed (RULE-CA-21). */
+            finalOnly: boolean;
+            /**
+             * @description Shipments analysed.
+             * @example 3
+             */
+            shipments: number;
+            /**
+             * @description How many of them are still provisional.
+             * @example 2
+             */
+            provisionalIncluded: number;
+            purchaseValueCad: components["schemas"]["Money"];
+            /** @description Totals per charge type, in the order the shipment screens use; types with no charges are left out. */
+            charges: components["schemas"]["ChargeTotal"][];
+            landedCostCad: components["schemas"]["Money"];
+            /** @description One row per item and supplier, highest uplift first. */
+            items: components["schemas"]["ItemLandedCost"][];
         };
     };
     responses: {
@@ -4386,6 +4632,91 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Shipment ID.
+                 * @example shp-0007
+                 */
+                shipmentId: components["parameters"]["ShipmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordGoodsReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description The shipment with its new receipt. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivingShipment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listReceivingShipments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipments to receive, and those already received. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivingShipment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCostAnalysis: {
+        parameters: {
+            query?: {
+                /** @description Only shipments whose landed cost is final (RULE-CA-21). Defaults to all shipments. */
+                finalOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostAnalysis"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };

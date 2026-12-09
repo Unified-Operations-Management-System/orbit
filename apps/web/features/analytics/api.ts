@@ -15,6 +15,8 @@ export type PurchaseOrder = S["PurchaseOrder"];
 export type Shipment = S["Shipment"];
 export type ShipmentCharge = S["ShipmentCharge"];
 export type LandedCostLine = S["LandedCostLine"];
+export type CostAnalysis = S["CostAnalysis"];
+export type ItemLandedCost = S["ItemLandedCost"];
 
 export const chargeTypeLabels: Record<ChargeType, string> = {
   freight: "Ocean freight",

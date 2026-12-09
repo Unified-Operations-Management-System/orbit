@@ -1,0 +1,32 @@
+title: NewReceiptLine
+type: object
+description: What arrived for one shipment line, as entered on the phone (UC-CA-13 steps 5–6).
+required: [shipmentLineId, received]
+properties:
+  shipmentLineId:
+    type: string
+    examples: [L1]
+  received:
+    type: integer
+    minimum: 0
+    examples: [300]
+  damaged:
+    type: integer
+    minimum: 0
+    default: 0
+  rejected:
+    type: integer
+    minimum: 0
+    default: 0
+  reason:
+    type: string
+    description: Why goods were damaged or rejected. Required when either is above zero.
+  note:
+    type: string
+    description: Explains a difference of more than 2% from the shipped quantity (RULE-CA-16).
+  overageConfirmed:
+    type: boolean
+    description: The receiver confirmed that more arrived than was shipped (extension 5c).
+  returnedToSupplier:
+    type: boolean
+    description: Rejected goods go back to the supplier for a credit (extension 6b, RULE-CA-17).
