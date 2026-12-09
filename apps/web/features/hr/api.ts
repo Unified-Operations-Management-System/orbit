@@ -17,6 +17,10 @@ export type LeaveBalance = components["schemas"]["LeaveBalance"];
 export type ShiftSwap = components["schemas"]["ShiftSwap"];
 export type SwapCandidate = components["schemas"]["SwapCandidate"];
 export type SwapStatus = components["schemas"]["SwapStatus"];
+export type PayRate = components["schemas"]["PayRate"];
+export type PayrollRun = components["schemas"]["PayrollRun"];
+export type PayStatement = components["schemas"]["PayStatement"];
+export type TaxSummary = components["schemas"]["TaxSummary"];
 
 export const correctionStatuses: CorrectionStatus[] = ["Pending", "Approved", "Rejected", "Withdrawn"];
 export const timeOffStatuses: TimeOffStatus[] = ["Pending", "Approved", "Rejected", "Withdrawn"];

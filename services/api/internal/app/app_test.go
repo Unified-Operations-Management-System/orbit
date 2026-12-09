@@ -18,6 +18,7 @@ import (
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/db"
+	oamdomain "github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oapi"
 )
 
@@ -287,7 +288,7 @@ func TestRolesPermissionsAuditFollowContract(t *testing.T) {
 	code, body = as("dev:supervisor").do(http.MethodGet, "/permissions", nil)
 	var matrix oapi.PermissionMatrix
 	_ = json.Unmarshal(body, &matrix)
-	if code != http.StatusOK || len(matrix.Rows) != 7 {
+	if code != http.StatusOK || len(matrix.Rows) != len(oamdomain.MatrixActions) {
 		t.Fatalf("read matrix: %d %s", code, body)
 	}
 	for i, row := range matrix.Rows {

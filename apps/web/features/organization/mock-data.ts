@@ -29,5 +29,6 @@ export const permissionLabels: Record<PermissionAction, string> = {
   "schedules.publish": "Build and publish schedules",
   "timecards.approve": "Approve time cards",
   "costs.view": "View costs and margins",
+  "goods.receive": "Receive goods at the dock",
   "shift.clock": "Clock in and view own shift",
 };

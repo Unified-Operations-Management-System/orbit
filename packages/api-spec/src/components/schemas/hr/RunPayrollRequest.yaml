@@ -1,0 +1,8 @@
+title: RunPayrollRequest
+type: object
+required: [periodId]
+properties:
+  periodId:
+    type: string
+    description: A closed pay period that hasn't been paid yet.
+    examples: [pp-prev]
