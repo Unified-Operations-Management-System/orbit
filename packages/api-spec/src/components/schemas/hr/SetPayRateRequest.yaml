@@ -1,0 +1,8 @@
+title: SetPayRateRequest
+type: object
+required: [hourlyRateCents]
+properties:
+  hourlyRateCents:
+    type: integer
+    description: Dollars an hour times 100, from $0.01 to $500.00.
+    examples: [1900]

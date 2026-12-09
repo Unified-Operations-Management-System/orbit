@@ -89,3 +89,9 @@ export const clockText = (min: number) => `${String(Math.floor(min / 60)).padSta
 
 /** Minutes after midnight → "8:00 AM" (1440 is midnight at the end of the day). */
 export const formatMinutes = (min: number) => formatTime(new Date(2000, 0, 1, Math.floor((min % 1440) / 60), min % 60));
+
+/** 163400 → "$1,634.00" */
+export const formatMoney = (cents: number) => {
+  const [whole, part] = (Math.abs(cents) / 100).toFixed(2).split(".");
+  return `${cents < 0 ? "-" : ""}$${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${part}`;
+};

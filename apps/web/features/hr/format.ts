@@ -48,3 +48,11 @@ export const formatClock = (hhmm: string) => {
 
 /** The availability entry for a date (weekday 1 = Monday … 7 = Sunday). */
 export const isoWeekday = (d: Date) => ((d.getDay() + 6) % 7) + 1;
+
+const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" });
+
+/** 163400 → "$1,634.00" */
+export const formatMoney = (cents: number) => money.format(cents / 100);
+
+/** "2026-11-27" (a calendar date, no time zone) → "Nov 27" */
+export const formatDate = (ymd: string) => date.format(new Date(`${ymd}T12:00:00`));

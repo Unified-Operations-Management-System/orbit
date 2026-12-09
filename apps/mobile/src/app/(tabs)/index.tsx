@@ -44,6 +44,7 @@ export default function Home() {
           />
           <ListRow title="Time off" subtitle="Ask for days off and see what's left" right={<T>→</T>} onPress={() => router.push("/hr/time-off")} />
           <ListRow title="Availability" subtitle="Tell your supervisor when you can work" right={<T>→</T>} onPress={() => router.push("/hr/availability")} />
+          <ListRow title="My pay" subtitle="Pay stubs and your yearly tax summary" right={<T>→</T>} onPress={() => router.push("/hr/pay")} />
           {canReview ? (
             <ListRow
               title="Approvals"
