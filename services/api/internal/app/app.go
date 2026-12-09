@@ -49,6 +49,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		Clock:       clock,
 		NewID:       infra.NewIDGenerator(),
 		Org:         infra.DemoOrg,
+		Limiter:     oam.DefaultSignInLimiter(clock),
 	})
 	memberService := oam.NewMemberService(oam.Deps{
 		Members:     members,
