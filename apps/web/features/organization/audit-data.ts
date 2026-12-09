@@ -4,6 +4,9 @@ export type { AuditAction, AuditEntry } from "@orbit/api-client";
 
 export const actionLabels: Record<AuditAction, string> = {
   "member.invited": "Member invited",
+  "member.invite.resent": "Invitation re-sent",
+  "member.invite.revoked": "Invitation revoked",
+  "member.invite.accepted": "Invitation accepted",
   "member.approved": "Member approved",
   "member.deactivated": "Member deactivated",
   "role.changed": "Role changed",

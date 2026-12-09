@@ -8,6 +8,7 @@ var (
 	ErrDuplicateEmail    = errors.New("a member with this email already exists")
 	ErrForbidden         = errors.New("not allowed for your role")
 	ErrInviteExpired     = errors.New("invitation has expired")
+	ErrInviteUsed        = errors.New("invitation was already used")
 	ErrInvalidTransition = errors.New("member is not in a state that allows this")
 	ErrOwnerProtected    = errors.New("the owner's role and access can't be changed")
 )

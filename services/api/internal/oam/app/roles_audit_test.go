@@ -39,6 +39,9 @@ func TestChangeRoleUseCase(t *testing.T) {
 	if got := audit.Entries[len(audit.Entries)-1]; got.Action != domain.AuditRoleChanged || got.ActorID != "m-1" {
 		t.Fatalf("audit entry: %+v", got)
 	}
+	if got := audit.Entries[len(audit.Entries)-1].Summary; got != "Changed Sam Patel's role from Employee to Supervisor" {
+		t.Errorf("summary = %q, want the old and the new role", got)
+	}
 	if _, err := svc.ChangeRole(ctx, supervisor, "m-3", "Employee"); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("supervisor: want ErrForbidden, got %v", err)
 	}
@@ -75,6 +78,9 @@ func TestPermissionsUseCase(t *testing.T) {
 	if _, err := svc.UpdatePermissions(ctx, owner, edited); err != nil {
 		t.Fatal(err)
 	}
+	if got := audit.Entries[len(audit.Entries)-1].Summary; got != "Updated roles and permissions: Supervisors can now manage members" {
+		t.Errorf("summary = %q, want the gained permission spelled out", got)
+	}
 	if _, err := svc.InviteMember(ctx, supervisor, app.InviteInput{Name: "After", Email: "after@example.com", Role: "Employee"}); err != nil {
 		t.Fatalf("the edited matrix is enforced: %v", err)
 	}
@@ -103,7 +109,7 @@ func TestAuditHistoryUseCase(t *testing.T) {
 	if _, err := svc.ApproveMember(ctx, owner, "m-5"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.DeactivateMember(ctx, hr, "m-3"); err != nil {
+	if _, err := svc.DeactivateMember(ctx, hr, "m-3", ""); err != nil {
 		t.Fatal(err)
 	}
 	entries, err := svc.AuditHistory(ctx, hr, 50)

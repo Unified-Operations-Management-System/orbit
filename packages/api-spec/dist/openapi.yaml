@@ -392,11 +392,20 @@ paths:
     post:
       operationId: deactivateMember
       summary: Deactivate a member
-      description: Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409). Only the owner and HR administrators may do this.
+      description: |
+        Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409).
+        Only the owner and HR administrators may do this. The optional reason is kept in the
+        audit history.
       tags:
         - members
       security:
         - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeactivateMemberRequest'
       responses:
         '200':
           description: The member, status Deactivated.
@@ -3022,6 +3031,18 @@ components:
             - casey@example.com
         role:
           $ref: '#/components/schemas/MemberRole'
+    DeactivateMemberRequest:
+      title: DeactivateMemberRequest
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why access ended, kept in the audit history.
+          examples:
+            - Left the company
     InviteInfo:
       title: InviteInfo
       type: object
@@ -3226,6 +3247,9 @@ components:
       type: string
       enum:
         - member.invited
+        - member.invite.resent
+        - member.invite.revoked
+        - member.invite.accepted
         - member.approved
         - member.deactivated
         - role.changed
