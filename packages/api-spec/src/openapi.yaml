@@ -99,6 +99,18 @@ paths:
     $ref: paths/hr/time-off-reject.yaml
   /hr/employees:
     $ref: paths/hr/employees.yaml
+  /hr/pay-rates:
+    $ref: paths/hr/pay-rates.yaml
+  /hr/pay-rates/{memberId}:
+    $ref: paths/hr/pay-rate.yaml
+  /hr/payroll-runs:
+    $ref: paths/hr/payroll-runs.yaml
+  /hr/pay-statements:
+    $ref: paths/hr/pay-statements.yaml
+  /hr/pay-statements/{statementId}:
+    $ref: paths/hr/pay-statement.yaml
+  /hr/tax-summary:
+    $ref: paths/hr/tax-summary.yaml
   /cost/suppliers:
     $ref: paths/cost/suppliers.yaml
   /cost/items:

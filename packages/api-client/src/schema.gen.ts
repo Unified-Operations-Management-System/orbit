@@ -865,6 +865,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/pay-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pay rates
+         * @description Everyone's hourly rate. Owner and HR administrators only (403 for others).
+         */
+        get: operations["listPayRates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/pay-rates/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's pay rate
+         * @description Owner and HR administrators only. Pay stubs already issued keep the rate they were paid
+         *     at. 422 for a rate outside $0.01-$500.00 an hour.
+         */
+        put: operations["setPayRate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/payroll-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List payroll runs
+         * @description Past runs, newest first, with their statements. Owner and HR administrators only.
+         */
+        get: operations["listPayrollRuns"];
+        put?: never;
+        /**
+         * Run payroll for a pay period
+         * @description Simulated payroll (SCRUM-21). Pays approved hours in a closed pay period: regular and
+         *     weekly overtime (time and a half) at each person's rate, minus estimated CPP, EI and
+         *     income tax. 409 if the period was already paid; 422 if the period is still open, time
+         *     corrections in it are pending, or someone with hours has no pay rate.
+         */
+        post: operations["runPayroll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/pay-statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pay statements
+         * @description Pay stubs, newest pay date first (SCRUM-18): the caller's own, or anyone's for the owner
+         *     and HR administrators. Supervisors see only their own; pay is private. 404 when asking
+         *     for someone else's without access.
+         */
+        get: operations["listPayStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/pay-statements/{statementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Pay statement ID.
+                 * @example ps-1a2b3c4d5e6f
+                 */
+                statementId: components["parameters"]["StatementId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a pay statement
+         * @description One pay stub. 404 for someone else's unless the caller is the owner or HR.
+         */
+        get: operations["getPayStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/tax-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the yearly tax summary
+         * @description A member's year of pay in T4 boxes (SCRUM-19): the caller's own, or anyone's for the
+         *     owner and HR administrators. 404 for someone else's without access.
+         */
+        get: operations["getTaxSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cost/suppliers": {
         parameters: {
             query?: never;
@@ -1879,6 +2022,127 @@ export interface components {
             employees: components["schemas"]["HrEmployee"][];
         };
         /**
+         * PayRate
+         * @description A member's hourly pay rate (SCRUM-21). Money is in cents.
+         */
+        PayRate: {
+            /** @example m-3 */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            /** @example 1900 */
+            hourlyRateCents: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** SetPayRateRequest */
+        SetPayRateRequest: {
+            /**
+             * @description Dollars an hour times 100, from $0.01 to $500.00.
+             * @example 1900
+             */
+            hourlyRateCents: number;
+        };
+        /**
+         * PayStatement
+         * @description One member's pay for one pay period (SCRUM-18). Money is in cents. Payroll is simulated:
+         *     CPP, EI and income tax are estimates for a bi-weekly pay, not real withholding tables.
+         */
+        PayStatement: {
+            /** @example ps-1a2b3c4d5e6f */
+            id: string;
+            runId: string;
+            /** @example pp-prev */
+            periodId: string;
+            /** Format: date-time */
+            periodStartsAt: string;
+            /** Format: date-time */
+            periodEndsAt: string;
+            /**
+             * Format: date
+             * @example 2026-11-27
+             */
+            payDate: string;
+            /** @example m-3 */
+            memberId: string;
+            /** @example Sam Patel */
+            memberName: string;
+            /** @example 80 */
+            regularHours: number;
+            /**
+             * @description Weekly overtime, paid at time and a half.
+             * @example 4
+             */
+            overtimeHours: number;
+            /** @example 1900 */
+            hourlyRateCents: number;
+            /** @example 163400 */
+            grossCents: number;
+            cppCents: number;
+            eiCents: number;
+            incomeTaxCents: number;
+            deductionsCents: number;
+            netCents: number;
+        };
+        /**
+         * PayrollRun
+         * @description One run of simulated payroll for a closed pay period (SCRUM-21), with its pay statements.
+         */
+        PayrollRun: {
+            /** @example pr-1a2b3c4d5e6f */
+            id: string;
+            /** @example pp-prev */
+            periodId: string;
+            /** Format: date-time */
+            periodStartsAt: string;
+            /** Format: date-time */
+            periodEndsAt: string;
+            /** Format: date */
+            payDate: string;
+            runById: string;
+            /** @example Riley Chen */
+            runByName: string;
+            /** Format: date-time */
+            runAt: string;
+            statements: components["schemas"]["PayStatement"][];
+            grossCents: number;
+            deductionsCents: number;
+            netCents: number;
+        };
+        /** RunPayrollRequest */
+        RunPayrollRequest: {
+            /**
+             * @description A closed pay period that hasn't been paid yet.
+             * @example pp-prev
+             */
+            periodId: string;
+        };
+        /**
+         * TaxSummary
+         * @description A member's year of pay in the boxes of a T4 slip (SCRUM-19), added up from the pay
+         *     statements paid that year. Money is in cents.
+         */
+        TaxSummary: {
+            memberId: string;
+            memberName: string;
+            /** @example 2026 */
+            year: number;
+            /** @description Pay statements counted. */
+            statements: number;
+            /** @description Box 14, employment income. */
+            employmentIncomeCents: number;
+            /** @description Box 16, employee's CPP contributions. */
+            cppCents: number;
+            /** @description Box 18, employee's EI premiums. */
+            eiCents: number;
+            /** @description Box 22, income tax deducted. */
+            incomeTaxCents: number;
+            /** @description Box 24, EI insurable earnings. */
+            eiInsurableCents: number;
+            /** @description Box 26, CPP pensionable earnings. */
+            cppPensionableCents: number;
+        };
+        /**
          * CurrencyCode
          * @description ISO 4217 code. CAD is the home currency (RULE-CA-01).
          * @enum {string}
@@ -2336,6 +2600,11 @@ export interface components {
          * @example to-sam-w2-fri
          */
         TimeOffId: string;
+        /**
+         * @description Pay statement ID.
+         * @example ps-1a2b3c4d5e6f
+         */
+        StatementId: string;
         /**
          * @description Purchase order ID.
          * @example po-1042
@@ -3636,6 +3905,199 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPayRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pay rates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayRate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setPayRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPayRateRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved rate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayRate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPayrollRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRun"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    runPayroll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunPayrollRequest"];
+            };
+        };
+        responses: {
+            /** @description The run and its pay statements. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPayStatements: {
+        parameters: {
+            query?: {
+                periodId?: string;
+                memberId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pay statements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayStatement"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPayStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Pay statement ID.
+                 * @example ps-1a2b3c4d5e6f
+                 */
+                statementId: components["parameters"]["StatementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pay statement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayStatement"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getTaxSummary: {
+        parameters: {
+            query?: {
+                memberId?: string;
+                /** @description Defaults to this year. */
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tax summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

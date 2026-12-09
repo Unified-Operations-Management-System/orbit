@@ -1,0 +1,23 @@
+parameters:
+  - $ref: ../../components/parameters/StatementId.yaml
+
+get:
+  operationId: getPayStatement
+  summary: Get a pay statement
+  description: One pay stub. 404 for someone else's unless the caller is the owner or HR.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The pay statement.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/PayStatement.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

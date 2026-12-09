@@ -16,6 +16,8 @@ export type TimeCorrection = components["schemas"]["TimeCorrection"];
 export type Timecard = components["schemas"]["Timecard"];
 export type ClockStatus = components["schemas"]["ClockStatus"];
 export type PayPeriod = components["schemas"]["PayPeriod"];
+export type PayStatement = components["schemas"]["PayStatement"];
+export type TaxSummary = components["schemas"]["TaxSummary"];
 
 export { problemMessage } from "@/lib/problem";
 

@@ -1,0 +1,58 @@
+get:
+  operationId: listPayrollRuns
+  summary: List payroll runs
+  description: Past runs, newest first, with their statements. Owner and HR administrators only.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: Runs.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/hr/PayrollRun.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+post:
+  operationId: runPayroll
+  summary: Run payroll for a pay period
+  description: |
+    Simulated payroll (SCRUM-21). Pays approved hours in a closed pay period: regular and
+    weekly overtime (time and a half) at each person's rate, minus estimated CPP, EI and
+    income tax. 409 if the period was already paid; 422 if the period is still open, time
+    corrections in it are pending, or someone with hours has no pay rate.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/hr/RunPayrollRequest.yaml
+  responses:
+    "201":
+      description: The run and its pay statements.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/PayrollRun.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
