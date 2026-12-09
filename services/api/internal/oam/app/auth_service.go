@@ -220,14 +220,17 @@ func (s *AuthService) signInBadge(ctx context.Context, in SignInInput, method do
 		return s.reject(ctx, &member, method, string(member.Email))
 	}
 	if _, err := domain.ParsePIN(in.PIN); err != nil || !s.hasher.Verify(badge.PINHash, in.PIN) {
-		badge.RecordFailure(now)
-		if err := s.badges.Save(ctx, badge); err != nil {
+		failure, err := s.badges.RecordFailure(ctx, s.org, badge.ID, domain.MaxPinFailures, now, domain.PinLockDuration)
+		if err != nil {
 			return "", domain.Session{}, domain.Member{}, err
+		}
+		if failure.LockedNow {
+			_ = s.record(ctx, member.ID, domain.AuditBadgeLocked,
+				fmt.Sprintf("Locked the badge for %s after %d wrong PINs", member.Email, domain.MaxPinFailures))
 		}
 		return s.reject(ctx, &member, method, string(member.Email))
 	}
-	badge.ResetFailures()
-	if err := s.badges.Save(ctx, badge); err != nil {
+	if err := s.badges.ResetFailures(ctx, s.org, badge.ID); err != nil {
 		return "", domain.Session{}, domain.Member{}, err
 	}
 	return s.startSession(ctx, member, method, policy)

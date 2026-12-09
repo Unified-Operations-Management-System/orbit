@@ -2078,7 +2078,7 @@ export interface components {
          * @example member.invited
          * @enum {string}
          */
-        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
+        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.locked" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
         /** AuditEntry */
         AuditEntry: {
             /**
