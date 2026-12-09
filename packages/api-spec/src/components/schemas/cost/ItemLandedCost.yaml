@@ -1,0 +1,59 @@
+title: ItemLandedCost
+type: object
+description: The landed cost of one item from one supplier across the analysed shipments.
+required:
+  [itemId, itemName, unit, supplierId, supplierName, shipments, units, quantityShipped, purchaseValueCad,
+   landedCostCad, purchasePerUnit, awaitingReceipt, provisional, history]
+properties:
+  itemId:
+    type: string
+    examples: [ITM-YAM]
+  itemName:
+    type: string
+    examples: [Yam flour]
+  unit:
+    type: string
+    examples: [25 kg bag]
+  supplierId:
+    type: string
+    examples: [SUP-01]
+  supplierName:
+    type: string
+    examples: [Lagos Agro Exports Ltd]
+  shipments:
+    type: integer
+    examples: [2]
+  units:
+    type: integer
+    description: Usable units once received, otherwise units shipped (RULE-CA-19).
+    examples: [694]
+  quantityShipped:
+    type: integer
+    examples: [700]
+  purchaseValueCad:
+    $ref: Money.yaml
+  landedCostCad:
+    $ref: Money.yaml
+  purchasePerUnit:
+    type: string
+    description: Purchase value in CAD divided by the quantity shipped, four decimals.
+    examples: ["25.5009"]
+  landedPerUnit:
+    type: string
+    description: Landed cost divided by units, four decimals (RULE-CA-19); absent when nothing usable arrived.
+    examples: ["32.1833"]
+  upliftPercent:
+    type: string
+    description: Landed per unit over purchase per unit, less one, as a percentage with one decimal (RULE-CA-20).
+    examples: ["26.2"]
+  awaitingReceipt:
+    type: boolean
+    description: At least one shipment of it has not been received yet.
+  provisional:
+    type: boolean
+    description: At least one shipment of it still has a provisional landed cost.
+  history:
+    type: array
+    description: One point per shipment, oldest expected arrival first.
+    items:
+      $ref: ShipmentCostPoint.yaml

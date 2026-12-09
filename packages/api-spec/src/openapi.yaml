@@ -135,6 +135,8 @@ paths:
     $ref: paths/cost/shipment-receipt.yaml
   /cost/receiving:
     $ref: paths/cost/receiving.yaml
+  /cost/analysis:
+    $ref: paths/cost/analysis.yaml
 
 components:
   securitySchemes:

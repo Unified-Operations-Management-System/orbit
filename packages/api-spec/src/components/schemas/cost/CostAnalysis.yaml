@@ -1,0 +1,32 @@
+title: CostAnalysis
+type: object
+description: |
+  UC-CA-61 Analyze Landed Cost. Every amount is in CAD (RULE-CA-01). Purchase value plus the
+  charge totals is exactly the landed cost.
+required: [finalOnly, shipments, provisionalIncluded, purchaseValueCad, charges, landedCostCad, items]
+properties:
+  finalOnly:
+    type: boolean
+    description: True when only final shipments were analysed (RULE-CA-21).
+  shipments:
+    type: integer
+    description: Shipments analysed.
+    examples: [3]
+  provisionalIncluded:
+    type: integer
+    description: How many of them are still provisional.
+    examples: [2]
+  purchaseValueCad:
+    $ref: Money.yaml
+  charges:
+    type: array
+    description: Totals per charge type, in the order the shipment screens use; types with no charges are left out.
+    items:
+      $ref: ChargeTotal.yaml
+  landedCostCad:
+    $ref: Money.yaml
+  items:
+    type: array
+    description: One row per item and supplier, highest uplift first.
+    items:
+      $ref: ItemLandedCost.yaml
