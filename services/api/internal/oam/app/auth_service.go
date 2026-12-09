@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"strings"
+	"sync"
 
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 )
@@ -32,19 +33,23 @@ type SignInInput struct {
 // AuthService implements sign-in with the organization's policy, the sessions
 // those sign-ins create, badges, kiosk tablets and the policy itself.
 type AuthService struct {
-	members     domain.MemberRepository
-	credentials domain.CredentialStore
-	sessions    domain.SessionStore
-	policies    domain.PolicyStore
-	badges      domain.BadgeStore
-	devices     domain.KioskDeviceStore
-	audit       domain.AuditLog
-	tx          TxRunner
-	hasher      PasswordHasher
-	tokens      TokenGenerator
-	clock       Clock
-	newID       IDGenerator
-	org         domain.OrgID
+	members      domain.MemberRepository
+	credentials  domain.CredentialStore
+	sessions     domain.SessionStore
+	policies     domain.PolicyStore
+	badges       domain.BadgeStore
+	devices      domain.KioskDeviceStore
+	audit        domain.AuditLog
+	tx           TxRunner
+	hasher       PasswordHasher
+	tokens       TokenGenerator
+	clock        Clock
+	newID        IDGenerator
+	org          domain.OrgID
+	limiter      *SignInLimiter
+	failureAudit *failureAuditBudget
+	dummyOnce    sync.Once
+	dummyHash    string
 }
 
 // AuthDeps are AuthService's collaborators.
@@ -62,14 +67,23 @@ type AuthDeps struct {
 	Clock       Clock
 	NewID       IDGenerator
 	Org         domain.OrgID
+	// Limiter is the sign-in rate limiter. Nil falls back to the default
+	// production budget (see DefaultSignInLimiter).
+	Limiter *SignInLimiter
 }
 
 // NewAuthService wires an AuthService from its collaborators.
 func NewAuthService(d AuthDeps) *AuthService {
+	limiter := d.Limiter
+	if limiter == nil {
+		limiter = DefaultSignInLimiter(d.Clock)
+	}
 	return &AuthService{
 		members: d.Members, credentials: d.Credentials, sessions: d.Sessions, policies: d.Policies,
 		badges: d.Badges, devices: d.Devices,
 		audit: d.Audit, tx: d.Tx, hasher: d.Hasher, tokens: d.Tokens, clock: d.Clock, newID: d.NewID, org: d.Org,
+		limiter:      limiter,
+		failureAudit: &failureAuditBudget{clock: d.Clock, max: failureAuditMax, window: failureAuditWindow},
 	}
 }
 
@@ -91,15 +105,32 @@ func (s *AuthService) SignIn(ctx context.Context, in SignInInput) (string, domai
 	return s.signInPassword(ctx, in, method, device)
 }
 
-// signInPassword verifies email + password, then starts a session.
+// signInPassword verifies email + password, then starts a session. It also
+// enforces the per-IP+email attempt budget, refusing with a RateLimitedError
+// before any lookup or bcrypt work happens.
 func (s *AuthService) signInPassword(ctx context.Context, in SignInInput, method domain.AuthMethod, device *domain.KioskDevice) (string, domain.Session, domain.Member, error) {
 	email, err := domain.ParseEmail(in.Email)
 	if err != nil {
 		return s.reject(ctx, nil, method, in.Email)
 	}
+	if allowed, retryAfter := s.limiter.Allow(in.ClientIP, string(email)); !allowed {
+		return "", domain.Session{}, domain.Member{}, RateLimitedError{RetryAfter: retryAfter}
+	}
+	token, session, member, err := s.signInPasswordChecked(ctx, in, method, device, email)
+	if err != nil && errors.Is(err, ErrSignInFailed) {
+		s.limiter.RecordFailure(in.ClientIP, string(email))
+	}
+	return token, session, member, err
+}
+
+// signInPasswordChecked verifies a password for a known, parseable email.
+func (s *AuthService) signInPasswordChecked(ctx context.Context, in SignInInput, method domain.AuthMethod, device *domain.KioskDevice, email domain.Email) (string, domain.Session, domain.Member, error) {
 	member, err := s.members.GetByEmail(ctx, s.org, email)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
+			// Unknown member: still pay the bcrypt cost against a dummy hash so
+			// the response time cannot reveal whether the email exists.
+			s.hasher.Verify(s.dummyPasswordHash(), in.Password)
 			return s.reject(ctx, nil, method, string(email))
 		}
 		return "", domain.Session{}, domain.Member{}, err
@@ -120,6 +151,8 @@ func (s *AuthService) signInPassword(ctx context.Context, in SignInInput, method
 	hash, err := s.credentials.GetPasswordHash(ctx, member.ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
+			// Member with no stored credential: pay the bcrypt cost too.
+			s.hasher.Verify(s.dummyPasswordHash(), in.Password)
 			return s.reject(ctx, &member, method, string(member.Email))
 		}
 		return "", domain.Session{}, domain.Member{}, err
@@ -247,7 +280,9 @@ func (s *AuthService) startSession(ctx context.Context, member domain.Member, me
 	return token, session, member, nil
 }
 
-// reject audits a refused sign-in and returns the single generic error.
+// reject audits a refused sign-in and returns the single generic error. The
+// audit write is capped per window so a flood of failures cannot drown the
+// writer; the refusal itself is never skipped.
 func (s *AuthService) reject(ctx context.Context, member *domain.Member, method domain.AuthMethod, subject string) (string, domain.Session, domain.Member, error) {
 	actor := domain.MemberID("")
 	if member != nil {
@@ -256,9 +291,25 @@ func (s *AuthService) reject(ctx context.Context, member *domain.Member, method 
 	if subject = strings.TrimSpace(subject); subject == "" {
 		subject = "an unknown caller"
 	}
-	_ = s.record(ctx, actor, domain.AuditSignInFailed,
-		fmt.Sprintf("Failed %s sign-in for %s", method, subject))
+	if s.failureAudit.allow() {
+		_ = s.record(ctx, actor, domain.AuditSignInFailed,
+			fmt.Sprintf("Failed %s sign-in for %s", method, subject))
+	}
 	return "", domain.Session{}, domain.Member{}, ErrSignInFailed
+}
+
+// dummyPassword is the password nobody uses; only its hash is ever verified, to
+// keep the unknown-member path's timing indistinguishable from a wrong password.
+const dummyPassword = "orbit-dummy-password-3f9a1c"
+
+// dummyPasswordHash returns a hash of a password nobody uses, computing it once.
+func (s *AuthService) dummyPasswordHash() string {
+	s.dummyOnce.Do(func() {
+		if h, err := s.hasher.Hash(dummyPassword); err == nil {
+			s.dummyHash = h
+		}
+	})
+	return s.dummyHash
 }
 
 // SetPassword hashes plain and stores it as the member's password. It backs

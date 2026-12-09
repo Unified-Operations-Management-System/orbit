@@ -19,6 +19,18 @@ type plainHasher struct{}
 func (plainHasher) Hash(password string) (string, error) { return "h:" + password, nil }
 func (plainHasher) Verify(hash, password string) bool    { return hash == "h:"+password }
 
+// spyHasher behaves like plainHasher but records every Verify call, so a test
+// can prove the dummy hash was verified even when the member is unknown.
+type spyHasher struct {
+	plainHasher
+	verified []string
+}
+
+func (h *spyHasher) Verify(hash, password string) bool {
+	h.verified = append(h.verified, hash)
+	return h.plainHasher.Verify(hash, password)
+}
+
 type fixedTokens struct{ n int }
 
 func (t *fixedTokens) NewToken() (string, error) {
@@ -39,13 +51,17 @@ type authFixture struct {
 }
 
 func newAuthFixture(t *testing.T) *authFixture {
+	return newAuthFixtureOpts(t, plainHasher{}, nil)
+}
+
+func newAuthFixtureOpts(t *testing.T, hasher app.PasswordHasher, limiter *app.SignInLimiter) *authFixture {
 	t.Helper()
 	ctx := context.Background()
 	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	members := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
 	credentials := infra.NewMemoryCredentialStore()
 	for _, m := range infra.DemoMembers(now) {
-		hash, err := plainHasher{}.Hash(infra.DemoPassword)
+		hash, err := hasher.Hash(infra.DemoPassword)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,8 +78,9 @@ func newAuthFixture(t *testing.T) *authFixture {
 	svc := app.NewAuthService(app.AuthDeps{
 		Members: members, Credentials: credentials, Sessions: sessions, Policies: policies,
 		Badges: badges, Devices: devices,
-		Audit: audit, Tx: app.NoTx{}, Hasher: plainHasher{}, Tokens: &fixedTokens{},
+		Audit: audit, Tx: app.NoTx{}, Hasher: hasher, Tokens: &fixedTokens{},
 		Clock: clock, NewID: func() domain.MemberID { return "m-audit" }, Org: infra.DemoOrg,
+		Limiter: limiter,
 	})
 	return &authFixture{
 		svc: svc, clock: clock, members: members, credentials: credentials,
@@ -502,5 +519,100 @@ func TestSetPassword(t *testing.T) {
 	}
 	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword)); err == nil {
 		t.Fatal("old password still signs in")
+	}
+}
+
+// An unknown email must pay the same bcrypt cost as a known one with a wrong
+// password, so the response time cannot reveal whether the email exists. The
+// spy hasher proves Verify ran against the dummy hash.
+func TestSignInUnknownEmailVerifiesDummyHash(t *testing.T) {
+	ctx := context.Background()
+	hasher := &spyHasher{}
+	f := newAuthFixtureOpts(t, hasher, nil)
+
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("nobody@example.com", infra.DemoPassword)); !errors.Is(err, app.ErrSignInFailed) {
+		t.Fatalf("got %v, want ErrSignInFailed", err)
+	}
+	// The unknown email has no stored hash to verify, so the only Verify call is
+	// the dummy hash that keeps the timing indistinguishable.
+	if len(hasher.verified) != 1 {
+		t.Fatalf("Verify called %d times, want 1 (the dummy hash)", len(hasher.verified))
+	}
+}
+
+// A member with no stored credential must also verify the dummy hash, so a
+// missing hash is indistinguishable from a wrong one.
+func TestSignInMissingCredentialVerifiesDummyHash(t *testing.T) {
+	ctx := context.Background()
+	hasher := &spyHasher{}
+	f := newAuthFixtureOpts(t, hasher, nil)
+	if err := f.members.Save(ctx, domain.Member{
+		ID: "m-nopass", OrgID: infra.DemoOrg, Name: "No Password",
+		Email: "nopass@example.com", Role: domain.RoleOwner, Status: domain.StatusActive,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("nopass@example.com", "whatever")); !errors.Is(err, app.ErrSignInFailed) {
+		t.Fatalf("got %v, want ErrSignInFailed", err)
+	}
+	if len(hasher.verified) != 1 {
+		t.Fatalf("Verify called %d times, want 1 (the dummy hash)", len(hasher.verified))
+	}
+}
+
+// Ten failed attempts from one IP+email exhaust the budget; the eleventh is
+// refused with a RateLimitedError before any lookup, while a different email is
+// unaffected.
+func TestSignInRateLimitsPerIPAndEmail(t *testing.T) {
+	ctx := context.Background()
+	clock := &fakeClock{now: time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)}
+	limiter := app.NewSignInLimiter(clock, 10, 5*time.Minute)
+	f := newAuthFixtureOpts(t, plainHasher{}, limiter)
+
+	for i := 0; i < 10; i++ {
+		if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", "wrong")); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("attempt %d: got %v, want ErrSignInFailed", i+1, err)
+		}
+	}
+
+	_, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword))
+	var rl app.RateLimitedError
+	if !errors.As(err, &rl) {
+		t.Fatalf("11th attempt: got %v, want RateLimitedError", err)
+	}
+	if rl.RetryAfter <= 0 || rl.RetryAfter > 5*time.Minute {
+		t.Fatalf("RetryAfter = %v, want within (0, 5m]", rl.RetryAfter)
+	}
+
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("sam@example.com", infra.DemoPassword)); err != nil {
+		t.Fatalf("a different email should not be limited: %v", err)
+	}
+}
+
+// The failure audit write is capped per window: past the cap the refusal still
+// happens but no further auth.sign_in_failed rows are written.
+func TestSignInFailureAuditIsCapped(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+
+	// 200 distinct emails → 200 distinct IP+email keys, so the per-key limiter
+	// never trips; only the global audit budget caps the writes.
+	for i := 0; i < 200; i++ {
+		email := fmt.Sprintf("nobody-%d@example.com", i)
+		if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn(email, "wrong")); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("attempt %d: got %v, want ErrSignInFailed", i, err)
+		}
+	}
+
+	failed := 0
+	for _, e := range f.audit.Entries {
+		if e.Action == domain.AuditSignInFailed {
+			failed++
+		}
+	}
+	// failureAuditMax in rate_limit.go is 100.
+	if failed != 100 {
+		t.Fatalf("wrote %d failure audit rows, want the cap 100", failed)
 	}
 }
