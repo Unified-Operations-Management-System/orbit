@@ -1414,6 +1414,227 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-rates:
+    get:
+      operationId: listPayRates
+      summary: List pay rates
+      description: Everyone's hourly rate. Owner and HR administrators only (403 for others).
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pay rates.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayRate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-rates/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/MemberId'
+    put:
+      operationId: setPayRate
+      summary: Set a member's pay rate
+      description: |
+        Owner and HR administrators only. Pay stubs already issued keep the rate they were paid
+        at. 422 for a rate outside $0.01-$500.00 an hour.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPayRateRequest'
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayRate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/payroll-runs:
+    get:
+      operationId: listPayrollRuns
+      summary: List payroll runs
+      description: Past runs, newest first, with their statements. Owner and HR administrators only.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Runs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayrollRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+    post:
+      operationId: runPayroll
+      summary: Run payroll for a pay period
+      description: |
+        Simulated payroll (SCRUM-21). Pays approved hours in a closed pay period: regular and
+        weekly overtime (time and a half) at each person's rate, minus estimated CPP, EI and
+        income tax. 409 if the period was already paid; 422 if the period is still open, time
+        corrections in it are pending, or someone with hours has no pay rate.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunPayrollRequest'
+      responses:
+        '201':
+          description: The run and its pay statements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayrollRun'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-statements:
+    get:
+      operationId: listPayStatements
+      summary: List pay statements
+      description: |
+        Pay stubs, newest pay date first (SCRUM-18): the caller's own, or anyone's for the owner
+        and HR administrators. Supervisors see only their own; pay is private. 404 when asking
+        for someone else's without access.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: periodId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pay statements.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PayStatement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/pay-statements/{statementId}:
+    parameters:
+      - $ref: '#/components/parameters/StatementId'
+    get:
+      operationId: getPayStatement
+      summary: Get a pay statement
+      description: One pay stub. 404 for someone else's unless the caller is the owner or HR.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The pay statement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayStatement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /hr/tax-summary:
+    get:
+      operationId: getTaxSummary
+      summary: Get the yearly tax summary
+      description: |
+        A member's year of pay in T4 boxes (SCRUM-19): the caller's own, or anyone's for the
+        owner and HR administrators. 404 for someone else's without access.
+      tags:
+        - hr
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: memberId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: year
+          in: query
+          required: false
+          description: Defaults to this year.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        '200':
+          description: The tax summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
   /cost/suppliers:
     get:
       operationId: listCostSuppliers
@@ -2976,6 +3197,237 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HrEmployee'
+    PayRate:
+      title: PayRate
+      type: object
+      description: A member's hourly pay rate (SCRUM-21). Money is in cents.
+      required:
+        - memberId
+        - memberName
+        - hourlyRateCents
+        - updatedAt
+      properties:
+        memberId:
+          type: string
+          examples:
+            - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
+        hourlyRateCents:
+          type: integer
+          minimum: 1
+          maximum: 50000
+          examples:
+            - 1900
+        updatedAt:
+          type: string
+          format: date-time
+    SetPayRateRequest:
+      title: SetPayRateRequest
+      type: object
+      required:
+        - hourlyRateCents
+      properties:
+        hourlyRateCents:
+          type: integer
+          description: Dollars an hour times 100, from $0.01 to $500.00.
+          examples:
+            - 1900
+    PayStatement:
+      title: PayStatement
+      type: object
+      description: |
+        One member's pay for one pay period (SCRUM-18). Money is in cents. Payroll is simulated:
+        CPP, EI and income tax are estimates for a bi-weekly pay, not real withholding tables.
+      required:
+        - id
+        - runId
+        - periodId
+        - periodStartsAt
+        - periodEndsAt
+        - payDate
+        - memberId
+        - memberName
+        - regularHours
+        - overtimeHours
+        - hourlyRateCents
+        - grossCents
+        - cppCents
+        - eiCents
+        - incomeTaxCents
+        - deductionsCents
+        - netCents
+      properties:
+        id:
+          type: string
+          examples:
+            - ps-1a2b3c4d5e6f
+        runId:
+          type: string
+        periodId:
+          type: string
+          examples:
+            - pp-prev
+        periodStartsAt:
+          type: string
+          format: date-time
+        periodEndsAt:
+          type: string
+          format: date-time
+        payDate:
+          type: string
+          format: date
+          examples:
+            - '2026-11-27'
+        memberId:
+          type: string
+          examples:
+            - m-3
+        memberName:
+          type: string
+          examples:
+            - Sam Patel
+        regularHours:
+          type: number
+          examples:
+            - 80
+        overtimeHours:
+          type: number
+          description: Weekly overtime, paid at time and a half.
+          examples:
+            - 4
+        hourlyRateCents:
+          type: integer
+          examples:
+            - 1900
+        grossCents:
+          type: integer
+          examples:
+            - 163400
+        cppCents:
+          type: integer
+        eiCents:
+          type: integer
+        incomeTaxCents:
+          type: integer
+        deductionsCents:
+          type: integer
+        netCents:
+          type: integer
+    PayrollRun:
+      title: PayrollRun
+      type: object
+      description: One run of simulated payroll for a closed pay period (SCRUM-21), with its pay statements.
+      required:
+        - id
+        - periodId
+        - periodStartsAt
+        - periodEndsAt
+        - payDate
+        - runById
+        - runByName
+        - runAt
+        - statements
+        - grossCents
+        - deductionsCents
+        - netCents
+      properties:
+        id:
+          type: string
+          examples:
+            - pr-1a2b3c4d5e6f
+        periodId:
+          type: string
+          examples:
+            - pp-prev
+        periodStartsAt:
+          type: string
+          format: date-time
+        periodEndsAt:
+          type: string
+          format: date-time
+        payDate:
+          type: string
+          format: date
+        runById:
+          type: string
+        runByName:
+          type: string
+          examples:
+            - Riley Chen
+        runAt:
+          type: string
+          format: date-time
+        statements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayStatement'
+        grossCents:
+          type: integer
+        deductionsCents:
+          type: integer
+        netCents:
+          type: integer
+    RunPayrollRequest:
+      title: RunPayrollRequest
+      type: object
+      required:
+        - periodId
+      properties:
+        periodId:
+          type: string
+          description: A closed pay period that hasn't been paid yet.
+          examples:
+            - pp-prev
+    TaxSummary:
+      title: TaxSummary
+      type: object
+      description: |
+        A member's year of pay in the boxes of a T4 slip (SCRUM-19), added up from the pay
+        statements paid that year. Money is in cents.
+      required:
+        - memberId
+        - memberName
+        - year
+        - statements
+        - employmentIncomeCents
+        - cppCents
+        - eiCents
+        - incomeTaxCents
+        - eiInsurableCents
+        - cppPensionableCents
+      properties:
+        memberId:
+          type: string
+        memberName:
+          type: string
+        year:
+          type: integer
+          examples:
+            - 2026
+        statements:
+          type: integer
+          description: Pay statements counted.
+        employmentIncomeCents:
+          type: integer
+          description: Box 14, employment income.
+        cppCents:
+          type: integer
+          description: Box 16, employee's CPP contributions.
+        eiCents:
+          type: integer
+          description: Box 18, employee's EI premiums.
+        incomeTaxCents:
+          type: integer
+          description: Box 22, income tax deducted.
+        eiInsurableCents:
+          type: integer
+          description: Box 24, EI insurable earnings.
+        cppPensionableCents:
+          type: integer
+          description: Box 26, CPP pensionable earnings.
     CurrencyCode:
       title: CurrencyCode
       type: string
@@ -3677,6 +4129,16 @@ components:
         minLength: 1
         maxLength: 64
       example: to-sam-w2-fri
+    StatementId:
+      name: statementId
+      in: path
+      required: true
+      description: Pay statement ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      example: ps-1a2b3c4d5e6f
     PurchaseOrderId:
       name: purchaseOrderId
       in: path
