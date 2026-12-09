@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -291,6 +292,48 @@ func TestBadgeAndKioskUseCases(t *testing.T) {
 		f.clock.now = f.clock.now.Add(domain.PinLockDuration)
 		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); err != nil {
 			t.Fatalf("after the lock: %v", err)
+		}
+	})
+
+	t.Run("concurrent wrong PINs lock once", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+
+		const parallel = 16
+		var wg sync.WaitGroup
+		for i := 0; i < parallel; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "9999", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+					t.Errorf("racing wrong PIN: got %v, want ErrSignInFailed", err)
+				}
+			}()
+		}
+		wg.Wait()
+
+		badge, err := f.badges.GetByMember(ctx, infra.DemoOrg, "m-3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !badge.Locked(f.clock.now) {
+			t.Fatal("parallel wrong PINs did not lock the badge")
+		}
+		if badge.FailedAttempts > domain.MaxPinFailures {
+			t.Errorf("FailedAttempts = %d, want at most %d", badge.FailedAttempts, domain.MaxPinFailures)
+		}
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("correct PIN while locked: got %v, want ErrSignInFailed", err)
+		}
+
+		locked := 0
+		for _, entry := range f.audit.Entries {
+			if entry.Action == domain.AuditBadgeLocked {
+				locked++
+			}
+		}
+		if locked != 1 {
+			t.Fatalf("lockout audited %d times, want once", locked)
 		}
 	})
 

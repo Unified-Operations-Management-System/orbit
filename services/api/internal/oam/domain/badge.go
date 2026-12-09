@@ -36,19 +36,26 @@ func (b Badge) Locked(now time.Time) bool {
 	return now.Before(b.LockedUntil)
 }
 
+// NextFailure applies one wrong PIN to a failure counter. The maxFailures-th
+// consecutive failure clears the counter and locks the badge until now+lockFor,
+// so after a lock ends the member gets maxFailures fresh tries. A lock that has
+// already expired is cleared first.
+func NextFailure(failedAttempts int, lockedUntil, now time.Time, maxFailures int, lockFor time.Duration) (int, time.Time) {
+	if !lockedUntil.IsZero() && !now.Before(lockedUntil) {
+		failedAttempts = 0
+	}
+	failedAttempts++
+	if failedAttempts >= maxFailures {
+		return 0, now.Add(lockFor)
+	}
+	return failedAttempts, time.Time{}
+}
+
 // RecordFailure counts one wrong PIN. The fifth wrong PIN locks the badge for
 // PinLockDuration. A lock that has already expired is cleared first, so it never
 // needs more than MaxPinFailures new tries after it ends.
 func (b *Badge) RecordFailure(now time.Time) {
-	if !b.LockedUntil.IsZero() && !now.Before(b.LockedUntil) {
-		b.FailedAttempts = 0
-		b.LockedUntil = time.Time{}
-	}
-	b.FailedAttempts++
-	if b.FailedAttempts >= MaxPinFailures {
-		b.FailedAttempts = 0
-		b.LockedUntil = now.Add(PinLockDuration)
-	}
+	b.FailedAttempts, b.LockedUntil = NextFailure(b.FailedAttempts, b.LockedUntil, now, MaxPinFailures, PinLockDuration)
 }
 
 // ResetFailures clears the failure counter after a good PIN.

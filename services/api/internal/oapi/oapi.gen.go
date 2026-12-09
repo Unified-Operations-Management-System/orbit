@@ -48,6 +48,7 @@ const (
 	AuthSignInFailed      AuditAction = "auth.sign_in_failed"
 	AuthSignedIn          AuditAction = "auth.signed_in"
 	BadgeIssued           AuditAction = "badge.issued"
+	BadgeLocked           AuditAction = "badge.locked"
 	BadgeNfcUpdated       AuditAction = "badge.nfc_updated"
 	BadgeRevoked          AuditAction = "badge.revoked"
 	DeviceRegistered      AuditAction = "device.registered"
@@ -72,6 +73,8 @@ func (e AuditAction) Valid() bool {
 	case AuthSignedIn:
 		return true
 	case BadgeIssued:
+		return true
+	case BadgeLocked:
 		return true
 	case BadgeNfcUpdated:
 		return true

@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 )
@@ -65,6 +66,50 @@ func (s *MemoryBadgeStore) Save(_ context.Context, badge domain.Badge) error {
 	defer s.mu.Unlock()
 	s.badges[badge.MemberID] = badge
 	return nil
+}
+
+func (s *MemoryBadgeStore) RecordFailure(_ context.Context, org domain.OrgID, id domain.BadgeID, maxFailures int, now time.Time, lockFor time.Duration) (domain.BadgeFailure, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	badge, ok := s.badgeByID(org, id)
+	if !ok {
+		return domain.BadgeFailure{}, domain.ErrNotFound
+	}
+	if badge.Locked(now) {
+		return domain.BadgeFailure{FailedAttempts: badge.FailedAttempts, LockedUntil: badge.LockedUntil}, nil
+	}
+	badge.FailedAttempts, badge.LockedUntil = domain.NextFailure(
+		badge.FailedAttempts, badge.LockedUntil, now, maxFailures, lockFor)
+	s.badges[badge.MemberID] = badge
+	return domain.BadgeFailure{
+		FailedAttempts: badge.FailedAttempts, LockedUntil: badge.LockedUntil,
+		LockedNow: badge.Locked(now),
+	}, nil
+}
+
+func (s *MemoryBadgeStore) ResetFailures(_ context.Context, org domain.OrgID, id domain.BadgeID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	badge, ok := s.badgeByID(org, id)
+	if !ok {
+		return domain.ErrNotFound
+	}
+	badge.ResetFailures()
+	s.badges[badge.MemberID] = badge
+	return nil
+}
+
+// badgeByID finds a badge in org. Callers hold the mutex.
+func (s *MemoryBadgeStore) badgeByID(org domain.OrgID, id domain.BadgeID) (domain.Badge, bool) {
+	if org != s.org {
+		return domain.Badge{}, false
+	}
+	for _, badge := range s.badges {
+		if badge.ID == id {
+			return badge, true
+		}
+	}
+	return domain.Badge{}, false
 }
 
 // MemoryKioskDeviceStore keeps devices in memory, for unit tests.

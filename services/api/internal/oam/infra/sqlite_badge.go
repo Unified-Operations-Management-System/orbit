@@ -69,6 +69,80 @@ func (s *SQLiteBadgeStore) Save(ctx context.Context, badge domain.Badge) error {
 	return nil
 }
 
+// RecordFailure counts one wrong PIN in a single statement, so parallel wrong
+// PINs cannot lose increments. It leaves a badge already locked at now untouched;
+// the CASE arms reset the counter and set locked_until on the maxFailures-th hit.
+func (s *SQLiteBadgeStore) RecordFailure(ctx context.Context, org domain.OrgID, id domain.BadgeID, maxFailures int, now time.Time, lockFor time.Duration) (domain.BadgeFailure, error) {
+	var (
+		attempts    int
+		lockedUntil sql.NullString
+	)
+	err := db.Q(ctx, s.db).QueryRowContext(ctx, `
+		UPDATE oam_badges SET
+			failed_attempts = CASE WHEN failed_attempts + 1 >= ? THEN 0 ELSE failed_attempts + 1 END,
+			locked_until = CASE WHEN failed_attempts + 1 >= ? THEN ? ELSE NULL END
+		WHERE id = ? AND member_id IN (SELECT id FROM members WHERE org_id = ?)
+			AND (locked_until IS NULL OR locked_until <= ?)
+		RETURNING failed_attempts, locked_until`,
+		maxFailures, maxFailures, formatTime(now.Add(lockFor)), string(id), string(org), formatTime(now),
+	).Scan(&attempts, &lockedUntil)
+	if errors.Is(err, sql.ErrNoRows) {
+		// No update applied: either the badge is already locked or it does not exist.
+		return s.failureState(ctx, org, id)
+	}
+	if err != nil {
+		return domain.BadgeFailure{}, fmt.Errorf("record badge %s failure: %w", id, err)
+	}
+	locked, err := optionalTime(lockedUntil)
+	if err != nil {
+		return domain.BadgeFailure{}, fmt.Errorf("badge %s locked_until: %w", id, err)
+	}
+	return domain.BadgeFailure{
+		FailedAttempts: attempts, LockedUntil: locked,
+		LockedNow: !locked.IsZero() && locked.After(now),
+	}, nil
+}
+
+// ResetFailures clears the counter and any lock after a good PIN.
+func (s *SQLiteBadgeStore) ResetFailures(ctx context.Context, org domain.OrgID, id domain.BadgeID) error {
+	res, err := db.Q(ctx, s.db).ExecContext(ctx, `
+		UPDATE oam_badges SET failed_attempts = 0, locked_until = NULL
+		WHERE id = ? AND member_id IN (SELECT id FROM members WHERE org_id = ?)`,
+		string(id), string(org))
+	if err != nil {
+		return fmt.Errorf("reset badge %s failures: %w", id, err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("reset badge %s failures: %w", id, err)
+	} else if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// failureState reads the current counter and lock without changing them.
+func (s *SQLiteBadgeStore) failureState(ctx context.Context, org domain.OrgID, id domain.BadgeID) (domain.BadgeFailure, error) {
+	var (
+		attempts    int
+		lockedUntil sql.NullString
+	)
+	err := db.Q(ctx, s.db).QueryRowContext(ctx, `
+		SELECT b.failed_attempts, b.locked_until FROM oam_badges b
+		JOIN members m ON m.id = b.member_id
+		WHERE m.org_id = ? AND b.id = ?`, string(org), string(id)).Scan(&attempts, &lockedUntil)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.BadgeFailure{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.BadgeFailure{}, fmt.Errorf("badge %s failure state: %w", id, err)
+	}
+	locked, err := optionalTime(lockedUntil)
+	if err != nil {
+		return domain.BadgeFailure{}, fmt.Errorf("badge %s locked_until: %w", id, err)
+	}
+	return domain.BadgeFailure{FailedAttempts: attempts, LockedUntil: locked}, nil
+}
+
 func oneBadge(row *sql.Row) (domain.Badge, error) {
 	var (
 		badge          domain.Badge

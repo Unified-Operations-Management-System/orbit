@@ -3234,6 +3234,7 @@ components:
         - auth.sign_in_failed
         - auth.policy_updated
         - badge.issued
+        - badge.locked
         - badge.revoked
         - badge.nfc_updated
         - kiosk.device_registered
