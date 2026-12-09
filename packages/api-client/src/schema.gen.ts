@@ -261,7 +261,9 @@ export interface paths {
         put?: never;
         /**
          * Deactivate a member
-         * @description Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409). Only the owner and HR administrators may do this.
+         * @description Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409).
+         *     Only the owner and HR administrators may do this. The optional reason is kept in the
+         *     audit history.
          */
         post: operations["deactivateMember"];
         delete?: never;
@@ -1945,6 +1947,14 @@ export interface components {
             email: string;
             role: components["schemas"]["MemberRole"];
         };
+        /** DeactivateMemberRequest */
+        DeactivateMemberRequest: {
+            /**
+             * @description Why access ended, kept in the audit history.
+             * @example Left the company
+             */
+            reason?: string;
+        };
         /** InviteInfo */
         InviteInfo: {
             /**
@@ -2078,7 +2088,7 @@ export interface components {
          * @example member.invited
          * @enum {string}
          */
-        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.locked" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
+        AuditAction: "member.invited" | "member.invite.resent" | "member.invite.revoked" | "member.invite.accepted" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.locked" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
         /** AuditEntry */
         AuditEntry: {
             /**
@@ -3731,7 +3741,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeactivateMemberRequest"];
+            };
+        };
         responses: {
             /** @description The member, status Deactivated. */
             200: {

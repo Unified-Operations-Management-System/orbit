@@ -83,9 +83,14 @@ export function MembersView() {
     setNotice(`${member.name} is now active.`);
   };
 
-  const deactivate = async (member: Member) => {
+  const deactivate = async (member: Member, reason: string) => {
     setDeactivateTarget(null);
-    const { data, error } = await browserApi.POST("/members/{memberId}/deactivate", { headers, params: { path: { memberId: member.id } } });
+    const trimmed = reason.trim();
+    const { data, error } = await browserApi.POST("/members/{memberId}/deactivate", {
+      headers,
+      params: { path: { memberId: member.id } },
+      body: trimmed ? { reason: trimmed } : undefined,
+    });
     if (error) return setNotice(`Couldn't deactivate ${member.name}: ${problemMessage(error)}`);
     replace(data);
     setNotice(`${member.name} was deactivated.`);
@@ -199,7 +204,7 @@ export function MembersView() {
           member={deactivateTarget}
           open
           onClose={() => setDeactivateTarget(null)}
-          onConfirm={() => void deactivate(deactivateTarget)}
+          onConfirm={(reason) => void deactivate(deactivateTarget, reason)}
         />
       ) : null}
       {revokeTarget ? (

@@ -42,6 +42,23 @@ func (r *SQLiteInviteRepository) Save(ctx context.Context, i domain.Invite) erro
 	return nil
 }
 
+// MarkUsed atomically marks the invite used at at, but only while it is still
+// unused and unrevoked; it reports whether the claim succeeded, so two racing
+// acceptances cannot both take the same token.
+func (r *SQLiteInviteRepository) MarkUsed(ctx context.Context, id string, at time.Time) (bool, error) {
+	res, err := db.Q(ctx, r.db).ExecContext(ctx,
+		`UPDATE oam_invites SET used_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL`,
+		formatTime(at), id)
+	if err != nil {
+		return false, fmt.Errorf("mark invite %s used: %w", id, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("mark invite %s used: %w", id, err)
+	}
+	return n == 1, nil
+}
+
 // ListByMember returns the member's invites, newest first.
 func (r *SQLiteInviteRepository) ListByMember(ctx context.Context, org domain.OrgID, member domain.MemberID) ([]domain.Invite, error) {
 	rows, err := db.Q(ctx, r.db).QueryContext(ctx,
