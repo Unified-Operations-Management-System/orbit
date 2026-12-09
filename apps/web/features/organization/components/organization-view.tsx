@@ -8,7 +8,6 @@ import { PolicyView } from "./policy-view";
 import { RolesMatrix } from "./roles-matrix";
 import { DevicesView } from "./devices-view";
 import { AuditView } from "./audit-view";
-import { CompanyView } from "./company-view";
 
 export function OrganizationView() {
   const { role } = useRole();
@@ -16,16 +15,17 @@ export function OrganizationView() {
   const tabs = [
     { id: "members", label: "Members" },
     { id: "roles", label: "Roles and permissions" },
-    { id: "devices", label: "Devices" },
-    { id: "audit", label: "Audit history" },
-    { id: "company", label: "Company" },
+    // Kiosk devices are the owner's alone; the API refuses everyone else (UX only).
+    ...(role === "owner" ? [{ id: "devices", label: "Devices" }] : []),
+    // Audit history: the owner and HR administrators (BR-OAM-R10).
+    ...(role === "owner" || role === "hr-admin" ? [{ id: "audit", label: "Audit history" }] : []),
     // The sign-in policy is the owner's alone; the API refuses everyone else (UX only).
     ...(role === "owner" ? [{ id: "sign-in", label: "Sign-in" }] : []),
   ];
 
   return (
     <DashboardPage
-      fill={tab !== "company"}
+      fill
       header={
         <>
           <PageHeader eyebrow="Organization" title="Members and access" />
@@ -39,7 +39,6 @@ export function OrganizationView() {
       {tab === "roles" ? <RolesMatrix /> : null}
       {tab === "devices" ? <DevicesView /> : null}
       {tab === "audit" ? <AuditView /> : null}
-      {tab === "company" ? <CompanyView /> : null}
       {tab === "sign-in" ? <PolicyView /> : null}
     </DashboardPage>
   );
