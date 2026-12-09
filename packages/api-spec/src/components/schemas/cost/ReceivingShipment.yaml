@@ -1,0 +1,30 @@
+title: ReceivingShipment
+type: object
+description: A shipment as the receiving dock sees it (UC-CA-13). No prices or charges.
+required: [id, reference, carrier, purchaseOrderId, purchaseOrderNumber, supplierName, expectedArrival, lines]
+properties:
+  id:
+    type: string
+    examples: [shp-0009]
+  reference:
+    type: string
+    description: Container number or carrier reference.
+    examples: [CMAU 771045-2]
+  carrier:
+    type: string
+  purchaseOrderId:
+    type: string
+  purchaseOrderNumber:
+    type: string
+    examples: [PO-1045]
+  supplierName:
+    type: string
+  expectedArrival:
+    type: string
+    format: date
+  lines:
+    type: array
+    items:
+      $ref: ReceivingLine.yaml
+  receipt:
+    $ref: GoodsReceipt.yaml
