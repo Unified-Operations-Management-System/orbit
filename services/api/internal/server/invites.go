@@ -42,8 +42,9 @@ func (s *Server) AcceptInvite(ctx context.Context, req oapi.AcceptInviteRequestO
 	switch {
 	case err == nil:
 		return oapi.AcceptInvite200JSONResponse(toMember(m)), nil
-	case errors.Is(err, domain.ErrNotFound):
-		// Unknown, used and revoked tokens all answer 404.
+	case errors.Is(err, domain.ErrNotFound), errors.Is(err, domain.ErrInviteUsed):
+		// Unknown, used and revoked tokens all answer 404, including the
+		// losing side of a concurrent acceptance.
 		return oapi.AcceptInvite404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: oapi.NotFoundApplicationProblemPlusJSONResponse(problem(http.StatusNotFound, err))}, nil
 	case errors.Is(err, domain.ErrInviteExpired), errors.Is(err, domain.ErrInvalidTransition):
 		return oapi.AcceptInvite409ApplicationProblemPlusJSONResponse{ConflictApplicationProblemPlusJSONResponse: oapi.ConflictApplicationProblemPlusJSONResponse(problem(http.StatusConflict, err))}, nil

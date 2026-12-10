@@ -130,7 +130,11 @@ func (s *Server) DeactivateMember(ctx context.Context, req oapi.DeactivateMember
 	if !ok {
 		return oapi.DeactivateMember401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
 	}
-	m, err := s.members.DeactivateMember(ctx, p, domain.MemberID(req.MemberId))
+	var reason string
+	if req.Body != nil && req.Body.Reason != nil {
+		reason = *req.Body.Reason
+	}
+	m, err := s.members.DeactivateMember(ctx, p, domain.MemberID(req.MemberId), reason)
 	switch {
 	case err == nil:
 		return oapi.DeactivateMember200JSONResponse(toMember(m)), nil

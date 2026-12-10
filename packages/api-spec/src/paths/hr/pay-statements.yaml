@@ -1,0 +1,36 @@
+get:
+  operationId: listPayStatements
+  summary: List pay statements
+  description: |
+    Pay stubs, newest pay date first (SCRUM-18): the caller's own, or anyone's for the owner
+    and HR administrators. Supervisors see only their own; pay is private. 404 when asking
+    for someone else's without access.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: periodId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: memberId
+      in: query
+      required: false
+      schema:
+        type: string
+  responses:
+    "200":
+      description: Pay statements.
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: ../../components/schemas/hr/PayStatement.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

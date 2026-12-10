@@ -22,6 +22,7 @@ const (
 	AuditSignInFailed          AuditAction = "auth.sign_in_failed"
 	AuditAuthPolicyUpdated     AuditAction = "auth.policy_updated"
 	AuditBadgeIssued           AuditAction = "badge.issued"
+	AuditBadgeLocked           AuditAction = "badge.locked"
 	AuditBadgeRevoked          AuditAction = "badge.revoked"
 	AuditBadgeNFCUpdated       AuditAction = "badge.nfc_updated"
 	AuditKioskDeviceRegistered AuditAction = "kiosk.device_registered"

@@ -1,0 +1,35 @@
+parameters:
+  - $ref: ../../components/parameters/MemberId.yaml
+
+put:
+  operationId: setPayRate
+  summary: Set a member's pay rate
+  description: |
+    Owner and HR administrators only. Pay stubs already issued keep the rate they were paid
+    at. 422 for a rate outside $0.01-$500.00 an hour.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/hr/SetPayRateRequest.yaml
+  responses:
+    "200":
+      description: The saved rate.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/PayRate.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

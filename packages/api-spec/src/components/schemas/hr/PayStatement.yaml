@@ -1,0 +1,55 @@
+title: PayStatement
+type: object
+description: |
+  One member's pay for one pay period (SCRUM-18). Money is in cents. Payroll is simulated:
+  CPP, EI and income tax are estimates for a bi-weekly pay, not real withholding tables.
+required: [id, runId, periodId, periodStartsAt, periodEndsAt, payDate, memberId, memberName, regularHours,
+  overtimeHours, hourlyRateCents, grossCents, cppCents, eiCents, incomeTaxCents, deductionsCents, netCents]
+properties:
+  id:
+    type: string
+    examples: [ps-1a2b3c4d5e6f]
+  runId:
+    type: string
+  periodId:
+    type: string
+    examples: [pp-prev]
+  periodStartsAt:
+    type: string
+    format: date-time
+  periodEndsAt:
+    type: string
+    format: date-time
+  payDate:
+    type: string
+    format: date
+    examples: ["2026-11-27"]
+  memberId:
+    type: string
+    examples: [m-3]
+  memberName:
+    type: string
+    examples: [Sam Patel]
+  regularHours:
+    type: number
+    examples: [80]
+  overtimeHours:
+    type: number
+    description: Weekly overtime, paid at time and a half.
+    examples: [4]
+  hourlyRateCents:
+    type: integer
+    examples: [1900]
+  grossCents:
+    type: integer
+    examples: [163400]
+  cppCents:
+    type: integer
+  eiCents:
+    type: integer
+  incomeTaxCents:
+    type: integer
+  deductionsCents:
+    type: integer
+  netCents:
+    type: integer

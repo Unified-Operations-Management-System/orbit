@@ -1,0 +1,36 @@
+get:
+  operationId: getTaxSummary
+  summary: Get the yearly tax summary
+  description: |
+    A member's year of pay in T4 boxes (SCRUM-19): the caller's own, or anyone's for the
+    owner and HR administrators. 404 for someone else's without access.
+  tags: [hr]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: memberId
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: year
+      in: query
+      required: false
+      description: Defaults to this year.
+      schema:
+        type: integer
+        minimum: 2000
+        maximum: 2100
+  responses:
+    "200":
+      description: The tax summary.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/hr/TaxSummary.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

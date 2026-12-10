@@ -75,6 +75,8 @@ paths:
     $ref: paths/members/badge-nfc.yaml
   /kiosk/devices:
     $ref: paths/kiosk/devices.yaml
+  /kiosk/device:
+    $ref: paths/kiosk/device-token.yaml
   /kiosk/devices/{id}:
     $ref: paths/kiosk/device.yaml
   /permissions:
@@ -131,6 +133,18 @@ paths:
     $ref: paths/hr/time-off-reject.yaml
   /hr/employees:
     $ref: paths/hr/employees.yaml
+  /hr/pay-rates:
+    $ref: paths/hr/pay-rates.yaml
+  /hr/pay-rates/{memberId}:
+    $ref: paths/hr/pay-rate.yaml
+  /hr/payroll-runs:
+    $ref: paths/hr/payroll-runs.yaml
+  /hr/pay-statements:
+    $ref: paths/hr/pay-statements.yaml
+  /hr/pay-statements/{statementId}:
+    $ref: paths/hr/pay-statement.yaml
+  /hr/tax-summary:
+    $ref: paths/hr/tax-summary.yaml
   /cost/suppliers:
     $ref: paths/cost/suppliers.yaml
   /cost/items:
@@ -151,6 +165,12 @@ paths:
     $ref: paths/cost/shipment-allocation-method.yaml
   /cost/shipments/{shipmentId}/complete:
     $ref: paths/cost/shipment-complete.yaml
+  /cost/shipments/{shipmentId}/receipt:
+    $ref: paths/cost/shipment-receipt.yaml
+  /cost/receiving:
+    $ref: paths/cost/receiving.yaml
+  /cost/analysis:
+    $ref: paths/cost/analysis.yaml
 
 components:
   securitySchemes:

@@ -23,15 +23,16 @@ const (
 	Prod Env = "prod" // main: the data set shown to the professor
 )
 
-// ParseEnv accepts "dev" (also the empty string) or "prod".
+// ParseEnv requires an explicit "dev" or "prod". An unset env fails closed so a
+// deployed build cannot silently enable the dev authenticator.
 func ParseEnv(s string) (Env, error) {
 	switch s {
-	case "", "dev":
+	case "dev":
 		return Dev, nil
 	case "prod":
 		return Prod, nil
 	}
-	return "", fmt.Errorf("ORBIT_ENV must be dev or prod, got %q", s)
+	return "", fmt.Errorf("ORBIT_ENV must be explicitly dev or prod, got %q", s)
 }
 
 // DefaultPath is where the database lives when DB_PATH isn't set, relative to

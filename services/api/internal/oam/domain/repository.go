@@ -49,6 +49,16 @@ type PolicyStore interface {
 	Put(ctx context.Context, org OrgID, p AuthPolicy) error
 }
 
+// BadgeFailure is the state an atomic wrong-PIN record left the badge in.
+type BadgeFailure struct {
+	FailedAttempts int
+	LockedUntil    time.Time
+	// LockedNow reports that this attempt tripped the lock. Racing attempts that
+	// arrive after the lock are no-ops, so exactly one caller sees it and the
+	// lockout is audited once.
+	LockedNow bool
+}
+
 // BadgeStore persists one badge per member, looked up by member, QR secret hash
 // or NFC UID hash.
 type BadgeStore interface {
@@ -60,6 +70,12 @@ type BadgeStore interface {
 	GetByNFCUIDHash(ctx context.Context, org OrgID, hash string) (Badge, error)
 	// Save inserts the badge or replaces the member's existing one (rotation).
 	Save(ctx context.Context, b Badge) error
+	// RecordFailure atomically counts one wrong PIN. At maxFailures consecutive
+	// failures the counter resets and the badge locks for lockFor. A badge already
+	// locked at now is left untouched and reports LockedNow false.
+	RecordFailure(ctx context.Context, org OrgID, id BadgeID, maxFailures int, now time.Time, lockFor time.Duration) (BadgeFailure, error)
+	// ResetFailures atomically clears the counter and any lock after a good PIN.
+	ResetFailures(ctx context.Context, org OrgID, id BadgeID) error
 }
 
 // KioskDeviceStore persists an organization's registered tablets.

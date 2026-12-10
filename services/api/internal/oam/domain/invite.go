@@ -86,6 +86,10 @@ type InviteRepository interface {
 	ListByMember(ctx context.Context, org OrgID, member MemberID) ([]Invite, error)
 	// GetByTokenHash returns the invite with hash h, or ErrNotFound.
 	GetByTokenHash(ctx context.Context, h TokenHash) (Invite, error)
+	// MarkUsed atomically marks the invite used at at — but only while it is
+	// still unused and unrevoked — and reports whether the claim succeeded.
+	// It lets two concurrent acceptances race: exactly one wins.
+	MarkUsed(ctx context.Context, id string, at time.Time) (bool, error)
 	// OrgName returns the organization's display name, or ErrNotFound.
 	OrgName(ctx context.Context, org OrgID) (string, error)
 }

@@ -20,11 +20,9 @@ export function CompanyView() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ ...company });
   const [nameError, setNameError] = useState<string>();
-  const [profileSaved, setProfileSaved] = useState(false);
 
   const [settings, setSettings] = useState({ ...orgSettings });
   const [shiftError, setShiftError] = useState<string>();
-  const [settingsSaved, setSettingsSaved] = useState(false);
 
   const startEdit = () => {
     setDraft({ ...profile });
@@ -37,7 +35,6 @@ export function CompanyView() {
     setProfile(draft);
     setNameError(undefined);
     setEditing(false);
-    setProfileSaved(true);
   };
 
   const saveSettings = () => {
@@ -46,13 +43,14 @@ export function CompanyView() {
       return setShiftError("Shift length must be between 4 and 12 hours.");
     }
     setShiftError(undefined);
-    setSettingsSaved(true);
   };
 
   return (
     <section aria-label="Company setup" className="flex flex-col gap-6">
+      <Alert tone="warning" title="Prototype — not connected to the server">
+        Company profile and settings are a UI preview. Nothing here is saved.
+      </Alert>
       <div className="flex flex-col gap-3">
-        {profileSaved ? <Alert tone="success" title="Company profile saved." /> : null}
         <Card>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[22px] font-bold">Company profile</h2>
@@ -127,7 +125,6 @@ export function CompanyView() {
       </div>
 
       <div className="flex flex-col gap-3">
-        {settingsSaved ? <Alert tone="success" title="Settings saved." /> : null}
         <Card>
           <h2 className="mb-4 text-[22px] font-bold">Organization settings</h2>
           <div className="flex flex-col gap-4">

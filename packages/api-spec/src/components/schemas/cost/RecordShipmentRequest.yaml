@@ -1,0 +1,39 @@
+title: RecordShipmentRequest
+type: object
+additionalProperties: false
+description: A new shipment for an open purchase order (UC-CA-12). Leave out lines to ship everything still to ship.
+required: [purchaseOrderId, carrier, reference, expectedArrival]
+properties:
+  purchaseOrderId:
+    type: string
+    minLength: 1
+    examples: [po-1045]
+  carrier:
+    type: string
+    maxLength: 100
+    examples: [CMA CGM]
+  reference:
+    type: string
+    maxLength: 100
+    description: Container, bill of lading or delivery number.
+    examples: [CMAU 771045-2]
+  expectedArrival:
+    type: string
+    format: date
+  lines:
+    type: array
+    maxItems: 100
+    description: Quantities on this shipment. A zero quantity leaves that line for a later shipment (extension 2a).
+    items:
+      type: object
+      additionalProperties: false
+      required: [purchaseOrderLineId, quantity]
+      properties:
+        purchaseOrderLineId:
+          type: string
+          minLength: 1
+          examples: [POL-1]
+        quantity:
+          type: integer
+          minimum: 0
+          examples: [300]

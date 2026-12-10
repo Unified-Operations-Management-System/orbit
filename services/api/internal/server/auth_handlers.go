@@ -2,8 +2,11 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
@@ -42,6 +45,10 @@ func (s *Server) SignIn(ctx context.Context, req oapi.SignInRequestObject) (oapi
 	}
 
 	token, session, member, err := s.auth.SignIn(ctx, in)
+	var rl app.RateLimitedError
+	if errors.As(err, &rl) {
+		return signInRateLimited{retryAfter: rl.RetryAfter}, nil
+	}
 	if errors.Is(err, app.ErrSignInFailed) {
 		return oapi.SignIn401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: signInFailed()}, nil
 	}
@@ -49,6 +56,28 @@ func (s *Server) SignIn(ctx context.Context, req oapi.SignInRequestObject) (oapi
 		return nil, err
 	}
 	return oapi.SignIn200JSONResponse{Token: token, ExpiresAt: session.ExpiresAt, Member: toMember(member)}, nil
+}
+
+// signInRateLimited is the 429 answer to a sign-in that exceeds the attempt
+// budget. Its Retry-After header tells the caller when the window opens.
+type signInRateLimited struct {
+	retryAfter time.Duration
+}
+
+func (r signInRateLimited) VisitSignInResponse(w http.ResponseWriter) error {
+	seconds := int((r.retryAfter + time.Second - 1) / time.Second)
+	if seconds < 1 {
+		seconds = 1
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(seconds))
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(http.StatusTooManyRequests)
+	detail := "too many sign-in attempts"
+	return json.NewEncoder(w).Encode(oapi.Problem{
+		Title:  http.StatusText(http.StatusTooManyRequests),
+		Status: http.StatusTooManyRequests,
+		Detail: &detail,
+	})
 }
 
 func (s *Server) SignOut(ctx context.Context, _ oapi.SignOutRequestObject) (oapi.SignOutResponseObject, error) {

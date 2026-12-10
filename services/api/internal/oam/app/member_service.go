@@ -303,9 +303,12 @@ func (s *MemberService) GetInvite(ctx context.Context, token string) (domain.Inv
 
 // AcceptInvite marks a one-time invite token used and sets the member's name
 // (UC-OAM-10). The membership stays Pending for owner approval (ApproveMember).
-// An unknown, used or revoked token yields ErrNotFound — a dead link is never
-// distinguishable from a wrong one — an expired one ErrInviteExpired. A request
-// that carries a password stores it through the CredentialSetter.
+// The token is claimed with a conditional update, so two concurrent acceptances
+// leave exactly one winner — the loser gets ErrInviteUsed. An unknown or revoked
+// token yields ErrNotFound and a used one ErrInviteUsed — the server answers 404
+// for both, so a dead link is never distinguishable from a wrong one — an
+// expired one ErrInviteExpired. A request that carries a password
+// stores it through the CredentialSetter.
 func (s *MemberService) AcceptInvite(ctx context.Context, token string, in AcceptInput) (domain.Member, error) {
 	var m domain.Member
 	err := s.tx.WithinTx(ctx, func(ctx context.Context) error {
@@ -313,9 +316,14 @@ func (s *MemberService) AcceptInvite(ctx context.Context, token string, in Accep
 		if err != nil {
 			return err
 		}
-		// A used or revoked token answers "not found" like an unknown one.
-		if inv.UsedAt != nil || inv.RevokedAt != nil {
+		// A revoked token answers "not found" like an unknown one; a used one
+		// is "already used". The server answers 404 for both — a dead link is
+		// never distinguishable from a wrong one.
+		if inv.RevokedAt != nil {
 			return domain.ErrNotFound
+		}
+		if inv.UsedAt != nil {
+			return domain.ErrInviteUsed
 		}
 		now := s.clock.Now()
 		if err := inv.Use(now); err != nil {
@@ -328,10 +336,16 @@ func (s *MemberService) AcceptInvite(ctx context.Context, token string, in Accep
 		if err := m.SetName(in.Name); err != nil {
 			return err
 		}
-		if err := s.repo.Save(ctx, m); err != nil {
+		// Claim the one-time token with a conditional update: the loser of a
+		// race loses here, not after both had read it as unused.
+		won, err := s.invites.MarkUsed(ctx, inv.ID, now)
+		if err != nil {
 			return err
 		}
-		if err := s.invites.Save(ctx, inv); err != nil {
+		if !won {
+			return domain.ErrInviteUsed
+		}
+		if err := s.repo.Save(ctx, m); err != nil {
 			return err
 		}
 		if err := s.recordAs(ctx, inv.OrgID, inv.MemberID, domain.AuditMemberInviteAccepted, "Accepted the invitation"); err != nil {
@@ -366,10 +380,15 @@ func (s *MemberService) ApproveMember(ctx context.Context, p Principal, id domai
 	return m, nil
 }
 
-// DeactivateMember deactivates a member of the caller's organization.
-func (s *MemberService) DeactivateMember(ctx context.Context, p Principal, id domain.MemberID) (domain.Member, error) {
+// DeactivateMember deactivates a member of the caller's organization. The
+// optional reason is kept in the audit history.
+func (s *MemberService) DeactivateMember(ctx context.Context, p Principal, id domain.MemberID, reason string) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionDeactivateMember); err != nil {
 		return domain.Member{}, err
+	}
+	reason = strings.TrimSpace(reason)
+	if len(reason) > maxDeactivationReason {
+		return domain.Member{}, domain.ValidationError{Field: "reason", Message: "must be at most 500 characters"}
 	}
 	m, err := s.repo.GetByID(ctx, p.OrgID, id)
 	if err != nil {
@@ -378,7 +397,11 @@ func (s *MemberService) DeactivateMember(ctx context.Context, p Principal, id do
 	if err := m.Deactivate(); err != nil {
 		return domain.Member{}, err
 	}
-	if err := s.saveAndRecord(ctx, p, m, domain.AuditMemberDeactivated, fmt.Sprintf("Deactivated %s", m.Name)); err != nil {
+	summary := fmt.Sprintf("Deactivated %s", m.Name)
+	if reason != "" {
+		summary = fmt.Sprintf("Deactivated %s — %s", m.Name, reason)
+	}
+	if err := s.saveAndRecord(ctx, p, m, domain.AuditMemberDeactivated, summary); err != nil {
 		return domain.Member{}, err
 	}
 	return m, nil
@@ -398,10 +421,11 @@ func (s *MemberService) ChangeRole(ctx context.Context, p Principal, id domain.M
 	if err != nil {
 		return domain.Member{}, err
 	}
+	old := m.Role
 	if err := m.ChangeRole(r); err != nil {
 		return domain.Member{}, err
 	}
-	if err := s.saveAndRecord(ctx, p, m, domain.AuditRoleChanged, fmt.Sprintf("Changed %s's role to %s", m.Name, m.Role)); err != nil {
+	if err := s.saveAndRecord(ctx, p, m, domain.AuditRoleChanged, fmt.Sprintf("Changed %s's role from %s to %s", m.Name, old, m.Role)); err != nil {
 		return domain.Member{}, err
 	}
 	return m, nil
@@ -413,7 +437,8 @@ func (s *MemberService) Permissions(ctx context.Context, p Principal) (domain.Ma
 }
 
 // UpdatePermissions replaces the matrix. Only the Owner may, whatever the matrix
-// says, so nobody can grant themselves the right to edit it.
+// says, so nobody can grant themselves the right to edit it. The audit entry
+// spells out what changed: which roles gained or lost each permission.
 func (s *MemberService) UpdatePermissions(ctx context.Context, p Principal, m domain.Matrix) (domain.Matrix, error) {
 	if p.Role != domain.RoleOwner {
 		return nil, domain.ErrForbidden
@@ -422,10 +447,14 @@ func (s *MemberService) UpdatePermissions(ctx context.Context, p Principal, m do
 		return nil, err
 	}
 	err := s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		old, err := s.perms.Get(ctx, p.OrgID)
+		if err != nil {
+			return err
+		}
 		if err := s.perms.Put(ctx, p.OrgID, m); err != nil {
 			return err
 		}
-		return s.record(ctx, p, domain.AuditPermissionsUpdated, "Updated roles and permissions")
+		return s.record(ctx, p, domain.AuditPermissionsUpdated, permissionsSummary(old, m))
 	})
 	if err != nil {
 		return nil, err

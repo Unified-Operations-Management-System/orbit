@@ -2,6 +2,7 @@
 // Code outside features/analytics/ may only import from here (enforced by ESLint).
 export {
   AnalyticsOverview,
+  CostAnalysis,
   NewPurchaseOrder,
   PurchaseOrderDetail,
   PurchaseOrderList,

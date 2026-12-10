@@ -7,6 +7,7 @@ import { Alert, Button, Dialog, Input, Panel, Select, StatusTag, stickyHeadCell 
 import { browserApi } from "@/lib/api/browser";
 import { useCan } from "@/lib/permissions";
 import { authHeaders, useRole } from "@/lib/role";
+import { BadgeDialog } from "./badge-dialog";
 import { ChangeRoleDialog } from "./change-role-dialog";
 import { DeactivateDialog } from "./deactivate-dialog";
 import { RevokeInviteDialog } from "./revoke-invite-dialog";
@@ -46,6 +47,7 @@ export function MembersView() {
   const [roleTarget, setRoleTarget] = useState<Member | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<Member | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<Member | null>(null);
+  const [badgeTarget, setBadgeTarget] = useState<Member | null>(null);
   const [notice, setNotice] = useState<string>();
 
   const headers = signedInAs ? authHeaders(signedInAs) : undefined;
@@ -82,9 +84,14 @@ export function MembersView() {
     setNotice(`${member.name} is now active.`);
   };
 
-  const deactivate = async (member: Member) => {
+  const deactivate = async (member: Member, reason: string) => {
     setDeactivateTarget(null);
-    const { data, error } = await browserApi.POST("/members/{memberId}/deactivate", { headers, params: { path: { memberId: member.id } } });
+    const trimmed = reason.trim();
+    const { data, error } = await browserApi.POST("/members/{memberId}/deactivate", {
+      headers,
+      params: { path: { memberId: member.id } },
+      body: trimmed ? { reason: trimmed } : undefined,
+    });
     if (error) return setNotice(`Couldn't deactivate ${member.name}: ${problemMessage(error)}`);
     replace(data);
     setNotice(`${member.name} was deactivated.`);
@@ -160,6 +167,9 @@ export function MembersView() {
                     <Button variant="ghost" onClick={() => setRevokeTarget(m)}>Revoke</Button>
                   </>
                 ) : null}
+                {m.status === "Active" && signedInAs === "owner" ? (
+                  <Button variant="ghost" onClick={() => setBadgeTarget(m)}>Badge</Button>
+                ) : null}
                 {m.status === "Active" && m.role !== "Owner" ? (
                   <>
                     {canAssign ? <Button variant="ghost" onClick={() => setRoleTarget(m)}>Change role</Button> : null}
@@ -199,7 +209,7 @@ export function MembersView() {
           member={deactivateTarget}
           open
           onClose={() => setDeactivateTarget(null)}
-          onConfirm={() => void deactivate(deactivateTarget)}
+          onConfirm={(reason) => void deactivate(deactivateTarget, reason)}
         />
       ) : null}
       {revokeTarget ? (
@@ -209,6 +219,15 @@ export function MembersView() {
           open
           onClose={() => setRevokeTarget(null)}
           onConfirm={() => void revokeInvite(revokeTarget)}
+        />
+      ) : null}
+      {badgeTarget && headers ? (
+        <BadgeDialog
+          key={badgeTarget.id}
+          member={badgeTarget}
+          headers={headers}
+          open
+          onClose={() => setBadgeTarget(null)}
         />
       ) : null}
     </Panel>

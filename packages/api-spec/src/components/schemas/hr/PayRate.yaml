@@ -1,0 +1,19 @@
+title: PayRate
+type: object
+description: A member's hourly pay rate (SCRUM-21). Money is in cents.
+required: [memberId, memberName, hourlyRateCents, updatedAt]
+properties:
+  memberId:
+    type: string
+    examples: [m-3]
+  memberName:
+    type: string
+    examples: [Sam Patel]
+  hourlyRateCents:
+    type: integer
+    minimum: 1
+    maximum: 50000
+    examples: [1900]
+  updatedAt:
+    type: string
+    format: date-time
