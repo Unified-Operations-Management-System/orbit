@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -506,7 +507,7 @@ func TestDeactivateMember(t *testing.T) {
 		svc, repo, _, _, _ := fixture(t)
 		hr := principalFor(t, repo, "m-4")
 
-		m, err := svc.DeactivateMember(ctx, hr, "m-3")
+		m, err := svc.DeactivateMember(ctx, hr, "m-3", "")
 		if err != nil {
 			t.Fatalf("DeactivateMember: %v", err)
 		}
@@ -515,11 +516,35 @@ func TestDeactivateMember(t *testing.T) {
 		}
 	})
 
+	// The reason the dialog collects must survive into the audit history.
+	t.Run("records the reason", func(t *testing.T) {
+		svc, repo, audit := serviceWithAudit(t)
+		hr := principalFor(t, repo, "m-4")
+
+		if _, err := svc.DeactivateMember(ctx, hr, "m-3", "Left the company"); err != nil {
+			t.Fatalf("DeactivateMember: %v", err)
+		}
+		if got := audit.Entries[len(audit.Entries)-1].Summary; got != "Deactivated Sam Patel — Left the company" {
+			t.Errorf("summary = %q, want the reason spelled out", got)
+		}
+	})
+
+	t.Run("rejects a reason that is too long", func(t *testing.T) {
+		svc, repo, _, _, _ := fixture(t)
+		hr := principalFor(t, repo, "m-4")
+
+		_, err := svc.DeactivateMember(ctx, hr, "m-3", strings.Repeat("x", 501))
+		var ve domain.ValidationError
+		if !errors.As(err, &ve) || ve.Field != "reason" {
+			t.Fatalf("got %v, want ValidationError{Field: reason}", err)
+		}
+	})
+
 	t.Run("owner protected", func(t *testing.T) {
 		svc, repo, _, _, _ := fixture(t)
 		owner := principalFor(t, repo, "m-1")
 
-		if _, err := svc.DeactivateMember(ctx, owner, "m-1"); !errors.Is(err, domain.ErrOwnerProtected) {
+		if _, err := svc.DeactivateMember(ctx, owner, "m-1", ""); !errors.Is(err, domain.ErrOwnerProtected) {
 			t.Fatalf("got %v, want ErrOwnerProtected", err)
 		}
 	})
@@ -528,7 +553,7 @@ func TestDeactivateMember(t *testing.T) {
 		svc, repo, _, _, _ := fixture(t)
 		supervisor := principalFor(t, repo, "m-2")
 
-		if _, err := svc.DeactivateMember(ctx, supervisor, "m-3"); !errors.Is(err, domain.ErrForbidden) {
+		if _, err := svc.DeactivateMember(ctx, supervisor, "m-3", ""); !errors.Is(err, domain.ErrForbidden) {
 			t.Fatalf("got %v, want ErrForbidden", err)
 		}
 	})
@@ -787,8 +812,8 @@ func TestAcceptInvite(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Again"}); !errors.Is(err, domain.ErrNotFound) {
-			t.Fatalf("got %v, want ErrNotFound", err)
+		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Again"}); !errors.Is(err, domain.ErrInviteUsed) {
+			t.Fatalf("got %v, want ErrInviteUsed", err)
 		}
 	})
 
@@ -824,6 +849,52 @@ func TestAcceptInvite(t *testing.T) {
 
 		if _, err := svc.AcceptInvite(ctx, mailer.sent[0].token, app.AcceptInput{Name: "Dana Fox"}); !errors.Is(err, domain.ErrInviteExpired) {
 			t.Fatalf("got %v, want ErrInviteExpired", err)
+		}
+	})
+
+	// Two people double-clicking the same link must leave exactly one winner.
+	t.Run("concurrent accepts race for the one-time token", func(t *testing.T) {
+		svc, repo, mailer, _, _ := fixture(t)
+		owner := principalFor(t, repo, "m-1")
+
+		invited, err := svc.InviteMember(ctx, owner, app.InviteInput{
+			Name: "Dana Fox", Email: "dana@example.com", Role: "Employee",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		token := mailer.sent[0].token
+
+		const racers = 8
+		results := make(chan error, racers)
+		start := make(chan struct{})
+		for i := 0; i < racers; i++ {
+			go func() {
+				<-start
+				_, err := svc.AcceptInvite(ctx, token, app.AcceptInput{Name: "Dana Fox"})
+				results <- err
+			}()
+		}
+		close(start)
+		wins, losses := 0, 0
+		for i := 0; i < racers; i++ {
+			err := <-results
+			switch {
+			case err == nil:
+				wins++
+			case errors.Is(err, domain.ErrInviteUsed):
+				losses++
+			default:
+				t.Fatalf("unexpected racer error: %v", err)
+			}
+		}
+		if wins != 1 || losses != racers-1 {
+			t.Fatalf("races won = %d, lost = %d, want 1 and %d", wins, losses, racers-1)
+		}
+		// The membership keeps exactly one name change: nobody saved after the winner.
+		stored, err := repo.GetByID(ctx, infra.DemoOrg, invited.ID)
+		if err != nil || stored.Name != "Dana Fox" {
+			t.Fatalf("stored = %+v, %v; want the renamed member", stored.Name, err)
 		}
 	})
 

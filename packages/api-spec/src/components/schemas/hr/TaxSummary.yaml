@@ -1,0 +1,35 @@
+title: TaxSummary
+type: object
+description: |
+  A member's year of pay in the boxes of a T4 slip (SCRUM-19), added up from the pay
+  statements paid that year. Money is in cents.
+required: [memberId, memberName, year, statements, employmentIncomeCents, cppCents, eiCents, incomeTaxCents, eiInsurableCents, cppPensionableCents]
+properties:
+  memberId:
+    type: string
+  memberName:
+    type: string
+  year:
+    type: integer
+    examples: [2026]
+  statements:
+    type: integer
+    description: Pay statements counted.
+  employmentIncomeCents:
+    type: integer
+    description: Box 14, employment income.
+  cppCents:
+    type: integer
+    description: Box 16, employee's CPP contributions.
+  eiCents:
+    type: integer
+    description: Box 18, employee's EI premiums.
+  incomeTaxCents:
+    type: integer
+    description: Box 22, income tax deducted.
+  eiInsurableCents:
+    type: integer
+    description: Box 24, EI insurable earnings.
+  cppPensionableCents:
+    type: integer
+    description: Box 26, CPP pensionable earnings.

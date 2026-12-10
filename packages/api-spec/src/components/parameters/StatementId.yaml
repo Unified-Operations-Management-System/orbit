@@ -1,0 +1,9 @@
+name: statementId
+in: path
+required: true
+description: Pay statement ID.
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+example: ps-1a2b3c4d5e6f

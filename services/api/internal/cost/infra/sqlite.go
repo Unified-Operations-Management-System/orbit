@@ -359,6 +359,32 @@ func (r shipmentRepo) children(ctx context.Context, s *domain.Shipment) error {
 	return nil
 }
 
+func (r shipmentRepo) NextNumber(ctx context.Context, org oam.OrgID) (int, error) {
+	var n int
+	err := db.Q(ctx, r.db).QueryRowContext(ctx, `
+		SELECT coalesce(max(CAST(substr(id, 5) AS INTEGER)), 0) + 1
+		FROM cost_shipments WHERE org_id = ? AND id LIKE 'shp-%'`, string(org)).Scan(&n)
+	return n, err
+}
+
+func (r shipmentRepo) Create(ctx context.Context, s domain.Shipment) error {
+	q := db.Q(ctx, r.db)
+	if _, err := q.ExecContext(ctx, `
+		INSERT INTO cost_shipments (id, org_id, purchase_order_id, carrier, reference, expected_arrival, allocation_method)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		s.ID, string(s.OrgID), s.PurchaseOrderID, s.Carrier, s.Reference, s.ExpectedArrival, string(s.Method)); err != nil {
+		return fmt.Errorf("insert shipment: %w", err)
+	}
+	for i, l := range s.Lines {
+		if _, err := q.ExecContext(ctx, `
+			INSERT INTO cost_shipment_lines (shipment_id, id, position, po_line_id, quantity_shipped)
+			VALUES (?, ?, ?, ?, ?)`, s.ID, l.ID, i+1, l.OrderLineID, l.QuantityShipped); err != nil {
+			return fmt.Errorf("insert shipment line: %w", err)
+		}
+	}
+	return nil
+}
+
 func (r shipmentRepo) Save(ctx context.Context, s domain.Shipment) error {
 	q := db.Q(ctx, r.db)
 	var sDate, sRate any
@@ -385,6 +411,26 @@ func (r shipmentRepo) Save(ctx context.Context, s domain.Shipment) error {
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (shipment_id, id) DO NOTHING`,
 			s.ID, c.ID, i+1, string(c.Type), int64(c.Amount), string(c.Currency), c.InvoiceRef, nullStr(c.LineID)); err != nil {
 			return fmt.Errorf("insert charge: %w", err)
+		}
+	}
+	// One receipt per shipment (UC-CA-13 extension 8b): stored once, never overwritten.
+	if r := s.Receipt; r != nil {
+		res, err := q.ExecContext(ctx, `
+			INSERT INTO cost_goods_receipts (shipment_id, received_at, received_by, discrepancy)
+			VALUES (?, ?, ?, ?) ON CONFLICT (shipment_id) DO NOTHING`,
+			s.ID, r.ReceivedAt.UTC().Format(time.RFC3339), r.ReceivedBy, nullStr(r.Discrepancy))
+		if err != nil {
+			return fmt.Errorf("insert receipt: %w", err)
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			for _, l := range r.Lines {
+				if _, err := q.ExecContext(ctx, `
+					INSERT INTO cost_receipt_lines (shipment_id, shipment_line_id, received, damaged, rejected, reason)
+					VALUES (?, ?, ?, ?, ?, ?)`,
+					s.ID, l.ShipmentLineID, l.Received, l.Damaged, l.Rejected, nullStr(l.Reason)); err != nil {
+					return fmt.Errorf("insert receipt line: %w", err)
+				}
+			}
 		}
 	}
 	return nil

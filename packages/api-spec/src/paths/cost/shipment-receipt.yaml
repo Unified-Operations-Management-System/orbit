@@ -1,0 +1,43 @@
+parameters:
+  - $ref: ../../components/parameters/ShipmentId.yaml
+
+post:
+  operationId: recordGoodsReceipt
+  summary: Record a goods receipt
+  description: |
+    Records what arrived for every line of the shipment (UC-CA-13 Record Goods Receipt), with the
+    time and the signed-in receiver. 422 when a line is missing or repeated, damaged plus rejected
+    exceeds received (RULE-CA-14), damaged or rejected goods have no reason, an overage is not
+    confirmed, or a difference of more than 2% has no note (RULE-CA-16). A difference over 2% is
+    recorded as the receipt's discrepancy for the bookkeeper. 409 if the shipment was already
+    received (extension 8b). The landed cost per usable unit follows from the receipt (UC-CA-15).
+    Requires the goods.receive permission in the roles matrix (owner and supervisor by default);
+    403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/cost/RecordGoodsReceiptRequest.yaml
+  responses:
+    "201":
+      description: The shipment with its new receipt.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/ReceivingShipment.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

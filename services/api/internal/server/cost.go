@@ -26,7 +26,7 @@ func costError(err error) (int, oapi.Problem) {
 		return http.StatusForbidden, problem(http.StatusForbidden, err)
 	case errors.Is(err, domain.ErrNotFound):
 		return http.StatusNotFound, problem(http.StatusNotFound, err)
-	case errors.Is(err, domain.ErrFinal):
+	case errors.Is(err, domain.ErrFinal), errors.Is(err, domain.ErrAlreadyReceived):
 		return http.StatusConflict, problem(http.StatusConflict, err)
 	case errors.As(err, &ve):
 		p := problem(http.StatusUnprocessableEntity, errors.New("validation failed"))
@@ -310,6 +310,56 @@ func (s *Server) CompleteShipmentCosts(ctx context.Context, req oapi.CompleteShi
 	return nil, err
 }
 
+// ---------- goods receipt (UC-CA-13) ----------
+
+func (s *Server) ListReceivingShipments(ctx context.Context, _ oapi.ListReceivingShipmentsRequestObject) (oapi.ListReceivingShipmentsResponseObject, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return oapi.ListReceivingShipments401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	}
+	list, err := s.cost.ReceivingShipments(ctx, p)
+	if err != nil {
+		if status, pr := costError(err); status == http.StatusForbidden {
+			return oapi.ListReceivingShipments403ApplicationProblemPlusJSONResponse{ForbiddenApplicationProblemPlusJSONResponse: oapi.ForbiddenApplicationProblemPlusJSONResponse(pr)}, nil
+		}
+		return nil, err
+	}
+	out := make(oapi.ListReceivingShipments200JSONResponse, 0, len(list))
+	for _, v := range list {
+		out = append(out, toReceivingShipment(v))
+	}
+	return out, nil
+}
+
+func (s *Server) RecordGoodsReceipt(ctx context.Context, req oapi.RecordGoodsReceiptRequestObject) (oapi.RecordGoodsReceiptResponseObject, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return oapi.RecordGoodsReceipt401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	}
+	lines := make([]domain.NewReceiptLine, 0, len(req.Body.Lines))
+	for _, l := range req.Body.Lines {
+		lines = append(lines, domain.NewReceiptLine{
+			ShipmentLineID: l.ShipmentLineId, Received: l.Received, Damaged: deref(l.Damaged), Rejected: deref(l.Rejected),
+			Reason: deref(l.Reason), Note: deref(l.Note), OverageConfirmed: deref(l.OverageConfirmed), ReturnedToSupplier: deref(l.ReturnedToSupplier),
+		})
+	}
+	v, err := s.cost.RecordReceipt(ctx, p, req.ShipmentId, lines)
+	if err == nil {
+		return oapi.RecordGoodsReceipt201JSONResponse(toReceivingShipment(v)), nil
+	}
+	switch status, pr := costError(err); status {
+	case http.StatusForbidden:
+		return oapi.RecordGoodsReceipt403ApplicationProblemPlusJSONResponse{ForbiddenApplicationProblemPlusJSONResponse: oapi.ForbiddenApplicationProblemPlusJSONResponse(pr)}, nil
+	case http.StatusNotFound:
+		return oapi.RecordGoodsReceipt404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: oapi.NotFoundApplicationProblemPlusJSONResponse(pr)}, nil
+	case http.StatusConflict:
+		return oapi.RecordGoodsReceipt409ApplicationProblemPlusJSONResponse{ConflictApplicationProblemPlusJSONResponse: oapi.ConflictApplicationProblemPlusJSONResponse(pr)}, nil
+	case http.StatusUnprocessableEntity:
+		return oapi.RecordGoodsReceipt422ApplicationProblemPlusJSONResponse{ValidationFailedApplicationProblemPlusJSONResponse: oapi.ValidationFailedApplicationProblemPlusJSONResponse(pr)}, nil
+	}
+	return nil, err
+}
+
 // ---------- mapping ----------
 
 func date(s string) openapi_types.Date {
@@ -359,13 +409,7 @@ func toShipment(v costapp.ShipmentView) oapi.Shipment {
 	for _, t := range sh.RecoverableTaxes {
 		out.RecoverableTax = append(out.RecoverableTax, oapi.RecoverableTax{Id: t.ID, Label: t.Label, Amount: t.Amount.String()})
 	}
-	if r := sh.Receipt; r != nil {
-		rec := oapi.GoodsReceipt{ReceivedAt: r.ReceivedAt, ReceivedBy: r.ReceivedBy, Discrepancy: optional(r.Discrepancy), Lines: []oapi.ReceiptLine{}}
-		for _, l := range r.Lines {
-			rec.Lines = append(rec.Lines, oapi.ReceiptLine{ShipmentLineId: l.ShipmentLineID, Received: l.Received, Damaged: l.Damaged, Rejected: l.Rejected, Reason: optional(l.Reason)})
-		}
-		out.Receipt = &rec
-	}
+	out.Receipt = toReceipt(sh.Receipt)
 	for _, m := range v.Missing {
 		out.MissingForFinal = append(out.MissingForFinal, oapi.ShipmentMissingForFinal(m))
 	}
@@ -383,6 +427,28 @@ func toLineCosts(lines []domain.LineCost) []oapi.LandedCostLine {
 			LineId: l.LineID, PurchaseValueCad: l.PurchaseValue.String(), Charges: charges, Total: l.Total.String(),
 			PerOrderedUnit: l.PerOrderedUnit, PerUsableUnit: optional(l.PerUsableUnit),
 		})
+	}
+	return out
+}
+
+func toReceipt(r *domain.Receipt) *oapi.GoodsReceipt {
+	if r == nil {
+		return nil
+	}
+	rec := oapi.GoodsReceipt{ReceivedAt: r.ReceivedAt, ReceivedBy: r.ReceivedBy, Discrepancy: optional(r.Discrepancy), Lines: []oapi.ReceiptLine{}}
+	for _, l := range r.Lines {
+		rec.Lines = append(rec.Lines, oapi.ReceiptLine{ShipmentLineId: l.ShipmentLineID, Received: l.Received, Damaged: l.Damaged, Rejected: l.Rejected, Reason: optional(l.Reason)})
+	}
+	return &rec
+}
+
+func toReceivingShipment(v costapp.ReceivingView) oapi.ReceivingShipment {
+	out := oapi.ReceivingShipment{
+		Id: v.ID, Reference: v.Reference, Carrier: v.Carrier, PurchaseOrderId: v.PurchaseOrderID, PurchaseOrderNumber: v.PurchaseOrderNumber,
+		SupplierName: v.SupplierName, ExpectedArrival: date(v.ExpectedArrival), Lines: []oapi.ReceivingLine{}, Receipt: toReceipt(v.Receipt),
+	}
+	for _, l := range v.Lines {
+		out.Lines = append(out.Lines, oapi.ReceivingLine{Id: l.ID, ItemName: l.ItemName, Unit: l.Unit, QuantityShipped: l.QuantityShipped})
 	}
 	return out
 }

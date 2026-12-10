@@ -12,7 +12,7 @@ applies every area's migrations and, for a brand-new file, loads the seed data.
 | | develop (default) | main |
 |---|---|---|
 | Start | `pnpm dev` or `pnpm --filter api dev` | `pnpm start:prod` |
-| `ORBIT_ENV` | `dev` | `prod` |
+| `ORBIT_ENV` | `dev` (explicit; unset fails closed) | `prod` |
 | File | `services/api/data/orbit-dev.db` | `services/api/data/orbit.db` |
 | Seed | each area's `seed/dev/` (demo data) | each area's `seed/prod/` (the data we show the professor) |
 

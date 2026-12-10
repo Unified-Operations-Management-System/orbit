@@ -1,0 +1,33 @@
+get:
+  operationId: getCostAnalysis
+  summary: Analyze landed cost
+  description: |
+    UC-CA-61 Analyze Landed Cost. Totals the landed cost of every shipment (each under its own
+    allocation method) by charge type and by item and supplier, with the average landed cost
+    per unit (RULE-CA-19) and the uplift over the purchase price (RULE-CA-20). Items come
+    highest uplift first. Calculated on request (UC-CA-15). Requires the costs.view
+    permission in the roles matrix (owner by default); 403 otherwise.
+  tags: [cost]
+  security:
+    - bearerAuth: []
+  parameters:
+    - name: finalOnly
+      in: query
+      required: false
+      description: Only shipments whose landed cost is final (RULE-CA-21). Defaults to all shipments.
+      schema:
+        type: boolean
+        default: false
+  responses:
+    "200":
+      description: The analysis.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/cost/CostAnalysis.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

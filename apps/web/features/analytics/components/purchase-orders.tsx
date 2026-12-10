@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buttonClass, DataTable } from "@/components/ui";
+import { useState } from "react";
+import { Button, buttonClass, DataTable } from "@/components/ui";
 import { centsToAmount, formatDate, formatMoney, formatQuantity, toCents } from "../format";
 import type { PurchaseOrder } from "../api";
 import { useCost } from "../cost-data";
+import { RecordShipmentForm, remainingToShip } from "./record-shipment";
 import {
   AnalyticsPage,
   CostingStatusMark,
@@ -72,12 +74,16 @@ export function PurchaseOrderList() {
 // Purchase order detail (UC-CA-11 step 10, and the entry point to UC-CA-12 step 1).
 export function PurchaseOrderDetail({ id }: { id: string }) {
   const cost = useCost();
+  const [recording, setRecording] = useState(false);
   const po = cost.getPurchaseOrder(id);
   if (!po) notFound();
 
   const supplier = cost.suppliers.find((s) => s.id === po.supplierId);
   const items = cost.items;
   const shipments = cost.getShipmentsForPurchaseOrder(po.id);
+  const left = remainingToShip(po, shipments);
+  const unitsLeft = Object.values(left).reduce((a, b) => a + Math.max(b, 0), 0);
+  const canShip = po.status === "open" && unitsLeft > 0;
 
   return (
     <AnalyticsPage
@@ -133,11 +139,13 @@ export function PurchaseOrderDetail({ id }: { id: string }) {
       </Section>
 
       <Section title="Shipments">
-        {shipments.length === 0 ? (
+        {shipments.length === 0 && !recording ? (
           <p className="text-muted">
-            No shipment yet. When the supplier ships, the bookkeeper records it here with its charges (UC-CA-12).
+            {po.status === "draft"
+              ? "A draft can't be shipped. Open the order once it's sent to the supplier."
+              : "No shipment yet. When the supplier ships, record it here, then add its charges (UC-CA-12)."}
           </p>
-        ) : (
+        ) : shipments.length === 0 ? null : (
           <ul className="flex flex-col border-t-2 border-ink">
             {shipments.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-3 border-b border-line py-3">
@@ -154,6 +162,19 @@ export function PurchaseOrderDetail({ id }: { id: string }) {
             ))}
           </ul>
         )}
+        {recording ? (
+          <div className="mt-4 border-t-2 border-ink pt-4">
+            <h3 className="mb-3 text-lg font-bold">Record a shipment</h3>
+            <RecordShipmentForm po={po} shipments={shipments} onCancel={() => setRecording(false)} />
+          </div>
+        ) : canShip ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button onClick={() => setRecording(true)}>Record shipment</Button>
+            {shipments.length > 0 && <span className="text-sm text-muted">{formatQuantity(unitsLeft)} unit(s) still to ship on this order.</span>}
+          </div>
+        ) : po.status === "open" && shipments.length > 0 ? (
+          <p className="mt-3 text-sm text-muted">Everything on this order has been shipped.</p>
+        ) : null}
       </Section>
     </AnalyticsPage>
   );

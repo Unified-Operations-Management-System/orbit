@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,6 +19,18 @@ type plainHasher struct{}
 
 func (plainHasher) Hash(password string) (string, error) { return "h:" + password, nil }
 func (plainHasher) Verify(hash, password string) bool    { return hash == "h:"+password }
+
+// spyHasher behaves like plainHasher but records every Verify call, so a test
+// can prove the dummy hash was verified even when the member is unknown.
+type spyHasher struct {
+	plainHasher
+	verified []string
+}
+
+func (h *spyHasher) Verify(hash, password string) bool {
+	h.verified = append(h.verified, hash)
+	return h.plainHasher.Verify(hash, password)
+}
 
 type fixedTokens struct{ n int }
 
@@ -39,13 +52,17 @@ type authFixture struct {
 }
 
 func newAuthFixture(t *testing.T) *authFixture {
+	return newAuthFixtureOpts(t, plainHasher{}, nil)
+}
+
+func newAuthFixtureOpts(t *testing.T, hasher app.PasswordHasher, limiter *app.SignInLimiter) *authFixture {
 	t.Helper()
 	ctx := context.Background()
 	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	members := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
 	credentials := infra.NewMemoryCredentialStore()
 	for _, m := range infra.DemoMembers(now) {
-		hash, err := plainHasher{}.Hash(infra.DemoPassword)
+		hash, err := hasher.Hash(infra.DemoPassword)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,8 +79,9 @@ func newAuthFixture(t *testing.T) *authFixture {
 	svc := app.NewAuthService(app.AuthDeps{
 		Members: members, Credentials: credentials, Sessions: sessions, Policies: policies,
 		Badges: badges, Devices: devices,
-		Audit: audit, Tx: app.NoTx{}, Hasher: plainHasher{}, Tokens: &fixedTokens{},
+		Audit: audit, Tx: app.NoTx{}, Hasher: hasher, Tokens: &fixedTokens{},
 		Clock: clock, NewID: func() domain.MemberID { return "m-audit" }, Org: infra.DemoOrg,
+		Limiter: limiter,
 	})
 	return &authFixture{
 		svc: svc, clock: clock, members: members, credentials: credentials,
@@ -294,6 +312,48 @@ func TestBadgeAndKioskUseCases(t *testing.T) {
 		}
 	})
 
+	t.Run("concurrent wrong PINs lock once", func(t *testing.T) {
+		f := newAuthFixture(t)
+		code, kiosk := issue(t, f, "m-3")
+
+		const parallel = 16
+		var wg sync.WaitGroup
+		for i := 0; i < parallel; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "9999", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+					t.Errorf("racing wrong PIN: got %v, want ErrSignInFailed", err)
+				}
+			}()
+		}
+		wg.Wait()
+
+		badge, err := f.badges.GetByMember(ctx, infra.DemoOrg, "m-3")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !badge.Locked(f.clock.now) {
+			t.Fatal("parallel wrong PINs did not lock the badge")
+		}
+		if badge.FailedAttempts > domain.MaxPinFailures {
+			t.Errorf("FailedAttempts = %d, want at most %d", badge.FailedAttempts, domain.MaxPinFailures)
+		}
+		if _, _, _, err := f.svc.SignIn(ctx, badgeIn("badge_qr", code, "1234", kiosk)); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("correct PIN while locked: got %v, want ErrSignInFailed", err)
+		}
+
+		locked := 0
+		for _, entry := range f.audit.Entries {
+			if entry.Action == domain.AuditBadgeLocked {
+				locked++
+			}
+		}
+		if locked != 1 {
+			t.Fatalf("lockout audited %d times, want once", locked)
+		}
+	})
+
 	t.Run("NFC normalisation", func(t *testing.T) {
 		f := newAuthFixture(t)
 		_, kiosk := issue(t, f, "m-3")
@@ -412,6 +472,69 @@ func TestBadgeAndKioskUseCases(t *testing.T) {
 			t.Fatalf("revoking a badge that was never issued: got %v", err)
 		}
 	})
+
+	t.Run("only the owner manages the owner's badge", func(t *testing.T) {
+		f := newAuthFixture(t)
+		owner := principalFor(t, f.members, "m-1")
+		hr := principalFor(t, f.members, "m-4")
+
+		// An HR admin must not mint (or rotate) the owner's badge, whatever PIN
+		// they would choose: that would let them sign in as the owner.
+		if _, err := f.svc.IssueBadge(ctx, hr, "m-1", "1234"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("HR admin issues the owner's badge: got %v", err)
+		}
+		if _, err := f.svc.IssueBadge(ctx, owner, "m-1", "1234"); err != nil {
+			t.Fatalf("owner issues their own badge: %v", err)
+		}
+		if _, err := f.svc.SetBadgeNFC(ctx, hr, "m-1", "04:A1:B2:C3:D4"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("HR admin sets the owner's NFC tag: got %v", err)
+		}
+		// Owners can still manage their own tag.
+		if _, err := f.svc.SetBadgeNFC(ctx, owner, "m-1", "04:A1:B2:C3:D4"); err != nil {
+			t.Fatalf("owner sets their own NFC tag: %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, hr, "m-1"); !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("HR admin revokes the owner's badge: got %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, owner, "m-1"); err != nil {
+			t.Fatalf("owner revokes their own badge: %v", err)
+		}
+
+		// Non-owner badges stay within an HR admin's remit.
+		if _, err := f.svc.IssueBadge(ctx, hr, "m-3", "1234"); err != nil {
+			t.Fatalf("HR admin issues an employee badge: %v", err)
+		}
+		if _, err := f.svc.SetBadgeNFC(ctx, hr, "m-3", "04:11:22:33:44"); err != nil {
+			t.Fatalf("HR admin sets an employee NFC tag: %v", err)
+		}
+		if _, err := f.svc.RevokeBadge(ctx, hr, "m-3"); err != nil {
+			t.Fatalf("HR admin revokes an employee badge: %v", err)
+		}
+	})
+}
+
+func TestKioskDeviceByToken(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+	owner := principalFor(t, f.members, "m-1")
+
+	issued, err := f.svc.RegisterKioskDevice(ctx, owner, "Line 1 tablet")
+	if err != nil {
+		t.Fatalf("RegisterKioskDevice: %v", err)
+	}
+	device, err := f.svc.KioskDeviceByToken(ctx, issued.Token)
+	if err != nil || device.ID != issued.Device.ID || device.Name != "Line 1 tablet" {
+		t.Fatalf("KioskDeviceByToken = %+v, %v", device, err)
+	}
+	if _, err := f.svc.KioskDeviceByToken(ctx, "not-a-token"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("unknown token: got %v", err)
+	}
+	if _, err := f.svc.RevokeKioskDevice(ctx, owner, issued.Device.ID); err != nil {
+		t.Fatalf("RevokeKioskDevice: %v", err)
+	}
+	if _, err := f.svc.KioskDeviceByToken(ctx, issued.Token); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("revoked token: got %v", err)
+	}
 }
 
 func TestBadgeAndKioskAreAudited(t *testing.T) {
@@ -502,5 +625,100 @@ func TestSetPassword(t *testing.T) {
 	}
 	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword)); err == nil {
 		t.Fatal("old password still signs in")
+	}
+}
+
+// An unknown email must pay the same bcrypt cost as a known one with a wrong
+// password, so the response time cannot reveal whether the email exists. The
+// spy hasher proves Verify ran against the dummy hash.
+func TestSignInUnknownEmailVerifiesDummyHash(t *testing.T) {
+	ctx := context.Background()
+	hasher := &spyHasher{}
+	f := newAuthFixtureOpts(t, hasher, nil)
+
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("nobody@example.com", infra.DemoPassword)); !errors.Is(err, app.ErrSignInFailed) {
+		t.Fatalf("got %v, want ErrSignInFailed", err)
+	}
+	// The unknown email has no stored hash to verify, so the only Verify call is
+	// the dummy hash that keeps the timing indistinguishable.
+	if len(hasher.verified) != 1 {
+		t.Fatalf("Verify called %d times, want 1 (the dummy hash)", len(hasher.verified))
+	}
+}
+
+// A member with no stored credential must also verify the dummy hash, so a
+// missing hash is indistinguishable from a wrong one.
+func TestSignInMissingCredentialVerifiesDummyHash(t *testing.T) {
+	ctx := context.Background()
+	hasher := &spyHasher{}
+	f := newAuthFixtureOpts(t, hasher, nil)
+	if err := f.members.Save(ctx, domain.Member{
+		ID: "m-nopass", OrgID: infra.DemoOrg, Name: "No Password",
+		Email: "nopass@example.com", Role: domain.RoleOwner, Status: domain.StatusActive,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("nopass@example.com", "whatever")); !errors.Is(err, app.ErrSignInFailed) {
+		t.Fatalf("got %v, want ErrSignInFailed", err)
+	}
+	if len(hasher.verified) != 1 {
+		t.Fatalf("Verify called %d times, want 1 (the dummy hash)", len(hasher.verified))
+	}
+}
+
+// Ten failed attempts from one IP+email exhaust the budget; the eleventh is
+// refused with a RateLimitedError before any lookup, while a different email is
+// unaffected.
+func TestSignInRateLimitsPerIPAndEmail(t *testing.T) {
+	ctx := context.Background()
+	clock := &fakeClock{now: time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)}
+	limiter := app.NewSignInLimiter(clock, 10, 5*time.Minute)
+	f := newAuthFixtureOpts(t, plainHasher{}, limiter)
+
+	for i := 0; i < 10; i++ {
+		if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", "wrong")); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("attempt %d: got %v, want ErrSignInFailed", i+1, err)
+		}
+	}
+
+	_, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword))
+	var rl app.RateLimitedError
+	if !errors.As(err, &rl) {
+		t.Fatalf("11th attempt: got %v, want RateLimitedError", err)
+	}
+	if rl.RetryAfter <= 0 || rl.RetryAfter > 5*time.Minute {
+		t.Fatalf("RetryAfter = %v, want within (0, 5m]", rl.RetryAfter)
+	}
+
+	if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn("sam@example.com", infra.DemoPassword)); err != nil {
+		t.Fatalf("a different email should not be limited: %v", err)
+	}
+}
+
+// The failure audit write is capped per window: past the cap the refusal still
+// happens but no further auth.sign_in_failed rows are written.
+func TestSignInFailureAuditIsCapped(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+
+	// 200 distinct emails → 200 distinct IP+email keys, so the per-key limiter
+	// never trips; only the global audit budget caps the writes.
+	for i := 0; i < 200; i++ {
+		email := fmt.Sprintf("nobody-%d@example.com", i)
+		if _, _, _, err := f.svc.SignIn(ctx, passwordSignIn(email, "wrong")); !errors.Is(err, app.ErrSignInFailed) {
+			t.Fatalf("attempt %d: got %v, want ErrSignInFailed", i, err)
+		}
+	}
+
+	failed := 0
+	for _, e := range f.audit.Entries {
+		if e.Action == domain.AuditSignInFailed {
+			failed++
+		}
+	}
+	// failureAuditMax in rate_limit.go is 100.
+	if failed != 100 {
+		t.Fatalf("wrote %d failure audit rows, want the cap 100", failed)
 	}
 }

@@ -24,6 +24,7 @@ type Deps struct {
 	TimeOff      domain.TimeOffRepository
 	Availability domain.AvailabilityRepository
 	Swaps        domain.SwapRepository
+	Payroll      domain.PayrollRepository
 	Entries      domain.TimeEntryRepository
 	Corrections  domain.CorrectionRepository
 	Periods      domain.PayPeriodRepository

@@ -1,0 +1,26 @@
+get:
+  operationId: getKioskDevice
+  summary: Check a tablet's device token
+  description: |
+    Resolves the X-Orbit-Kiosk token to the tablet it was issued to. A tablet
+    calls this before storing a freshly pasted token, so a typo or a revoked
+    token is rejected at setup rather than at the first badge scan.
+  tags: [kiosk]
+  parameters:
+    - name: X-Orbit-Kiosk
+      in: header
+      required: false
+      description: Device token of the shared tablet. An absent or unknown token is rejected as 401.
+      schema:
+        type: string
+  responses:
+    "200":
+      description: The tablet this token belongs to.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/kiosk/KioskDevice.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

@@ -1,0 +1,38 @@
+title: PayrollRun
+type: object
+description: One run of simulated payroll for a closed pay period (SCRUM-21), with its pay statements.
+required: [id, periodId, periodStartsAt, periodEndsAt, payDate, runById, runByName, runAt, statements, grossCents, deductionsCents, netCents]
+properties:
+  id:
+    type: string
+    examples: [pr-1a2b3c4d5e6f]
+  periodId:
+    type: string
+    examples: [pp-prev]
+  periodStartsAt:
+    type: string
+    format: date-time
+  periodEndsAt:
+    type: string
+    format: date-time
+  payDate:
+    type: string
+    format: date
+  runById:
+    type: string
+  runByName:
+    type: string
+    examples: [Riley Chen]
+  runAt:
+    type: string
+    format: date-time
+  statements:
+    type: array
+    items:
+      $ref: PayStatement.yaml
+  grossCents:
+    type: integer
+  deductionsCents:
+    type: integer
+  netCents:
+    type: integer

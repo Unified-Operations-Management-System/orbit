@@ -93,12 +93,14 @@ func TestRunInTxRollsBack(t *testing.T) {
 }
 
 func TestParseEnv(t *testing.T) {
-	for in, want := range map[string]db.Env{"": db.Dev, "dev": db.Dev, "prod": db.Prod} {
+	for in, want := range map[string]db.Env{"dev": db.Dev, "prod": db.Prod} {
 		if got, err := db.ParseEnv(in); err != nil || got != want {
 			t.Errorf("ParseEnv(%q) = %v, %v", in, got, err)
 		}
 	}
-	if _, err := db.ParseEnv("production"); err == nil {
-		t.Error("want an error for an unknown env")
+	for _, in := range []string{"", "production"} {
+		if _, err := db.ParseEnv(in); err == nil {
+			t.Errorf("ParseEnv(%q) should fail closed", in)
+		}
 	}
 }

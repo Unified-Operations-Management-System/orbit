@@ -54,11 +54,15 @@ export const permissionLabels: Record<PermissionAction, string> = {
   "schedules.publish": "Build and publish schedules",
   "timecards.approve": "Approve time cards",
   "costs.view": "View costs and margins",
+  "goods.receive": "Receive goods at the dock",
   "shift.clock": "Clock in and view own shift",
 };
 
 export const auditActionLabels: Record<AuditAction, string> = {
   "member.invited": "Member invited",
+  "member.invite.resent": "Invitation resent",
+  "member.invite.revoked": "Invitation revoked",
+  "member.invite.accepted": "Invitation accepted",
   "member.approved": "Member approved",
   "member.deactivated": "Member deactivated",
   "role.changed": "Role changed",
@@ -68,6 +72,7 @@ export const auditActionLabels: Record<AuditAction, string> = {
   "auth.policy_updated": "Sign-in policy updated",
   "badge.issued": "Badge issued",
   "badge.revoked": "Badge revoked",
+  "badge.locked": "Badge locked after wrong PINs",
   "badge.nfc_updated": "Badge NFC tag updated",
   "kiosk.device_registered": "Kiosk device registered",
   "kiosk.device_revoked": "Kiosk device revoked",

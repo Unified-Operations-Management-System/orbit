@@ -5,6 +5,7 @@ import (
 	"maps"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/domain"
 )
@@ -47,6 +48,21 @@ func (r *MemoryInviteRepository) ListByMember(_ context.Context, org domain.OrgI
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].CreatedAt.After(out[b].CreatedAt) })
 	return out, nil
+}
+
+// MarkUsed atomically marks the invite used at at, but only while it is still
+// unused and unrevoked; it reports whether the claim succeeded, so two racing
+// acceptances cannot both take the same token.
+func (r *MemoryInviteRepository) MarkUsed(_ context.Context, id string, at time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	i, ok := r.invites[id]
+	if !ok || i.UsedAt != nil || i.RevokedAt != nil {
+		return false, nil
+	}
+	i.UsedAt = &at
+	r.invites[id] = i
+	return true, nil
 }
 
 // GetByTokenHash returns the invite with hash h, or ErrNotFound.

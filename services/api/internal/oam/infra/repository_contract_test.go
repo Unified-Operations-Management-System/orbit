@@ -169,6 +169,39 @@ func inviteRepositoryContract(t *testing.T, newRepo func(t *testing.T) domain.In
 		}
 	})
 
+	// MarkUsed is the atomic claim behind AcceptInvite: exactly one racing
+	// acceptance wins, and a used or revoked invite is never claimable again.
+	t.Run("claims the token exactly once", func(t *testing.T) {
+		repo := newRepo(t)
+		now := time.Now().UTC().Truncate(time.Second)
+		invite := domain.NewInvite("i-1", infra.DemoOrg, "m-5", "once-token", now)
+		if err := repo.Save(ctx, invite); err != nil {
+			t.Fatal(err)
+		}
+		won, err := repo.MarkUsed(ctx, "i-1", now)
+		if err != nil || !won {
+			t.Fatalf("first claim: won = %v, %v; want true", won, err)
+		}
+		if won, err := repo.MarkUsed(ctx, "i-1", now.Add(time.Minute)); err != nil || won {
+			t.Fatalf("second claim: won = %v, %v; want false", won, err)
+		}
+		got, err := repo.GetByTokenHash(ctx, domain.HashInviteToken("once-token"))
+		if err != nil || got.UsedAt == nil {
+			t.Fatalf("claimed invite: %+v, %v; want used", got, err)
+		}
+
+		revoked := domain.NewInvite("i-2", infra.DemoOrg, "m-5", "revoked-token", now)
+		if err := revoked.Revoke(now); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.Save(ctx, revoked); err != nil {
+			t.Fatal(err)
+		}
+		if won, err := repo.MarkUsed(ctx, "i-2", now); err != nil || won {
+			t.Fatalf("revoked claim: won = %v, %v; want false", won, err)
+		}
+	})
+
 	t.Run("answers the organization's display name", func(t *testing.T) {
 		repo := newRepo(t)
 		name, err := repo.OrgName(ctx, infra.DemoOrg)
