@@ -16,7 +16,7 @@ type StatusFilter = TimeOffStatus | "All";
 // who may do what; approved days then show on the schedule and block new shifts.
 export function TimeOffView() {
   const { role } = useRole();
-  const canReview = role === "owner" || role === "supervisor";
+  const canReview = role === "owner" || role === "supervisor" || role === "hr-admin";
   const [status, setStatus] = useState<StatusFilter>(canReview ? "Pending" : "All");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<TimeOff[]>([]);

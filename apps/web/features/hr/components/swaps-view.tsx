@@ -19,7 +19,7 @@ const when = (sh: Shift) => `${formatDay(sh.startsAt)}, ${formatTime(sh.startsAt
 // the shift to the teammate, who sees it as picked up.
 export function SwapsView() {
   const { role } = useRole();
-  const canReview = role === "owner" || role === "supervisor";
+  const canReview = role === "owner" || role === "supervisor" || role === "hr-admin";
   const [status, setStatus] = useState<StatusFilter>(canReview ? "Pending" : "All");
   const [swaps, setSwaps] = useState<ShiftSwap[]>([]);
   const [shifts, setShifts] = useState<Shift[]>([]);

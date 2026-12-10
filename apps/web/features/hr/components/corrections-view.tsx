@@ -16,7 +16,7 @@ type StatusFilter = CorrectionStatus | "All";
 // and enforces who may approve; this screen only shows the answers.
 export function CorrectionsView({ initialQuery = "" }: { initialQuery?: string }) {
   const { role } = useRole();
-  const canReview = role === "owner" || role === "supervisor";
+  const canReview = role === "owner" || role === "supervisor" || role === "hr-admin";
   // Reviewers start with their queue; employees with everything they've asked for.
   const [status, setStatus] = useState<StatusFilter>(canReview ? "Pending" : "All");
   const [query, setQuery] = useState(initialQuery);

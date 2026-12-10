@@ -20,7 +20,7 @@ const reviewerTabs = [
   { id: "swaps", label: "Shift swaps" },
   { id: "employees", label: "Employees" },
 ];
-// The owner runs payroll; a supervisor is paid like anyone else, so sees their own pay.
+// The owner and the HR Admin run payroll; a supervisor is paid like anyone else, so sees their own pay.
 const ownerTabs = [...reviewerTabs, { id: "payroll", label: "Payroll" }];
 const supervisorTabs = [...reviewerTabs, { id: "pay", label: "My pay" }];
 const employeeTabs = [
@@ -33,11 +33,12 @@ const employeeTabs = [
 ];
 
 // HR Management on the web, matching the mobile app: employees see their own time here,
-// supervisors and the owner build the schedule and review their team's time.
+// supervisors build the schedule and review their team's time, and the owner and the
+// HR Admin do the same for the whole company and run payroll.
 export function HrView() {
   const { role } = useRole();
-  const canReview = role === "owner" || role === "supervisor";
-  const tabs = role === "owner" ? ownerTabs : role === "supervisor" ? supervisorTabs : employeeTabs;
+  const canReview = role === "owner" || role === "supervisor" || role === "hr-admin";
+  const tabs = role === "owner" || role === "hr-admin" ? ownerTabs : role === "supervisor" ? supervisorTabs : employeeTabs;
   const [tab, setTab] = useState(tabs[0].id);
   // Set when "n to review" on an employee opens the corrections tab for them.
   const [forEmployee, setForEmployee] = useState("");
@@ -59,7 +60,7 @@ export function HrView() {
         </>
       }
     >
-      {role === "owner" && tab === "payroll" ? (
+      {(role === "owner" || role === "hr-admin") && tab === "payroll" ? (
         <PayrollView />
       ) : tab === "pay" ? (
         <MyPayView />
