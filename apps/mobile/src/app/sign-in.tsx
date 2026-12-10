@@ -1,12 +1,18 @@
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Shape, T } from "@/components/ui";
-import { roleLabels, useRole, type Role } from "@/lib/role";
+import { Button, Input, Shape, T } from "@/components/ui";
+import { api } from "@/lib/api";
+import { roleFor, roleLabels, useRole, type Role } from "@/lib/role";
 import { colors, space, type AreaShape } from "@/theme";
 
-const choices: { role: Role; blurb: string; shape: AreaShape; color: string }[] = [
+// The same message whichever part was wrong, so the screen never says whether the
+// email belongs to a member (matches the web sign-in).
+const SIGN_IN_FAILED = "Email or password is incorrect";
+
+const demoChoices: { role: Role; blurb: string; shape: AreaShape; color: string }[] = [
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
   { role: "supervisor", blurb: "Team, schedules, production and stock", shape: "square", color: colors.blue },
   { role: "employee", blurb: "My shift, clock in and my tasks", shape: "triangle", color: colors.yellow },
@@ -14,45 +20,115 @@ const choices: { role: Role; blurb: string; shape: AreaShape; color: string }[] 
 ];
 
 export default function SignIn() {
-  const { signIn } = useRole();
+  const { signIn, signInWithToken } = useRole();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const passwordSignIn = async () => {
+    if (busy) return;
+    if (!email.trim() || !password) {
+      setError("Enter your work email and password");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const { data, response } = await api.POST("/auth/sign-in", {
+        body: { method: "password", email: email.trim(), password },
+      });
+      if (!data) {
+        setError(response.status === 401 || response.status === 422 ? SIGN_IN_FAILED : "Could not sign in. Try again.");
+        return;
+      }
+      setPassword("");
+      signInWithToken(data.token, roleFor(data.member.role));
+      router.replace("/");
+    } catch {
+      setError("Could not reach Orbit. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.flex}>
-      <ScrollView contentContainerStyle={styles.body}>
-        <View style={styles.brand}>
-          <View style={styles.mark}><View style={styles.moon} /></View>
-          <T variant="h2">orbit</T>
-        </View>
-        <T variant="display">Sign in</T>
-        <T style={{ color: colors.muted }}>Prototype: pick a role to see what that user sees.</T>
-        <View style={styles.list}>
-          {choices.map((c) => (
-            <Pressable
-              key={c.role}
-              role="button"
-              onPress={() => {
-                signIn(c.role);
-                router.replace("/");
-              }}
-              style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
-            >
-              <Shape shape={c.shape} color={c.color} size={24} />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <View style={styles.brand}>
+            <View style={styles.mark}><View style={styles.moon} /></View>
+            <T variant="h2">orbit</T>
+          </View>
+          <T variant="display">Sign in</T>
+          <T style={{ color: colors.muted }}>With the work email and password your company gave you.</T>
+
+          <View style={styles.form}>
+            <Input
+              label="Work email"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              returnKeyType="next"
+            />
+            <Input
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="current-password"
+              textContentType="password"
+              returnKeyType="go"
+              onSubmitEditing={() => void passwordSignIn()}
+              error={error ?? undefined}
+            />
+            <Button title={busy ? "Signing in…" : "Sign in"} disabled={busy} onPress={() => void passwordSignIn()} />
+          </View>
+
+          <View style={styles.list}>
+            <Pressable role="button" onPress={() => router.push("/kiosk")} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
+              <Shape shape="bar" color={colors.ink} size={24} />
               <View style={styles.flex}>
-                <T variant="h2">{roleLabels[c.role]}</T>
-                <T style={{ color: colors.muted }}>{c.blurb}</T>
+                <T variant="h2">Kiosk mode</T>
+                <T style={{ color: colors.muted }}>Shared tablet at the line: badge sign-in</T>
               </View>
               <T variant="h2">→</T>
             </Pressable>
-          ))}
-          <Pressable role="button" onPress={() => router.push("/kiosk")} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}>
-            <Shape shape="bar" color={colors.ink} size={24} />
-            <View style={styles.flex}>
-              <T variant="h2">Kiosk mode</T>
-              <T style={{ color: colors.muted }}>Shared tablet at the line: badge sign-in</T>
+          </View>
+
+          {__DEV__ ? (
+            <View style={styles.demo}>
+              <T variant="label">Demo roles</T>
+              <T style={{ color: colors.muted }}>Development only: skip the password and look around as a seeded member.</T>
+              <View style={styles.list}>
+                {demoChoices.map((c) => (
+                  <Pressable
+                    key={c.role}
+                    role="button"
+                    onPress={() => {
+                      signIn(c.role);
+                      router.replace("/");
+                    }}
+                    style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
+                  >
+                    <Shape shape={c.shape} color={c.color} size={24} />
+                    <View style={styles.flex}>
+                      <T variant="h2">{roleLabels[c.role]}</T>
+                      <T style={{ color: colors.muted }}>{c.blurb}</T>
+                    </View>
+                    <T variant="h2">→</T>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-            <T variant="h2">→</T>
-          </Pressable>
-        </View>
-      </ScrollView>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -63,6 +139,8 @@ const styles = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: space[3], marginBottom: space[6] },
   mark: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: colors.ink },
   moon: { position: "absolute", top: -4, right: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.red },
+  form: { gap: space[4], marginTop: space[2] },
+  demo: { gap: space[1], marginTop: space[6] },
   list: { borderTopWidth: 2, borderTopColor: colors.ink, marginTop: space[4] },
   row: { flexDirection: "row", alignItems: "center", gap: space[4], minHeight: 72, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: space[3] },
 });
