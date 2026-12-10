@@ -12,8 +12,9 @@ import { roleFor, roleLabels, useRole, type Role } from "@/lib/role";
 // which factor failed or whether the email belongs to a member.
 const SIGN_IN_FAILED = "Email or password is incorrect";
 
-// Whether the demo list is shown, remembered in this browser so it stays hidden after
-// signing out or reloading. Development only; it never affects what the API allows.
+// The demo list starts hidden, so the real sign-in is what shows after every reload.
+// Testers tap "Show demo roles", remembered in this browser until they hide it again.
+// Development only; it never affects what the API allows.
 const DEMO_KEY = "orbit.demo-roles";
 const demoListeners = new Set<() => void>();
 const subscribeDemo = (cb: () => void) => {
@@ -22,17 +23,17 @@ const subscribeDemo = (cb: () => void) => {
 };
 const readShowDemo = () => {
   try {
-    return localStorage.getItem(DEMO_KEY) !== "hidden";
+    return localStorage.getItem(DEMO_KEY) === "shown";
   } catch {
-    return true;
+    return false;
   }
 };
 const setShowDemo = (show: boolean) => {
   try {
-    if (show) localStorage.removeItem(DEMO_KEY);
-    else localStorage.setItem(DEMO_KEY, "hidden");
+    if (show) localStorage.setItem(DEMO_KEY, "shown");
+    else localStorage.removeItem(DEMO_KEY);
   } catch {
-    // Storage can be unavailable (private mode); the list just shows again next time.
+    // Storage can be unavailable (private mode); the list is just hidden again next time.
   }
   demoListeners.forEach((l) => l());
 };
@@ -53,7 +54,7 @@ export default function SignInPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   // Development only: the demo list can be hidden on screen, e.g. to present the real sign-in.
-  const showDemo = useSyncExternalStore(subscribeDemo, readShowDemo, () => true);
+  const showDemo = useSyncExternalStore(subscribeDemo, readShowDemo, () => false);
 
   const passwordSignIn = async () => {
     setBusy(true);

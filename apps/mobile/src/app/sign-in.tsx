@@ -12,9 +12,9 @@ import { colors, space, type AreaShape } from "@/theme";
 // email belongs to a member (matches the web sign-in).
 const SIGN_IN_FAILED = "Email or password is incorrect";
 
-// Whether the demo list was hidden, kept for as long as the app runs so it stays hidden
-// after signing out. Nothing is written to the device.
-let demoHidden = false;
+// The demo list starts hidden, so the real sign-in is what shows after every reload.
+// Testers tap "Show demo roles"; the choice lasts while the app runs. Nothing is saved.
+let demoHidden = true;
 
 const demoChoices: { role: Role; blurb: string; shape: AreaShape; color: string }[] = [
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
