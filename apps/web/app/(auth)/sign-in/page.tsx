@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { OrbitMark } from "@/components/orbit-mark";
 import { Alert, Button, Input, Shape } from "@/components/ui";
@@ -11,6 +11,31 @@ import { roleFor, roleLabels, useRole, type Role } from "@/lib/role";
 // The API answers every rejection with the same 401, so the message never says
 // which factor failed or whether the email belongs to a member.
 const SIGN_IN_FAILED = "Email or password is incorrect";
+
+// Whether the demo list is shown, remembered in this browser so it stays hidden after
+// signing out or reloading. Development only; it never affects what the API allows.
+const DEMO_KEY = "orbit.demo-roles";
+const demoListeners = new Set<() => void>();
+const subscribeDemo = (cb: () => void) => {
+  demoListeners.add(cb);
+  return () => demoListeners.delete(cb);
+};
+const readShowDemo = () => {
+  try {
+    return localStorage.getItem(DEMO_KEY) !== "hidden";
+  } catch {
+    return true;
+  }
+};
+const setShowDemo = (show: boolean) => {
+  try {
+    if (show) localStorage.removeItem(DEMO_KEY);
+    else localStorage.setItem(DEMO_KEY, "hidden");
+  } catch {
+    // Storage can be unavailable (private mode); the list just shows again next time.
+  }
+  demoListeners.forEach((l) => l());
+};
 
 const demoChoices: { role: Role; blurb: string; shape: AreaShape; color: string }[] = [
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
@@ -28,7 +53,7 @@ export default function SignInPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   // Development only: the demo list can be hidden on screen, e.g. to present the real sign-in.
-  const [showDemo, setShowDemo] = useState(true);
+  const showDemo = useSyncExternalStore(subscribeDemo, readShowDemo, () => true);
 
   const passwordSignIn = async () => {
     setBusy(true);

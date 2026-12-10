@@ -12,6 +12,10 @@ import { colors, space, type AreaShape } from "@/theme";
 // email belongs to a member (matches the web sign-in).
 const SIGN_IN_FAILED = "Email or password is incorrect";
 
+// Whether the demo list was hidden, kept for as long as the app runs so it stays hidden
+// after signing out. Nothing is written to the device.
+let demoHidden = false;
+
 const demoChoices: { role: Role; blurb: string; shape: AreaShape; color: string }[] = [
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
   { role: "supervisor", blurb: "Team, schedules, production and stock", shape: "square", color: colors.blue },
@@ -26,7 +30,11 @@ export default function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Development only: the demo list can be hidden on screen, e.g. to present the real sign-in.
-  const [showDemo, setShowDemo] = useState(true);
+  const [showDemo, setShowDemoState] = useState(() => !demoHidden);
+  const setShowDemo = (show: boolean) => {
+    demoHidden = !show;
+    setShowDemoState(show);
+  };
 
   const passwordSignIn = async () => {
     if (busy) return;
