@@ -27,6 +27,8 @@ tags:
     description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
     description: The editable roles matrix (Organization and Access Management).
+  - name: teams
+    description: Teams and their supervisors (Organization and Access Management).
   - name: audit
     description: History of access changes (Organization and Access Management).
   - name: hr
@@ -79,6 +81,8 @@ paths:
     $ref: paths/kiosk/device.yaml
   /permissions:
     $ref: paths/permissions/matrix.yaml
+  /teams:
+    $ref: paths/teams/collection.yaml
   /audit:
     $ref: paths/audit/collection.yaml
   /hr/clock:

@@ -44,7 +44,7 @@ export default function TabsLayout() {
   if (!role) return <Redirect href="/sign-in" />;
 
   // Tablet admins get the sidebar shell instead of the bottom bar.
-  const hideTabBar = isTablet && (role === "owner" || role === "supervisor");
+  const hideTabBar = isTablet && (role === "owner" || role === "supervisor" || role === "hr-admin");
 
   return (
     <Tabs

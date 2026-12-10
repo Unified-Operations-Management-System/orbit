@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { OrbitMark } from "@/components/orbit-mark";
 import { Alert, Button, Input, Shape } from "@/components/ui";
-import { colors } from "@orbit/design-tokens";
+import { colors, type AreaShape } from "@orbit/design-tokens";
 import { browserApi } from "@/lib/api/browser";
 import { roleFor, roleLabels, useRole, type Role } from "@/lib/role";
 
@@ -12,11 +12,11 @@ import { roleFor, roleLabels, useRole, type Role } from "@/lib/role";
 // which factor failed or whether the email belongs to a member.
 const SIGN_IN_FAILED = "Email or password is incorrect";
 
-const demoChoices: { role: Role; blurb: string; shape: "circle" | "square" | "triangle"; color: string }[] = [
+const demoChoices: { role: Role; blurb: string; shape: AreaShape; color: string }[] = [
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
   { role: "supervisor", blurb: "Team, schedules, production and stock", shape: "square", color: colors.blue },
   { role: "employee", blurb: "My shift, clock in and my tasks", shape: "triangle", color: colors.yellow },
-  { role: "hr-admin", blurb: "Members, approvals and the audit history", shape: "square", color: colors.muted },
+  { role: "hr-admin", blurb: "People, time off and timecards", shape: "quarter", color: colors.muted },
 ];
 
 export default function SignInPage() {

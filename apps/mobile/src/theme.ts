@@ -1,6 +1,6 @@
 // Mobile entry to the shared tokens (packages/design-tokens) plus Jost font names.
-export { areas, colors, minTouch, space, statuses, typeScale } from "@orbit/design-tokens";
-export type { Area, AreaShape, ColorToken, Status } from "@orbit/design-tokens";
+export { areas, colors, minTouch, space, statuses, tones, typeScale } from "@orbit/design-tokens";
+export type { Area, AreaShape, ColorToken, Status, Tone } from "@orbit/design-tokens";
 
 export const fonts = {
   regular: "Jost_400Regular",

@@ -10,7 +10,10 @@ export function HomeView() {
   const [clockedIn, setClockedIn] = useState(false);
   if (!role) return null;
 
-  const list = role === "employee" ? myTasks : processRuns;
+  // HR admins get the personal home (own shift, clock-in) rather than floor runs:
+  // their matrix grants timecards.approve, not production.
+  const personal = role === "employee" || role === "hr-admin";
+  const list = personal ? myTasks : processRuns;
   const today = new Date().toLocaleDateString("en-CA", { weekday: "long" });
 
   return (
@@ -20,7 +23,7 @@ export function HomeView() {
           <StatCard key={s.label} {...s} />
         ))}
       </div>
-      <Panel title={role === "employee" ? "My tasks" : "Production runs"} className="flex-1">
+      <Panel title={personal ? "My tasks" : "Production runs"} className="flex-1">
         <div className="border border-line">
           {list.map((r, i) => (
             <div key={r.name} className={`flex items-center justify-between px-4 py-3 ${i ? "border-t border-line" : ""}`}>

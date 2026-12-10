@@ -52,6 +52,29 @@ func (s *Server) ListMembers(ctx context.Context, _ oapi.ListMembersRequestObjec
 	return out, nil
 }
 
+func (s *Server) ListTeams(ctx context.Context, _ oapi.ListTeamsRequestObject) (oapi.ListTeamsResponseObject, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return oapi.ListTeams401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	}
+	teams, err := s.teams.ListTeams(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]oapi.Team, len(teams))
+	for i, t := range teams {
+		var supervisor *string
+		if t.Team.SupervisorID != "" {
+			id := string(t.Team.SupervisorID)
+			supervisor = &id
+		}
+		items[i] = oapi.Team{
+			Id: string(t.Team.ID), Name: t.Team.Name, SupervisorId: supervisor, MemberCount: t.MemberCount,
+		}
+	}
+	return oapi.ListTeams200JSONResponse{Items: items}, nil
+}
+
 func (s *Server) InviteMember(ctx context.Context, req oapi.InviteMemberRequestObject) (oapi.InviteMemberResponseObject, error) {
 	p, ok := PrincipalFrom(ctx)
 	if !ok {

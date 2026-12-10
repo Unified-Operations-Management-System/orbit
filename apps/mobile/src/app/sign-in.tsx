@@ -10,6 +10,7 @@ const choices: { role: Role; blurb: string; shape: AreaShape; color: string }[] 
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
   { role: "supervisor", blurb: "Team, schedules, production and stock", shape: "square", color: colors.blue },
   { role: "employee", blurb: "My shift, clock in and my tasks", shape: "triangle", color: colors.yellow },
+  { role: "hr-admin", blurb: "People, time off and timecards", shape: "quarter", color: colors.muted },
 ];
 
 export default function SignIn() {

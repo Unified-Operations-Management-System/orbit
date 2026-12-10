@@ -1,0 +1,21 @@
+title: Team
+type: object
+required: [id, name, memberCount]
+properties:
+  id:
+    type: string
+    description: Team ID.
+    examples: [team-line-1]
+  name:
+    type: string
+    description: Display name.
+    examples: [Line 1]
+  supervisorId:
+    type: string
+    description: Member who leads the team. Absent when nobody leads it.
+    examples: [m-2]
+  memberCount:
+    type: integer
+    minimum: 0
+    description: Members assigned to the team.
+    examples: [3]

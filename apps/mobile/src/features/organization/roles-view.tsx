@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { useRole } from "@/lib/role";
+import { useCan } from "@/lib/permissions";
 import { Alert, Button, Card, Skeleton, T } from "@/components/ui";
 import { colors, fonts, minTouch, space } from "@/theme";
 import {
@@ -48,11 +48,10 @@ function MatrixCell({ cell, label, role, onToggle }: { cell: Cell; label: string
  * always keep the owner (BR-OAM-R03).
  */
 export function RolesView() {
-  const { role } = useRole();
   const isWide = useIsWide();
   const permissions = usePermissions();
   const save = useSavePermissions();
-  const canEdit = role === "owner";
+  const canEdit = useCan("roles.assign");
 
   const [draft, setDraft] = useState<PermissionRow[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

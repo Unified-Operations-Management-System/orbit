@@ -60,7 +60,7 @@ func TestSignInHandlerRateLimit(t *testing.T) {
 		Org:         infra.DemoOrg,
 		Limiter:     limiter,
 	})
-	s := New(nil, authSvc, nil, nil)
+	s := New(nil, nil, authSvc, nil, nil)
 
 	addr := openapi_types.Email(email)
 	resp, err := s.SignIn(ctx, oapi.SignInRequestObject{

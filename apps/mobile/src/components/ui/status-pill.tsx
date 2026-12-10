@@ -1,15 +1,15 @@
 // status-pill.tsx
-import { View } from "react-native";
-import { colors, fonts, statuses, type Status } from "@/theme";
-import { Shape } from "./area-icon";
-import { T } from "./text";
+import { statuses, type Status, type Tone } from "@/theme";
+import { StatusTag } from "./status-tag";
+
+// The four process statuses rendered through the shared StatusTag.
+const statusTone: Record<Status, Tone> = {
+  onTrack: "positive",
+  slowed: "attention",
+  stalled: "negative",
+  done: "done",
+};
 
 export function StatusPill({ status }: { status: Status }) {
-  const s = statuses[status];
-  return (
-    <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-      {s.shape === "check" ? <T aria-hidden style={{ fontFamily: fonts.bold }}>✓</T> : <Shape shape={s.shape} color={colors[s.color]} size={10} />}
-      <T style={{ color: colors[s.text], fontFamily: fonts.bold }}>{s.label}</T>
-    </View>
-  );
+  return <StatusTag tone={statusTone[status]} label={statuses[status].label} />;
 }

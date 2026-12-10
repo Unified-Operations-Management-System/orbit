@@ -6,6 +6,7 @@ import { Alert, Button, EmptyState, SearchInput, Select, Skeleton, T, Timeline }
 import { colors, space, type Status } from "@/theme";
 import {
   auditActionLabels,
+  auditActionOptions,
   formatDateTime,
   problemMessage,
   useAudit,
@@ -41,7 +42,7 @@ export function AuditView() {
     [audit.data, query, action],
   );
 
-  if (role !== "owner") {
+  if (role !== "owner" && role !== "hr-admin") {
     return (
       <EmptyState area="organization" title="Owners and HR admins only" body="The audit history is only visible to the owner and HR administrators." />
     );
@@ -60,7 +61,7 @@ export function AuditView() {
             onChange={setAction}
             options={[
               { value: "all", label: "All actions" },
-              ...Object.entries(auditActionLabels).map(([value, label]) => ({ value, label })),
+              ...auditActionOptions,
             ]}
           />
         </View>

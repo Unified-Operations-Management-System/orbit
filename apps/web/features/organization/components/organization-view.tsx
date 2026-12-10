@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DashboardPage, PageHeader, Tabs } from "@/components/ui";
 import { useRole } from "@/lib/role";
+import { useCan } from "@/lib/permissions";
 import { MembersView } from "./members-view";
 import { PolicyView } from "./policy-view";
 import { RolesMatrix } from "./roles-matrix";
@@ -11,6 +12,7 @@ import { AuditView } from "./audit-view";
 
 export function OrganizationView() {
   const { role } = useRole();
+  const canEditPolicy = useCan("company.edit");
   const [tab, setTab] = useState("members");
   const tabs = [
     { id: "members", label: "Members" },
@@ -20,7 +22,7 @@ export function OrganizationView() {
     // Audit history: the owner and HR administrators (BR-OAM-R10).
     ...(role === "owner" || role === "hr-admin" ? [{ id: "audit", label: "Audit history" }] : []),
     // The sign-in policy is the owner's alone; the API refuses everyone else (UX only).
-    ...(role === "owner" ? [{ id: "sign-in", label: "Sign-in" }] : []),
+    ...(canEditPolicy ? [{ id: "sign-in", label: "Sign-in" }] : []),
   ];
 
   return (

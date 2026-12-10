@@ -5,6 +5,7 @@ export { Button } from "./button";
 export { Card } from "./card";
 export { StatCard } from "./stat-card";
 export { StatusPill } from "./status-pill";
+export { StatusTag } from "./status-tag";
 export { AreaIcon, Shape } from "./area-icon";
 export { EmptyState } from "./empty-state";
 export { ListRow } from "./list-row";

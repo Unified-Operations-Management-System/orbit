@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { useRole } from "@/lib/role";
+import { useCan } from "@/lib/permissions";
 import { Alert, Button, Card, Checkbox, EmptyState, Input, Skeleton, T } from "@/components/ui";
 import { colors, space } from "@/theme";
 import {
@@ -38,11 +38,10 @@ const parseNumber = (s: string) => {
  * Only the owner can read or edit it, so every other role gets an explanation.
  */
 export function PolicyView() {
-  const { role } = useRole();
   const isWide = useIsWide();
   const policy = useAuthPolicy();
   const save = useSaveAuthPolicy();
-  const canEdit = role === "owner";
+  const canEdit = useCan("company.edit");
 
   const [saved, setSaved] = useState<AuthPolicy | null>(null);
   const [draft, setDraft] = useState<AuthPolicy | null>(null);

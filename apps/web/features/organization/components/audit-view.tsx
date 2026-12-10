@@ -5,7 +5,7 @@ import type { Problem } from "@orbit/api-client";
 import { Alert, DateInput, EmptyState, Pagination, Panel, SearchInput, Select, Timeline } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
-import { actionLabels, type AuditAction, type AuditEntry } from "../audit-data";
+import { actionLabels, actionOptions, type AuditAction, type AuditEntry } from "../audit-data";
 
 const PAGE_SIZE = 8;
 const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -77,7 +77,7 @@ export function AuditView() {
               label="Action"
               value={action}
               onChange={(v) => { setAction(v); setPage(1); }}
-              options={[{ value: "all", label: "All actions" }, ...Object.entries(actionLabels).map(([value, label]) => ({ value, label }))]}
+              options={[{ value: "all", label: "All actions" }, ...actionOptions]}
             />
             <Select
               label="Actor"

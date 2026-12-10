@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Alert, Button, Card, Checkbox, Input, Select } from "@/components/ui";
+import { useCan } from "@/lib/permissions";
 import {
   company,
   inviteExpiryOptions,
@@ -14,6 +15,7 @@ import {
 const labelClass = "shrink-0 text-xs font-bold uppercase tracking-[0.12em] text-muted";
 
 export function CompanyView() {
+  const canEdit = useCan("company.edit");
   const [profile, setProfile] = useState({ ...company });
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ ...company });
@@ -52,7 +54,7 @@ export function CompanyView() {
         <Card>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-[22px] font-bold">Company profile</h2>
-            {editing ? null : <Button variant="secondary" onClick={startEdit}>Edit</Button>}
+            {editing || !canEdit ? null : <Button variant="secondary" onClick={startEdit}>Edit</Button>}
           </div>
           {editing ? (
             <div className="flex flex-col gap-4">
@@ -159,9 +161,11 @@ export function CompanyView() {
               checked={settings.requireApproval}
               onChange={(e) => setSettings({ ...settings, requireApproval: e.target.checked })}
             />
-            <div className="flex justify-end">
-              <Button onClick={saveSettings}>Save settings</Button>
-            </div>
+            {canEdit ? (
+              <div className="flex justify-end">
+                <Button onClick={saveSettings}>Save settings</Button>
+              </div>
+            ) : null}
           </div>
         </Card>
       </div>

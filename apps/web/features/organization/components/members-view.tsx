@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { colors } from "@orbit/design-tokens";
+import type { Tone } from "@orbit/design-tokens";
 import type { Member, MemberRole, MemberStatus, Problem } from "@orbit/api-client";
-import { Alert, Button, Dialog, Input, Panel, Select, Shape, stickyHeadCell } from "@/components/ui";
+import { Alert, Button, Dialog, Input, Panel, Select, StatusTag, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
+import { useCan } from "@/lib/permissions";
 import { authHeaders, useRole } from "@/lib/role";
 import { BadgeDialog } from "./badge-dialog";
 import { ChangeRoleDialog } from "./change-role-dialog";
@@ -20,17 +21,13 @@ const memberRoles = Object.keys({
   "HR Admin": true,
 } satisfies Record<MemberRole, true>) as MemberRole[];
 
-const statusStyle: Record<MemberStatus, string> = {
-  Active: "text-blue",
-  Pending: "text-ink",
-  Deactivated: "text-muted line-through",
-  Revoked: "text-muted line-through",
-};
-const statusShape: Record<MemberStatus, { shape: "circle" | "triangle" | "square"; color: string }> = {
-  Active: { shape: "circle", color: colors.blue },
-  Pending: { shape: "triangle", color: colors.yellow },
-  Deactivated: { shape: "square", color: colors.muted },
-  Revoked: { shape: "square", color: colors.muted },
+// Every member status is the shared vocabulary tone (docs/design/README.md); ended
+// memberships render struck through.
+const statusTone: Record<MemberStatus, Tone> = {
+  Active: "positive",
+  Pending: "attention",
+  Deactivated: "neutral",
+  Revoked: "neutral",
 };
 
 // First field error, else the problem's detail.
@@ -38,6 +35,8 @@ const problemMessage = (p: Problem | undefined) => p?.errors?.[0]?.message ?? p?
 
 export function MembersView() {
   const { role: signedInAs } = useRole();
+  const canManage = useCan("members.manage");
+  const canAssign = useCan("roles.assign");
   const [members, setMembers] = useState<Member[]>([]);
   const [loadError, setLoadError] = useState<string>();
   const [inviting, setInviting] = useState(false);
@@ -125,7 +124,7 @@ export function MembersView() {
   };
 
   return (
-    <Panel title="Members" className="flex-1" actions={<Button onClick={() => setInviting(true)}>Invite member</Button>}>
+    <Panel title="Members" className="flex-1" actions={canManage ? <Button onClick={() => setInviting(true)}>Invite member</Button> : null}>
       {loadError ? (
         <div className="mb-3">
           <Alert tone="error" title={loadError} />
@@ -153,15 +152,16 @@ export function MembersView() {
                 <div className="text-sm text-muted">{m.email}</div>
               </td>
               <td className="py-3">{m.role}</td>
-              <td className={`py-3 font-bold ${statusStyle[m.status]}`}>
-                <span className="inline-flex items-center gap-1.5">
-                  <Shape {...statusShape[m.status]} size={10} />
-                  {m.status}
-                </span>
+              <td className="py-3">
+                <StatusTag
+                  tone={statusTone[m.status]}
+                  label={m.status}
+                  strike={m.status === "Deactivated" || m.status === "Revoked"}
+                />
               </td>
               <td className="py-3 text-right">
-                {m.status === "Pending" ? <Button variant="secondary" onClick={() => void approve(m)}>Approve</Button> : null}
-                {m.status === "Pending" ? (
+                {canManage && m.status === "Pending" ? <Button variant="secondary" onClick={() => void approve(m)}>Approve</Button> : null}
+                {canManage && m.status === "Pending" ? (
                   <>
                     <Button variant="ghost" onClick={() => void resendInvite(m)}>Resend invite</Button>
                     <Button variant="ghost" onClick={() => setRevokeTarget(m)}>Revoke</Button>
@@ -172,8 +172,8 @@ export function MembersView() {
                 ) : null}
                 {m.status === "Active" && m.role !== "Owner" ? (
                   <>
-                    <Button variant="ghost" onClick={() => setRoleTarget(m)}>Change role</Button>
-                    <Button variant="ghost" onClick={() => setDeactivateTarget(m)}>Deactivate</Button>
+                    {canAssign ? <Button variant="ghost" onClick={() => setRoleTarget(m)}>Change role</Button> : null}
+                    {canManage ? <Button variant="ghost" onClick={() => setDeactivateTarget(m)}>Deactivate</Button> : null}
                   </>
                 ) : null}
               </td>
