@@ -2,6 +2,7 @@ import { Redirect, Tabs } from "expo-router";
 import { View } from "react-native";
 
 import { Shape } from "@/components/ui";
+import { useIsTablet } from "@/lib/device";
 import { useRole } from "@/lib/role";
 import { colors, fonts } from "@/theme";
 
@@ -39,7 +40,11 @@ function Icon({ focused, children }: { focused: boolean; children: React.ReactNo
 
 export default function TabsLayout() {
   const { role } = useRole();
+  const isTablet = useIsTablet();
   if (!role) return <Redirect href="/sign-in" />;
+
+  // Tablet admins get the sidebar shell instead of the bottom bar.
+  const hideTabBar = isTablet && (role === "owner" || role === "supervisor");
 
   return (
     <Tabs
@@ -48,7 +53,9 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16 },
-        tabBarStyle: { borderTopColor: colors.ink, borderTopWidth: 2, height: 72, paddingTop: 10, paddingBottom: 10 },
+        tabBarStyle: hideTabBar
+          ? { display: "none" }
+          : { borderTopColor: colors.ink, borderTopWidth: 2, height: 72, paddingTop: 10, paddingBottom: 10 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home", tabBarIcon: ({ focused }) => <Icon focused={focused}><Shape shape="square" color={colors.ink} size={18} /></Icon> }} />

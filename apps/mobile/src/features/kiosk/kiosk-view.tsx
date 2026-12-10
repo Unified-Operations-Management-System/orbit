@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, BackHandler } from "react-native";
+import { StatusBar } from "expo-status-bar";
 
 import { kioskSignIn, kioskSignOut, type BadgeScan, type KioskSession } from "./api";
 import { IdleView } from "./idle-view";
+import { useKioskLayout } from "./layout";
 import { PinPadView } from "./pin-pad-view";
 import { SessionView } from "./session-view";
 import { SetupView } from "./setup-view";
@@ -18,6 +20,7 @@ export function KioskView() {
   const [failures, setFailures] = useState(0);
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState<KioskSession | null>(null);
+  const { tablet } = useKioskLayout();
 
   // Reload the stored device whenever we're not ready: on start, and after setup saves one.
   useEffect(() => {
@@ -76,11 +79,11 @@ export function KioskView() {
     ]);
   };
 
-  if (!ready) return null;
-  if (session) return <SessionView session={session} onSignOut={() => endShift(session)} />;
-  if (!device) return <SetupView onSaved={() => setReady(false)} />;
-
-  return badge ? (
+  const screen = !ready ? null : session ? (
+    <SessionView session={session} onSignOut={() => endShift(session)} />
+  ) : !device ? (
+    <SetupView onSaved={() => setReady(false)} />
+  ) : badge ? (
     <PinPadView
       failures={failures}
       busy={busy}
@@ -99,5 +102,13 @@ export function KioskView() {
       }}
       onReset={reset}
     />
+  );
+
+  // A kiosk tablet runs full screen: no status bar, nothing but the flow.
+  return (
+    <>
+      {tablet ? <StatusBar hidden /> : null}
+      {screen}
+    </>
   );
 }
