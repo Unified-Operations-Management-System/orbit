@@ -38,7 +38,6 @@ export function RegisterView() {
   const [invitees, setInvitees] = useState<Invitee[]>([{ id: 1, email: "", role: "Employee" }]);
   const [inviteLater, setInviteLater] = useState(false);
   const [created, setCreated] = useState(false);
-  const [invitationCount, setInvitationCount] = useState(0);
 
   const continueCompany = () => {
     if (!companyName.trim()) return setCompanyError("Company name is required.");
@@ -60,7 +59,6 @@ export function RegisterView() {
     setInvitees((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   const create = () => {
-    setInvitationCount(inviteLater ? 0 : invitees.filter((r) => r.email.trim()).length);
     setCreated(true);
   };
 
@@ -76,17 +74,16 @@ export function RegisterView() {
         <Card>
           <div className="flex flex-col items-center gap-4 py-8 text-center">
             <Shape shape="circle" color={colors.red} size={48} />
-            <h1 className="text-[22px] font-extrabold">{companyName.trim()} is ready</h1>
+            <h1 className="text-[22px] font-extrabold">Prototype</h1>
             <p className="text-muted">
-              {invitationCount > 0
-                ? `We sent ${invitationCount} ${invitationCount === 1 ? "invitation" : "invitations"}.`
-                : "You can invite your team any time from Organization."}
+              Registration isn&apos;t connected to the server yet — no company was created and no invitations were
+              sent.
             </p>
             <Link
               href="/sign-in"
               className="inline-flex h-11 items-center justify-center gap-2 bg-red px-5 text-[15px] font-bold text-paper hover:brightness-95"
             >
-              Go to dashboard
+              Back to sign in
             </Link>
           </div>
         </Card>
@@ -102,6 +99,7 @@ export function RegisterView() {
       </div>
       <div>
         <h1 className="text-[32px] font-extrabold leading-[1.05]">Register your company</h1>
+        <p className="mt-2 text-sm text-muted">Prototype — registration isn&apos;t wired to the server yet.</p>
       </div>
       <Stepper steps={steps} current={step} />
       <div className="flex flex-col gap-4">

@@ -1,0 +1,31 @@
+parameters:
+  - $ref: ../../components/parameters/MemberId.yaml
+
+delete:
+  operationId: revokeInvite
+  summary: Revoke a pending invitation
+  description: |
+    Withdraws a Pending member's invitation (UC-OAM-11). The member becomes Revoked —
+    kept in the list for the audit history — and their invite link stops working. Refused
+    with 409 when the member is not pending or the invitation was already accepted. Only
+    the owner and HR administrators may do this.
+  tags: [members]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The member, status Revoked.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/members/Member.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

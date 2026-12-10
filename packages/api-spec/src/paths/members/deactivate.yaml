@@ -4,10 +4,19 @@ parameters:
 post:
   operationId: deactivateMember
   summary: Deactivate a member
-  description: Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409). Only the owner and HR administrators may do this.
+  description: |
+    Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409).
+    Only the owner and HR administrators may do this. The optional reason is kept in the
+    audit history.
   tags: [members]
   security:
     - bearerAuth: []
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/members/DeactivateMemberRequest.yaml
   responses:
     "200":
       description: The member, status Deactivated.

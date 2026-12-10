@@ -1,0 +1,31 @@
+parameters:
+  - $ref: ../../components/parameters/MemberId.yaml
+
+post:
+  operationId: resendInvite
+  summary: Re-send a pending invitation
+  description: |
+    Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-11); the
+    member's 7-day approval window restarts. The invitation email is sent after the change
+    is saved: a failed email leaves the invitation in place, to resend again. Only the owner
+    and HR administrators may do this.
+  tags: [members]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The member, still Pending.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/members/Member.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    "409":
+      $ref: ../../components/responses/Conflict.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

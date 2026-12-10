@@ -21,6 +21,10 @@ tags:
     description: Sign-in session (Organization and Access Management).
   - name: members
     description: Company membership (Organization and Access Management).
+  - name: kiosk
+    description: Shared tablets that sign floor staff in (Organization and Access Management).
+  - name: invites
+    description: The public, one-time invitation link (Organization and Access Management).
   - name: permissions
     description: The editable roles matrix (Organization and Access Management).
   - name: audit
@@ -39,14 +43,40 @@ paths:
     $ref: paths/todos/item.yaml
   /auth/session:
     $ref: paths/auth/session.yaml
+  /auth/sign-in:
+    $ref: paths/auth/sign-in.yaml
+  /auth/sign-out:
+    $ref: paths/auth/sign-out.yaml
+  /auth/methods:
+    $ref: paths/auth/methods.yaml
+  /auth/policy:
+    $ref: paths/auth/policy.yaml
   /members:
     $ref: paths/members/collection.yaml
   /members/{memberId}/approve:
     $ref: paths/members/approve.yaml
   /members/{memberId}/deactivate:
     $ref: paths/members/deactivate.yaml
+  /members/{memberId}/invite:
+    $ref: paths/members/invite.yaml
+  /members/{memberId}/invite/resend:
+    $ref: paths/members/invite-resend.yaml
+  /invites/{token}:
+    $ref: paths/invites/invite.yaml
+  /invites/{token}/accept:
+    $ref: paths/invites/accept.yaml
   /members/{memberId}/role:
     $ref: paths/members/role.yaml
+  /members/{memberId}/badge:
+    $ref: paths/members/badge.yaml
+  /members/{memberId}/badge/nfc:
+    $ref: paths/members/badge-nfc.yaml
+  /kiosk/devices:
+    $ref: paths/kiosk/devices.yaml
+  /kiosk/device:
+    $ref: paths/kiosk/device-token.yaml
+  /kiosk/devices/{id}:
+    $ref: paths/kiosk/device.yaml
   /permissions:
     $ref: paths/permissions/matrix.yaml
   /audit:

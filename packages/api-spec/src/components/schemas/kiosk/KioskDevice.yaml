@@ -1,0 +1,16 @@
+title: KioskDevice
+type: object
+required: [id, name, createdAt]
+properties:
+  id:
+    type: string
+    description: Device ID.
+    examples: [k-dev-line-1]
+  name:
+    type: string
+    description: Human-readable label.
+    examples: [Line 1 tablet]
+  createdAt:
+    type: string
+    format: date-time
+    description: When the tablet was registered (UTC).

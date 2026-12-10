@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 
@@ -62,8 +63,13 @@ func (s *Server) InviteMember(ctx context.Context, req oapi.InviteMemberRequestO
 		Role:  string(req.Body.Role),
 	})
 	var ve domain.ValidationError
+	var mail *app.MailError
 	switch {
 	case err == nil:
+		return oapi.InviteMember201JSONResponse(toMember(m)), nil
+	case errors.As(err, &mail):
+		// The invite itself committed; only the email failed. A resend retries it.
+		slog.ErrorContext(ctx, "invitation email not sent (the invitation stays, resend retries)", "err", err)
 		return oapi.InviteMember201JSONResponse(toMember(m)), nil
 	case errors.Is(err, domain.ErrForbidden):
 		return oapi.InviteMember403ApplicationProblemPlusJSONResponse{ForbiddenApplicationProblemPlusJSONResponse: oapi.ForbiddenApplicationProblemPlusJSONResponse(problem(http.StatusForbidden, err))}, nil
@@ -101,7 +107,11 @@ func (s *Server) DeactivateMember(ctx context.Context, req oapi.DeactivateMember
 	if !ok {
 		return oapi.DeactivateMember401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
 	}
-	m, err := s.members.DeactivateMember(ctx, p, domain.MemberID(req.MemberId))
+	var reason string
+	if req.Body != nil && req.Body.Reason != nil {
+		reason = *req.Body.Reason
+	}
+	m, err := s.members.DeactivateMember(ctx, p, domain.MemberID(req.MemberId), reason)
 	switch {
 	case err == nil:
 		return oapi.DeactivateMember200JSONResponse(toMember(m)), nil
@@ -233,6 +243,53 @@ func (s *Server) ListAuditEntries(ctx context.Context, req oapi.ListAuditEntries
 		out[i] = oapi.AuditEntry{Id: e.ID, At: e.At, ActorId: &actorID, Actor: e.ActorName, Action: oapi.AuditAction(e.Action), Summary: e.Summary}
 	}
 	return out, nil
+}
+
+// RevokeInvite withdraws a pending invitation (UC-OAM-11).
+func (s *Server) RevokeInvite(ctx context.Context, req oapi.RevokeInviteRequestObject) (oapi.RevokeInviteResponseObject, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return oapi.RevokeInvite401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	}
+	m, err := s.members.RevokeInvite(ctx, p, domain.MemberID(req.MemberId))
+	switch {
+	case err == nil:
+		return oapi.RevokeInvite200JSONResponse(toMember(m)), nil
+	case errors.Is(err, domain.ErrForbidden):
+		return oapi.RevokeInvite403ApplicationProblemPlusJSONResponse{ForbiddenApplicationProblemPlusJSONResponse: oapi.ForbiddenApplicationProblemPlusJSONResponse(problem(http.StatusForbidden, err))}, nil
+	case errors.Is(err, domain.ErrNotFound):
+		return oapi.RevokeInvite404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: oapi.NotFoundApplicationProblemPlusJSONResponse(problem(http.StatusNotFound, err))}, nil
+	case errors.Is(err, domain.ErrInvalidTransition):
+		return oapi.RevokeInvite409ApplicationProblemPlusJSONResponse{ConflictApplicationProblemPlusJSONResponse: oapi.ConflictApplicationProblemPlusJSONResponse(problem(http.StatusConflict, err))}, nil
+	default:
+		return nil, err
+	}
+}
+
+// ResendInvite issues a fresh invite token and re-sends the email (UC-OAM-11).
+func (s *Server) ResendInvite(ctx context.Context, req oapi.ResendInviteRequestObject) (oapi.ResendInviteResponseObject, error) {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return oapi.ResendInvite401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized()}, nil
+	}
+	m, err := s.members.ResendInvite(ctx, p, domain.MemberID(req.MemberId))
+	var mail *app.MailError
+	switch {
+	case err == nil:
+		return oapi.ResendInvite200JSONResponse(toMember(m)), nil
+	case errors.As(err, &mail):
+		// The fresh token committed; only the email failed. Another resend retries it.
+		slog.ErrorContext(ctx, "invitation email not sent (the invitation stays, resend retries)", "err", err)
+		return oapi.ResendInvite200JSONResponse(toMember(m)), nil
+	case errors.Is(err, domain.ErrForbidden):
+		return oapi.ResendInvite403ApplicationProblemPlusJSONResponse{ForbiddenApplicationProblemPlusJSONResponse: oapi.ForbiddenApplicationProblemPlusJSONResponse(problem(http.StatusForbidden, err))}, nil
+	case errors.Is(err, domain.ErrNotFound):
+		return oapi.ResendInvite404ApplicationProblemPlusJSONResponse{NotFoundApplicationProblemPlusJSONResponse: oapi.NotFoundApplicationProblemPlusJSONResponse(problem(http.StatusNotFound, err))}, nil
+	case errors.Is(err, domain.ErrInvalidTransition):
+		return oapi.ResendInvite409ApplicationProblemPlusJSONResponse{ConflictApplicationProblemPlusJSONResponse: oapi.ConflictApplicationProblemPlusJSONResponse(problem(http.StatusConflict, err))}, nil
+	default:
+		return nil, err
+	}
 }
 
 // toMatrix lists every action in display order, with the owner-locked flag.

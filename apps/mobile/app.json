@@ -42,6 +42,19 @@
             "enableSceneSupport": true
           }
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan your Orbit badge",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Tap your Orbit badge"
+        }
       ]
     ],
     "experiments": {

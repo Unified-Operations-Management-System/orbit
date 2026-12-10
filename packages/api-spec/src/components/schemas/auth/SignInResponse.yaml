@@ -1,0 +1,13 @@
+title: SignInResponse
+type: object
+required: [token, expiresAt, member]
+properties:
+  token:
+    type: string
+    description: Opaque bearer token. Store it; the server keeps only its hash.
+  expiresAt:
+    type: string
+    format: date-time
+    description: When the session ends (UTC), unless signed out first.
+  member:
+    $ref: ../members/Member.yaml

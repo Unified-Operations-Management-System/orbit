@@ -1,0 +1,24 @@
+parameters:
+  - $ref: ../../components/parameters/InviteToken.yaml
+
+get:
+  operationId: getInvite
+  summary: Look up an invitation link
+  description: |
+    What an invited person sees before accepting (UC-OAM-10): the company, the invited
+    email and role, and whether the invitation has expired. The link is public but works
+    only once. Unknown, used and revoked tokens answer 404, so a dead link is never
+    distinguishable from a wrong one; an expired one answers 200 with expired set.
+  tags: [invites]
+  security: []
+  responses:
+    "200":
+      description: The invitation's public details.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/members/InviteInfo.yaml
+    "404":
+      $ref: ../../components/responses/NotFound.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

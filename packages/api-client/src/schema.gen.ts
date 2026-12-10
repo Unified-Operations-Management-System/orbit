@@ -99,6 +99,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in
+         * @description Starts a session with the method the organization allows for the member's role.
+         *     Every rejection returns the same `401`, so the response never says which factor
+         *     failed or whether the email belongs to a member. Success and failure are recorded
+         *     in the audit history.
+         */
+        post: operations["signIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description Revokes the session behind the bearer token. An absent, unknown or already ended
+         *     session is a no-op, so signing out twice is safe.
+         */
+        post: operations["signOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-in methods
+         * @description The methods the sign-in screen may offer. The answer is the same whether or not
+         *     the email belongs to a member, so it can't be used to find out who has an account.
+         */
+        get: operations["getAuthMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the sign-in policy
+         * @description Which roles may use which sign-in methods, and which site checks apply. Owner only.
+         */
+        get: operations["getAuthPolicy"];
+        /**
+         * Replace the sign-in policy
+         * @description Owner only. Every role must be listed in both maps, networks must be CIDRs, the
+         *     geofence must be a real circle, and the owner must keep at least one method. The
+         *     change is recorded in the audit history.
+         */
+        put: operations["updateAuthPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -170,9 +261,127 @@ export interface paths {
         put?: never;
         /**
          * Deactivate a member
-         * @description Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409). Only the owner and HR administrators may do this.
+         * @description Ends a member's access immediately (UC-OAM-03). The owner cannot be deactivated (409).
+         *     Only the owner and HR administrators may do this. The optional reason is kept in the
+         *     audit history.
          */
         post: operations["deactivateMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a pending invitation
+         * @description Withdraws a Pending member's invitation (UC-OAM-11). The member becomes Revoked —
+         *     kept in the list for the audit history — and their invite link stops working. Refused
+         *     with 409 when the member is not pending or the invitation was already accepted. Only
+         *     the owner and HR administrators may do this.
+         */
+        delete: operations["revokeInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}/invite/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-send a pending invitation
+         * @description Issues a fresh one-time invite token and invalidates the previous one (UC-OAM-11); the
+         *     member's 7-day approval window restarts. The invitation email is sent after the change
+         *     is saved: a failed email leaves the invitation in place, to resend again. Only the owner
+         *     and HR administrators may do this.
+         */
+        post: operations["resendInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Look up an invitation link
+         * @description What an invited person sees before accepting (UC-OAM-10): the company, the invited
+         *     email and role, and whether the invitation has expired. The link is public but works
+         *     only once. Unknown, used and revoked tokens answer 404, so a dead link is never
+         *     distinguishable from a wrong one; an expired one answers 200 with expired set.
+         */
+        get: operations["getInvite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description Marks the one-time token used and sets the new member's name (UC-OAM-10). The member
+         *     stays Pending until the owner approves them. A password, when sent, is stored as the
+         *     member's sign-in credential. Unknown, used and revoked tokens answer 404; an expired
+         *     one answers 409.
+         */
+        post: operations["acceptInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -205,6 +414,144 @@ export interface paths {
          *     role can't change and deactivated members can't change (409).
          */
         patch: operations["changeMemberRole"];
+        trace?: never;
+    };
+    "/members/{memberId}/badge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue or rotate a member's badge
+         * @description Creates the member's badge or rotates the old one: the previous QR secret and
+         *     NFC tag stop working immediately. Returns the QR secret once — only its hash is
+         *     stored — and the payload to print. The owner and HR administrators may do this;
+         *     only the owner may do it to the owner's own badge, so an HR administrator cannot
+         *     mint the owner a badge with a PIN of their choosing. The change is recorded in
+         *     the audit history.
+         */
+        post: operations["issueBadge"];
+        /**
+         * Revoke a member's badge
+         * @description Ends the member's badge, so its QR secret and NFC tag stop signing them in. The
+         *     owner and HR administrators may do this, but an HR administrator cannot revoke
+         *     the owner's badge; the change is recorded in the audit history.
+         */
+        delete: operations["revokeBadge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}/badge/nfc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Map an NFC tag to a member's badge
+         * @description Stores the hash of the tag UID on the member's existing badge. UIDs are
+         *     normalised, so upper- or lower-case hex with or without colons is the same tag.
+         *     The owner and HR administrators may do this, but only the owner may change the
+         *     owner's own tag. The change is recorded in the audit history.
+         */
+        put: operations["setBadgeNFC"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kiosk/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List kiosk tablets
+         * @description The organization's active shared tablets, oldest first. Owner only.
+         */
+        get: operations["listKioskDevices"];
+        put?: never;
+        /**
+         * Register a kiosk tablet
+         * @description Registers a shared tablet and returns its device token once — only the token's
+         *     hash is stored. The tablet sends the token as X-Orbit-Kiosk on badge sign-in.
+         *     Owner only; the change is recorded in the audit history.
+         */
+        post: operations["registerKioskDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kiosk/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check a tablet's device token
+         * @description Resolves the X-Orbit-Kiosk token to the tablet it was issued to. A tablet
+         *     calls this before storing a freshly pasted token, so a typo or a revoked
+         *     token is rejected at setup rather than at the first badge scan.
+         */
+        get: operations["getKioskDevice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/kiosk/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kiosk device ID. */
+                id: components["parameters"]["KioskDeviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a kiosk tablet
+         * @description Unregisters a tablet; its token stops working immediately, so it can no longer
+         *     sign anyone in. Owner only; the change is recorded in the audit history.
+         */
+        delete: operations["revokeKioskDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/permissions": {
@@ -1443,11 +1790,11 @@ export interface components {
         MemberRole: "Owner" | "Supervisor" | "Employee" | "HR Admin";
         /**
          * MemberStatus
-         * @description Pending until approved; Deactivated members cannot sign in.
+         * @description Pending until approved; Deactivated members cannot sign in; Revoked is a withdrawn invitation, kept for the audit history.
          * @example Pending
          * @enum {string}
          */
-        MemberStatus: "Pending" | "Active" | "Deactivated";
+        MemberStatus: "Pending" | "Active" | "Deactivated" | "Revoked";
         /** Member */
         Member: {
             /**
@@ -1484,6 +1831,131 @@ export interface components {
              */
             expiresAt: string;
         };
+        /**
+         * AuthMethod
+         * @description How a sign-in proves who the caller is.
+         * @example password
+         * @enum {string}
+         */
+        AuthMethod: "password" | "badge_qr" | "badge_nfc";
+        /** Location */
+        Location: {
+            /**
+             * @description Latitude in decimal degrees.
+             * @example 43.2557
+             */
+            lat: number;
+            /**
+             * @description Longitude in decimal degrees.
+             * @example -79.8711
+             */
+            lng: number;
+        };
+        /** SignInRequest */
+        SignInRequest: {
+            method: components["schemas"]["AuthMethod"];
+            /**
+             * Format: email
+             * @description Required for the password method.
+             * @example alex@example.com
+             */
+            email?: string;
+            /** @description Required for the password method. */
+            password?: string;
+            /**
+             * @description The QR badge secret, required for badge_qr.
+             * @example dev-badge-jordan
+             */
+            badgeCode?: string;
+            /**
+             * @description The NFC tag UID, required for badge_nfc. Hex, upper- or lower-case, colons optional.
+             * @example 04:A1:B2:C3:D4
+             */
+            nfcUid?: string;
+            /**
+             * @description The badge PIN, required for badge_qr and badge_nfc.
+             * @example 1234
+             */
+            pin?: string;
+            location?: components["schemas"]["Location"];
+        };
+        /** SignInResponse */
+        SignInResponse: {
+            /** @description Opaque bearer token. Store it; the server keeps only its hash. */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the session ends (UTC), unless signed out first.
+             */
+            expiresAt: string;
+            member: components["schemas"]["Member"];
+        };
+        /**
+         * SiteCheck
+         * @description A condition on where a sign-in happens.
+         * @example network
+         * @enum {string}
+         */
+        SiteCheck: "network" | "location" | "kiosk_device";
+        /**
+         * Geofence
+         * @description A circle a sign-in must happen inside. Client-reported location can be spoofed.
+         */
+        Geofence: {
+            /**
+             * @description Latitude of the centre, in decimal degrees.
+             * @example 43.2557
+             */
+            lat: number;
+            /**
+             * @description Longitude of the centre, in decimal degrees.
+             * @example -79.8711
+             */
+            lng: number;
+            /**
+             * @description Radius in metres.
+             * @example 250
+             */
+            radiusM: number;
+        };
+        /**
+         * SessionTtlMinutes
+         * @description Session lifetime per method, in minutes. Omitted methods last one 12-hour shift.
+         */
+        SessionTtlMinutes: {
+            password?: number;
+            badge_qr?: number;
+            badge_nfc?: number;
+        };
+        /**
+         * AuthPolicy
+         * @description Which roles may use which sign-in methods, and where they may sign in from.
+         */
+        AuthPolicy: {
+            /** @description Methods each role may use. Every role must be present. */
+            methods: {
+                Owner: components["schemas"]["AuthMethod"][];
+                Supervisor: components["schemas"]["AuthMethod"][];
+                Employee: components["schemas"]["AuthMethod"][];
+                "HR Admin": components["schemas"]["AuthMethod"][];
+            };
+            /** @description Checks that must pass before each role may sign in. Empty means no check. */
+            siteChecks: {
+                Owner: components["schemas"]["SiteCheck"][];
+                Supervisor: components["schemas"]["SiteCheck"][];
+                Employee: components["schemas"]["SiteCheck"][];
+                "HR Admin": components["schemas"]["SiteCheck"][];
+            };
+            /**
+             * @description Networks a `network` site check accepts, in CIDR form.
+             * @example [
+             *       "10.0.0.0/8"
+             *     ]
+             */
+            trustedCidrs?: string[];
+            geofence?: components["schemas"]["Geofence"];
+            sessionTtlMinutes?: components["schemas"]["SessionTtlMinutes"];
+        };
         /** InviteMemberRequest */
         InviteMemberRequest: {
             /**
@@ -1499,9 +1971,120 @@ export interface components {
             email: string;
             role: components["schemas"]["MemberRole"];
         };
+        /** DeactivateMemberRequest */
+        DeactivateMemberRequest: {
+            /**
+             * @description Why access ended, kept in the audit history.
+             * @example Left the company
+             */
+            reason?: string;
+        };
+        /** InviteInfo */
+        InviteInfo: {
+            /**
+             * @description Name of the inviting company.
+             * @example INVEX Foods (demo)
+             */
+            organization: string;
+            /**
+             * Format: email
+             * @description The invited email address.
+             * @example casey@example.com
+             */
+            email: string;
+            role: components["schemas"]["MemberRole"];
+            /**
+             * @description Whether the invitation has expired (UC-OAM-10, 7 days).
+             * @example false
+             */
+            expired: boolean;
+        };
+        /** AcceptInviteRequest */
+        AcceptInviteRequest: {
+            /**
+             * @description Full name of the person accepting.
+             * @example Casey Brown
+             */
+            name: string;
+            /**
+             * @description Sign-in password to set on accepting; sent only where password sign-in is used.
+             * @example correct-horse-battery-staple
+             */
+            password?: string;
+        };
         /** ChangeRoleRequest */
         ChangeRoleRequest: {
             role: components["schemas"]["MemberRole"];
+        };
+        /** BadgeIssueRequest */
+        BadgeIssueRequest: {
+            /**
+             * @description 4 to 6 digits, known only to the member and paired with the badge.
+             * @example 1234
+             */
+            pin: string;
+        };
+        /** BadgeIssue */
+        BadgeIssue: {
+            /**
+             * @description The badge secret, shown once. Store it nowhere; print the QR payload.
+             * @example dev-badge-jordan
+             */
+            badgeCode: string;
+            /**
+             * @description The exact string to encode in the printed QR code.
+             * @example orbit-badge:dev-badge-jordan
+             */
+            qrPayload: string;
+        };
+        /** BadgeNFCRequest */
+        BadgeNFCRequest: {
+            /**
+             * @description The tag UID; upper- or lower-case hex, with or without colons.
+             * @example 04:A1:B2:C3:D4
+             */
+            uid: string;
+        };
+        /** KioskDevice */
+        KioskDevice: {
+            /**
+             * @description Device ID.
+             * @example k-dev-line-1
+             */
+            id: string;
+            /**
+             * @description Human-readable label.
+             * @example Line 1 tablet
+             */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When the tablet was registered (UTC).
+             */
+            createdAt: string;
+        };
+        /** KioskDeviceIssueRequest */
+        KioskDeviceIssueRequest: {
+            /**
+             * @description Human-readable label for the tablet, e.g. "Line 1 tablet".
+             * @example Line 1 tablet
+             */
+            name: string;
+        };
+        /** KioskDeviceIssued */
+        KioskDeviceIssued: {
+            /**
+             * @description Device ID.
+             * @example k-dev-line-1
+             */
+            id: string;
+            /**
+             * @description Human-readable label.
+             * @example Line 1 tablet
+             */
+            name: string;
+            /** @description The token shown once. The tablet sends it as X-Orbit-Kiosk. */
+            deviceToken: string;
         };
         /**
          * PermissionAction
@@ -1529,7 +2112,7 @@ export interface components {
          * @example member.invited
          * @enum {string}
          */
-        AuditAction: "member.invited" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "device.registered" | "device.revoked" | "settings.updated";
+        AuditAction: "member.invited" | "member.invite.resent" | "member.invite.revoked" | "member.invite.accepted" | "member.approved" | "member.deactivated" | "role.changed" | "permissions.updated" | "auth.signed_in" | "auth.sign_in_failed" | "auth.policy_updated" | "badge.issued" | "badge.locked" | "badge.revoked" | "badge.nfc_updated" | "kiosk.device_registered" | "kiosk.device_revoked" | "device.registered" | "device.revoked" | "settings.updated";
         /** AuditEntry */
         AuditEntry: {
             /**
@@ -2739,11 +3322,20 @@ export interface components {
          * @example 1
          */
         TodoId: number;
+        /** @description Device token of the shared tablet. Required for badge sign-in. */
+        KioskToken: string;
         /**
          * @description Member ID.
          * @example m-5
          */
         MemberId: string;
+        /**
+         * @description One-time invite token from the invitation link.
+         * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+         */
+        InviteToken: string;
+        /** @description Kiosk device ID. */
+        KioskDeviceId: string;
         /**
          * @description Shift ID.
          * @example sh-sam-w0-mon
@@ -2952,6 +3544,130 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    signIn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Device token of the shared tablet. Required for badge sign-in. */
+                "X-Orbit-Kiosk"?: components["parameters"]["KioskToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in. The token is the bearer token for later requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthMethods: {
+        parameters: {
+            query?: {
+                /** @description The address being signed in. Accepted but deliberately not used. */
+                email?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Methods to offer, in display order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMethod"][];
+                };
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's policy (the default until the owner edits it). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAuthPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthPolicy"];
+            };
+        };
+        responses: {
+            /** @description The saved policy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listMembers: {
         parameters: {
             query?: never;
@@ -3049,7 +3765,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeactivateMemberRequest"];
+            };
+        };
         responses: {
             /** @description The member, status Deactivated. */
             200: {
@@ -3062,6 +3782,130 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member, status Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    resendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member, still Pending. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invitation's public details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteInfo"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    acceptInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description One-time invite token from the invitation link.
+                 * @example 4J2Lx8-qN0vVhbDfkuK1mZrOaP5cW3sY7eTgHi9AqXw
+                 */
+                token: components["parameters"]["InviteToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description The member, status Pending. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
@@ -3101,6 +3945,203 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueBadge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadgeIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description The new badge and its one-time QR values. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadgeIssue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeBadge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The badge is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setBadgeNFC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Member ID.
+                 * @example m-5
+                 */
+                memberId: components["parameters"]["MemberId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BadgeNFCRequest"];
+            };
+        };
+        responses: {
+            /** @description The tag is mapped to the badge. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listKioskDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDevice"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    registerKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KioskDeviceIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description The registered device and its one-time token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDeviceIssued"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Device token of the shared tablet. An absent or unknown token is rejected as 401. */
+                "X-Orbit-Kiosk"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tablet this token belongs to. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KioskDevice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeKioskDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kiosk device ID. */
+                id: components["parameters"]["KioskDeviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

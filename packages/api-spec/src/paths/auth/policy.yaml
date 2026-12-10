@@ -1,0 +1,52 @@
+get:
+  operationId: getAuthPolicy
+  summary: Get the sign-in policy
+  description: Which roles may use which sign-in methods, and which site checks apply. Owner only.
+  tags: [auth]
+  security:
+    - bearerAuth: []
+  responses:
+    "200":
+      description: The organization's policy (the default until the owner edits it).
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/auth/AuthPolicy.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
+
+put:
+  operationId: updateAuthPolicy
+  summary: Replace the sign-in policy
+  description: |
+    Owner only. Every role must be listed in both maps, networks must be CIDRs, the
+    geofence must be a real circle, and the owner must keep at least one method. The
+    change is recorded in the audit history.
+  tags: [auth]
+  security:
+    - bearerAuth: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/auth/AuthPolicy.yaml
+  responses:
+    "200":
+      description: The saved policy.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/auth/AuthPolicy.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "422":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

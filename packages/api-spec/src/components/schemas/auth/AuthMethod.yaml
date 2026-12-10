@@ -1,0 +1,5 @@
+title: AuthMethod
+type: string
+enum: [password, badge_qr, badge_nfc]
+description: How a sign-in proves who the caller is.
+examples: [password]

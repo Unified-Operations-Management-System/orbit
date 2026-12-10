@@ -2,23 +2,35 @@
 
 import { useEffect, useState } from "react";
 import { colors } from "@orbit/design-tokens";
-import type { Problem } from "@orbit/api-client";
+import type { Member, MemberRole, MemberStatus, Problem } from "@orbit/api-client";
 import { Alert, Button, Dialog, Input, Panel, Select, Shape, stickyHeadCell } from "@/components/ui";
 import { browserApi } from "@/lib/api/browser";
 import { authHeaders, useRole } from "@/lib/role";
-import { memberRoles, type Member, type MemberRole, type MemberStatus } from "../mock-data";
+import { BadgeDialog } from "./badge-dialog";
 import { ChangeRoleDialog } from "./change-role-dialog";
 import { DeactivateDialog } from "./deactivate-dialog";
+import { RevokeInviteDialog } from "./revoke-invite-dialog";
+
+// The roles the API accepts, in display order. The keys follow the MemberRole
+// enum in the API schema, so a role added there has to be added here too.
+const memberRoles = Object.keys({
+  Owner: true,
+  Supervisor: true,
+  Employee: true,
+  "HR Admin": true,
+} satisfies Record<MemberRole, true>) as MemberRole[];
 
 const statusStyle: Record<MemberStatus, string> = {
   Active: "text-blue",
   Pending: "text-ink",
   Deactivated: "text-muted line-through",
+  Revoked: "text-muted line-through",
 };
 const statusShape: Record<MemberStatus, { shape: "circle" | "triangle" | "square"; color: string }> = {
   Active: { shape: "circle", color: colors.blue },
   Pending: { shape: "triangle", color: colors.yellow },
   Deactivated: { shape: "square", color: colors.muted },
+  Revoked: { shape: "square", color: colors.muted },
 };
 
 // First field error, else the problem's detail.
@@ -35,6 +47,8 @@ export function MembersView() {
   const [error, setError] = useState<string>();
   const [roleTarget, setRoleTarget] = useState<Member | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<Member | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<Member | null>(null);
+  const [badgeTarget, setBadgeTarget] = useState<Member | null>(null);
   const [notice, setNotice] = useState<string>();
 
   const headers = signedInAs ? authHeaders(signedInAs) : undefined;
@@ -71,12 +85,32 @@ export function MembersView() {
     setNotice(`${member.name} is now active.`);
   };
 
-  const deactivate = async (member: Member) => {
+  const deactivate = async (member: Member, reason: string) => {
     setDeactivateTarget(null);
-    const { data, error } = await browserApi.POST("/members/{memberId}/deactivate", { headers, params: { path: { memberId: member.id } } });
+    const trimmed = reason.trim();
+    const { data, error } = await browserApi.POST("/members/{memberId}/deactivate", {
+      headers,
+      params: { path: { memberId: member.id } },
+      body: trimmed ? { reason: trimmed } : undefined,
+    });
     if (error) return setNotice(`Couldn't deactivate ${member.name}: ${problemMessage(error)}`);
     replace(data);
     setNotice(`${member.name} was deactivated.`);
+  };
+
+  const resendInvite = async (member: Member) => {
+    const { data, error } = await browserApi.POST("/members/{memberId}/invite/resend", { headers, params: { path: { memberId: member.id } } });
+    if (error) return setNotice(`Couldn't resend to ${member.name}: ${problemMessage(error)}`);
+    replace(data);
+    setNotice(`Invitation re-sent to ${data.email}.`);
+  };
+
+  const revokeInvite = async (member: Member) => {
+    setRevokeTarget(null);
+    const { data, error } = await browserApi.DELETE("/members/{memberId}/invite", { headers, params: { path: { memberId: member.id } } });
+    if (error) return setNotice(`Couldn't revoke ${member.name}'s invitation: ${problemMessage(error)}`);
+    replace(data);
+    setNotice(`${member.name}'s invitation was revoked.`);
   };
 
   const invite = async () => {
@@ -127,6 +161,15 @@ export function MembersView() {
               </td>
               <td className="py-3 text-right">
                 {m.status === "Pending" ? <Button variant="secondary" onClick={() => void approve(m)}>Approve</Button> : null}
+                {m.status === "Pending" ? (
+                  <>
+                    <Button variant="ghost" onClick={() => void resendInvite(m)}>Resend invite</Button>
+                    <Button variant="ghost" onClick={() => setRevokeTarget(m)}>Revoke</Button>
+                  </>
+                ) : null}
+                {m.status === "Active" && signedInAs === "owner" ? (
+                  <Button variant="ghost" onClick={() => setBadgeTarget(m)}>Badge</Button>
+                ) : null}
                 {m.status === "Active" && m.role !== "Owner" ? (
                   <>
                     <Button variant="ghost" onClick={() => setRoleTarget(m)}>Change role</Button>
@@ -166,7 +209,25 @@ export function MembersView() {
           member={deactivateTarget}
           open
           onClose={() => setDeactivateTarget(null)}
-          onConfirm={() => void deactivate(deactivateTarget)}
+          onConfirm={(reason) => void deactivate(deactivateTarget, reason)}
+        />
+      ) : null}
+      {revokeTarget ? (
+        <RevokeInviteDialog
+          key={revokeTarget.id}
+          member={revokeTarget}
+          open
+          onClose={() => setRevokeTarget(null)}
+          onConfirm={() => void revokeInvite(revokeTarget)}
+        />
+      ) : null}
+      {badgeTarget && headers ? (
+        <BadgeDialog
+          key={badgeTarget.id}
+          member={badgeTarget}
+          headers={headers}
+          open
+          onClose={() => setBadgeTarget(null)}
         />
       ) : null}
     </Panel>

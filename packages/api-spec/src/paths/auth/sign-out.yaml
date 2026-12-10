@@ -1,0 +1,14 @@
+post:
+  operationId: signOut
+  summary: Sign out
+  description: |
+    Revokes the session behind the bearer token. An absent, unknown or already ended
+    session is a no-op, so signing out twice is safe.
+  tags: [auth]
+  security:
+    - bearerAuth: []
+  responses:
+    "204":
+      description: Signed out.
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

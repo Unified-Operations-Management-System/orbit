@@ -17,6 +17,7 @@ const memberStatusLook: Record<MemberStatus, { shape: "circle" | "triangle" | "s
   Active: { shape: "circle", color: colors.blue, text: "text-blue" },
   Pending: { shape: "triangle", color: colors.yellow, text: "text-ink" },
   Deactivated: { shape: "square", color: colors.muted, text: "text-muted line-through" },
+  Revoked: { shape: "square", color: colors.muted, text: "text-muted line-through" },
 };
 
 // SCRUM-174: who works here, who's on the clock and how many hours this pay period. Every

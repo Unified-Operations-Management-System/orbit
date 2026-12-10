@@ -1,5 +1,5 @@
 title: MemberStatus
 type: string
-enum: [Pending, Active, Deactivated]
-description: Pending until approved; Deactivated members cannot sign in.
+enum: [Pending, Active, Deactivated, Revoked]
+description: Pending until approved; Deactivated members cannot sign in; Revoked is a withdrawn invitation, kept for the audit history.
 examples: [Pending]

@@ -1,51 +1,107 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { OrbitMark } from "@/components/orbit-mark";
-import { Shape } from "@/components/ui";
+import { Alert, Button, Input, Shape } from "@/components/ui";
 import { colors } from "@orbit/design-tokens";
-import { roleLabels, useRole, type Role } from "@/lib/role";
+import { browserApi } from "@/lib/api/browser";
+import { roleFor, roleLabels, useRole, type Role } from "@/lib/role";
 
-const choices: { role: Role; blurb: string; shape: "circle" | "square" | "triangle"; color: string }[] = [
+// The API answers every rejection with the same 401, so the message never says
+// which factor failed or whether the email belongs to a member.
+const SIGN_IN_FAILED = "Email or password is incorrect";
+
+const demoChoices: { role: Role; blurb: string; shape: "circle" | "square" | "triangle"; color: string }[] = [
   { role: "owner", blurb: "Company setup, members, costs and every area", shape: "circle", color: colors.red },
   { role: "supervisor", blurb: "Team, schedules, production and stock", shape: "square", color: colors.blue },
   { role: "employee", blurb: "My shift, clock in and my tasks", shape: "triangle", color: colors.yellow },
+  { role: "hr-admin", blurb: "Members, approvals and the audit history", shape: "square", color: colors.muted },
 ];
 
 export default function SignInPage() {
-  const { signIn } = useRole();
+  const { signIn, signInWithToken } = useRole();
   const router = useRouter();
 
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  const passwordSignIn = async () => {
+    setBusy(true);
+    setError(undefined);
+    const { data, error } = await browserApi.POST("/auth/sign-in", {
+      body: { method: "password", email, password },
+    });
+    setBusy(false);
+    if (error) return setError(SIGN_IN_FAILED);
+    signInWithToken(data.token, roleFor(data.member.role));
+    router.push("/");
+  };
+
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-8 px-6 py-16">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-6 py-16">
       <div className="flex items-center gap-3">
         <OrbitMark size={36} />
         <span className="text-2xl font-extrabold">orbit</span>
       </div>
       <div>
         <h1 className="text-[32px] font-extrabold leading-[1.05]">Sign in</h1>
-        <p className="mt-2 text-muted">Prototype: pick a role to see what that user sees.</p>
+        <p className="mt-2 text-muted">With the work email and password your company gave you.</p>
       </div>
-      <ul className="flex flex-col border-t-2 border-ink">
-        {choices.map((c) => (
-          <li key={c.role} className="border-b border-line">
-            <button
-              onClick={() => {
-                signIn(c.role);
-                router.push("/");
-              }}
-              className="flex w-full items-center gap-4 py-5 text-left hover:bg-surface"
-            >
-              <Shape shape={c.shape} color={c.color} size={24} />
-              <span className="flex flex-col">
-                <span className="text-lg font-bold">{roleLabels[c.role]}</span>
-                <span className="text-sm text-muted">{c.blurb}</span>
-              </span>
-              <span aria-hidden className="ml-auto text-xl">→</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void passwordSignIn();
+        }}
+      >
+        {error ? <Alert tone="error" title={error} /> : null}
+        <Input label="Work email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+        />
+        <div className="mt-2">
+          <Button type="submit" disabled={busy}>
+            Sign in
+          </Button>
+        </div>
+      </form>
+      {process.env.NODE_ENV !== "production" ? (
+        <section aria-label="Demo roles">
+          <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Demo roles</h2>
+          <p className="mb-2 mt-1 text-sm text-muted">Skip the password and look around as a seeded member.</p>
+          <ul className="flex flex-col border-t-2 border-ink">
+            {demoChoices.map((c) => (
+              <li key={c.role} className="border-b border-line">
+                <button
+                  type="button"
+                  onClick={() => {
+                    signIn(c.role);
+                    router.push("/");
+                  }}
+                  className="flex w-full items-center gap-4 py-5 text-left hover:bg-surface"
+                >
+                  <Shape shape={c.shape} color={c.color} size={24} />
+                  <span className="flex flex-col">
+                    <span className="text-lg font-bold">{roleLabels[c.role]}</span>
+                    <span className="text-sm text-muted">{c.blurb}</span>
+                  </span>
+                  <span aria-hidden className="ml-auto text-xl">
+                    →
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }
