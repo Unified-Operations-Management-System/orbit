@@ -25,6 +25,8 @@ export default function SignIn() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Development only: the demo list can be hidden on screen, e.g. to present the real sign-in.
+  const [showDemo, setShowDemo] = useState(true);
 
   const passwordSignIn = async () => {
     if (busy) return;
@@ -101,9 +103,19 @@ export default function SignIn() {
             </Pressable>
           </View>
 
-          {__DEV__ ? (
+          {__DEV__ && !showDemo ? (
+            <Pressable role="button" onPress={() => setShowDemo(true)} hitSlop={8} style={styles.demo}>
+              <T style={styles.toggle}>Show demo roles</T>
+            </Pressable>
+          ) : null}
+          {__DEV__ && showDemo ? (
             <View style={styles.demo}>
-              <T variant="label">Demo roles</T>
+              <View style={styles.demoHeader}>
+                <T variant="label">Demo roles</T>
+                <Pressable role="button" onPress={() => setShowDemo(false)} hitSlop={8}>
+                  <T style={styles.toggle}>Hide demo roles</T>
+                </Pressable>
+              </View>
               <T style={{ color: colors.muted }}>Development only: skip the password and look around as a seeded member.</T>
               <View style={styles.list}>
                 {demoChoices.map((c) => (
@@ -141,6 +153,8 @@ const styles = StyleSheet.create({
   moon: { position: "absolute", top: -4, right: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.red },
   form: { gap: space[4], marginTop: space[2] },
   demo: { gap: space[1], marginTop: space[6] },
+  demoHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  toggle: { color: colors.ink, textDecorationLine: "underline" },
   list: { borderTopWidth: 2, borderTopColor: colors.ink, marginTop: space[4] },
   row: { flexDirection: "row", alignItems: "center", gap: space[4], minHeight: 72, borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: space[3] },
 });
