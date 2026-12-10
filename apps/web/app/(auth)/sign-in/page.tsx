@@ -27,6 +27,8 @@ export default function SignInPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Development only: the demo list can be hidden on screen, e.g. to present the real sign-in.
+  const [showDemo, setShowDemo] = useState(true);
 
   const passwordSignIn = async () => {
     setBusy(true);
@@ -73,9 +75,19 @@ export default function SignInPage() {
           </Button>
         </div>
       </form>
-      {process.env.NODE_ENV !== "production" ? (
+      {process.env.NODE_ENV !== "production" && !showDemo ? (
+        <button type="button" onClick={() => setShowDemo(true)} className="self-start text-sm underline">
+          Show demo roles
+        </button>
+      ) : null}
+      {process.env.NODE_ENV !== "production" && showDemo ? (
         <section aria-label="Demo roles">
-          <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Demo roles</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">Demo roles</h2>
+            <button type="button" onClick={() => setShowDemo(false)} className="text-sm underline">
+              Hide demo roles
+            </button>
+          </div>
           <p className="mb-2 mt-1 text-sm text-muted">Skip the password and look around as a seeded member.</p>
           <ul className="flex flex-col border-t-2 border-ink">
             {demoChoices.map((c) => (
