@@ -32,8 +32,9 @@ export const API_URL = resolveApiUrl();
 export const api = createApiClient(API_URL);
 
 /**
- * Development sign-in: the role picked on the sign-in screen becomes a dev:<role> bearer
- * token the API maps to a seeded member (same as the web app). Firebase replaces it (SCRUM-130).
+ * The bearer token for every request: a real session token from password sign-in, or in
+ * development a dev:<role> token from the demo role buttons (same as the web app).
+ * Kept in memory only, never written to storage.
  */
 let authToken: string | null = null;
 export function setAuthToken(token: string | null) {
