@@ -1938,7 +1938,7 @@ export function FactorySimulationEditor({
         className={
           fullscreen
             ? "absolute inset-0 flex min-h-0 items-center justify-center"
-            : "absolute left-1/2 top-16 bottom-16 flex w-[min(1104px,calc(100%-2rem))] max-lg:w-full -translate-x-1/2 min-h-0 items-start justify-center gap-4"
+            : "absolute left-1/2 top-20 bottom-16 flex w-[min(1104px,calc(100%-2rem))] max-lg:w-full -translate-x-1/2 min-h-0 items-start justify-center gap-4"
         }
       >
         <SimulationGrid
