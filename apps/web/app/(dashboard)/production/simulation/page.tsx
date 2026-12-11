@@ -7,8 +7,13 @@ import { SimulationPlayground } from "@/features/production/components/simulatio
 export default function SimulationPage() {
   return (
     <DashboardPage fill header={<PageHeader eyebrow="Process" title="Simulation playground" />}>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <SimulationPlayground />
+      {/* Scrollable stage: the editor frame is h-full, so a taller-than-
+          viewport inner area gives the grid/inspector more room while
+          the page header stays put and the stage scrolls. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex h-[150dvh] min-h-[720px] flex-col">
+          <SimulationPlayground />
+        </div>
       </div>
     </DashboardPage>
   );
