@@ -14,7 +14,7 @@ export default function SimulationPage() {
           position (the vendored grid centers its content, so excess
           height mostly shows as empty canvas — keep the extra modest). */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
-        <div className="flex h-[calc(100dvh+140px)] min-h-[720px] flex-col">
+        <div className="flex h-[840px] flex-col">
           <SimulationPlayground />
         </div>
       </div>
