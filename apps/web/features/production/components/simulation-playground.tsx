@@ -1,6 +1,6 @@
 "use client";
 
-import { FactorySimulationEditor } from "@orbit/simulation-ui";
+import { FactorySimulationEditor, TooltipProvider } from "@orbit/simulation-ui";
 import { authHeaders, useRole } from "@/lib/role";
 
 /**
@@ -96,11 +96,13 @@ export function SimulationPlayground() {
   };
 
   return (
-    <FactorySimulationEditor
-      runEndpoint="/api/simulation/runs"
-      verifyEndpoint="/api/simulation/verify"
-      fetchFn={fetchFn}
-      storageKeyPrefix="orbit-simulation:"
-    />
+    <TooltipProvider>
+      <FactorySimulationEditor
+        runEndpoint="/api/simulation/runs"
+        verifyEndpoint="/api/simulation/verify"
+        fetchFn={fetchFn}
+        storageKeyPrefix="orbit-simulation:"
+      />
+    </TooltipProvider>
   );
 }
