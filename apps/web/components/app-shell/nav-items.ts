@@ -14,6 +14,7 @@ export const navItems: NavItem[] = [
   { href: "/settings/organization", label: "Organization", area: "organization", roles: ["owner", "hr-admin"], action: "members.manage" },
   { href: "/hr", label: "HR", area: "hr", roles: all },
   { href: "/production", label: "Process", area: "production", roles: ["owner", "supervisor"] },
+  { href: "/production/simulation", label: "Simulation", area: "production", roles: ["owner"] },
   { href: "/inventory", label: "Inventory", area: "inventory", roles: ["owner", "supervisor"] },
   { href: "/analytics", label: "Cost", area: "analytics", roles: ["owner"], action: "costs.view" },
 ];

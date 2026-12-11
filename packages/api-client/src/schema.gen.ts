@@ -1714,6 +1714,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/simulation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a factory schematic
+         * @description Validates the schematic (and scenario, when present), estimates the
+         *     output size, launches the simulator CLI with --layout-stdin, and
+         *     returns the ordered simulation events for playback. A scenario is
+         *     forwarded to the CLI as the envelope {"schematic": ..., "scenario":
+         *     ...}; without one the CLI applies its defaults (horizonDays 365,
+         *     warmupDays 0, seed 1). Runs whose estimated or actual output exceeds
+         *     the 16 MiB budget are rejected with 413 without (or while) executing.
+         *     When the CLI emits no events at all, deterministic demo events are
+         *     synthesized and labeled `source: demo`.
+         */
+        post: operations["runSchematic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/simulation/runs/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate a simulation run's output size
+         * @description The same request validation as POST /simulation/runs but no CLI
+         *     execution and no 503 when the CLI is unconfigured. The numbers are
+         *     exactly the pre-flight estimate a run would be judged against.
+         */
+        post: operations["estimateSimulationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/simulation/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a factory schematic
+         * @description Runs the simulator CLI with --verify and returns material-flow
+         *     diagnostics. Verification is schematic-only: a `scenario` field may
+         *     be present but is ignored (neither validated nor forwarded).
+         */
+        post: operations["verifySchematic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3258,6 +3330,254 @@ export interface components {
             landedCostCad: components["schemas"]["Money"];
             /** @description One row per item and supplier, highest uplift first. */
             items: components["schemas"]["ItemLandedCost"][];
+        };
+        /**
+         * Schematic
+         * @description Factory simulation grid schematic (schemaVersion "1.0"; ported from
+         *     factory_core's contract). 128x128 zero-based grid. Deeper rules (unique
+         *     ids, part fields per type, reachable sinks, positive delays) are enforced
+         *     by the API validator and the simulator CLI, not by this schema alone.
+         *     NOTE: block/connection shapes are inlined (not $ref'd) because the Go
+         *     OpenAPI validator's schema compiler fails to resolve deeply nested
+         *     component $refs (Schematic -> Block -> BlockConfig -> FactoryPart).
+         */
+        Schematic: {
+            /**
+             * @example 1.0
+             * @constant
+             */
+            schemaVersion: "1.0";
+            grid: {
+                /**
+                 * @example 128
+                 * @constant
+                 */
+                columns: 128;
+                /**
+                 * @example 128
+                 * @constant
+                 */
+                rows: 128;
+                /**
+                 * @example zero-based
+                 * @constant
+                 */
+                coordinateSystem: "zero-based";
+            };
+            blocks: {
+                /**
+                 * @description Block id, unique per schematic.
+                 * @example assembler
+                 */
+                id: string;
+                /** @example Assembler */
+                name: string;
+                position: {
+                    /** @example 1 */
+                    column: number;
+                    /** @example 1 */
+                    row: number;
+                };
+                config: {
+                    /**
+                     * @description Per-day capacity commands a block can process when enabled.
+                     * @example 60
+                     */
+                    capacityPerMinute: number;
+                    /** @example true */
+                    enabled: boolean;
+                    /**
+                     * @description Functional parts attached to this block; part types must be
+                     *     unique. Fields beyond `type` are carried through verbatim
+                     *     to the simulator CLI, which (with the API validator)
+                     *     enforces them per type: source requires item,
+                     *     quantityPerCycle, intervalTicks; processor requires
+                     *     inputItem, outputItem, processingTicks, scrapPercent;
+                     *     buffer requires item, capacity, initialStock; sink
+                     *     requires item, quantityPerCycle.
+                     */
+                    parts?: ({
+                        /**
+                         * @example processor
+                         * @enum {string}
+                         */
+                        type: "source" | "processor" | "buffer" | "sink";
+                    } & {
+                        [key: string]: unknown;
+                    })[];
+                };
+            }[];
+            connections: {
+                /** @example wire-1 */
+                id: string;
+                /**
+                 * @description Source block id; material flows from source to destination.
+                 * @example source
+                 */
+                from: string;
+                /** @example assembler */
+                to: string;
+                /**
+                 * @description Transport delay; omitted means 1.
+                 * @default 1
+                 * @example 2
+                 */
+                delayTicks: number;
+            }[];
+        };
+        /**
+         * Scenario
+         * @description Optional run scenario. Every field is optional; omitted fields take
+         *     defaults (horizonDays 365, warmupDays 0, seed 1, orders [], calendars []).
+         *     Bounds and cross-references are enforced by the API validator (400).
+         *     NOTE: order/calendar shapes are inlined (not $ref'd) for the same
+         *     validator-compiler reason documented on Schematic.
+         */
+        Scenario: {
+            /** @default 365 */
+            horizonDays: number;
+            /**
+             * @description Must satisfy warmupDays < horizonDays.
+             * @default 0
+             */
+            warmupDays: number;
+            /** @default 1 */
+            seed: number;
+            /** @default [] */
+            orders: {
+                /** @example order-1 */
+                id: string;
+                /** @example widget */
+                item: string;
+                quantity: number;
+                /** @description Must satisfy releaseDay < horizonDays. */
+                releaseDay: number;
+                /** @description Optional; must not be before releaseDay. */
+                dueDay?: number;
+                /** @description Optional; must fit in a signed 32-bit integer. */
+                priority?: number;
+            }[];
+            /** @default [] */
+            calendars: {
+                /**
+                 * @description Must reference a schematic block with an enabled processor part; blockIds must be unique.
+                 * @example assembler
+                 */
+                blockId: string;
+                periodDays: number;
+                windows: {
+                    startDay: number;
+                    /** @description Must satisfy 0 <= startDay < endDay <= periodDays. */
+                    endDay: number;
+                }[];
+            }[];
+        };
+        /** RunSchematicRequest */
+        RunSchematicRequest: {
+            schematic: components["schemas"]["Schematic"];
+            scenario?: components["schemas"]["Scenario"];
+        };
+        /**
+         * SimulationEvent
+         * @description One NDJSON record from the simulator CLI. `seq` strictly increases and
+         *     `time` (in days) is non-decreasing across a stream. Payload shapes are
+         *     type-specific and validated exactly (keys and value kinds) by the API
+         *     before a stream is returned; this schema intentionally leaves `payload`
+         *     as a free-form object because there are fifteen payload shapes (see
+         *     factory_core's simdomain eventPayloadKeys).
+         */
+        SimulationEvent: {
+            /** @example 0 */
+            seq: number;
+            /**
+             * @description Simulation time in scenario ticks (days for compiled models).
+             * @example 0
+             */
+            time: number;
+            /**
+             * @example day_snapshot
+             * @enum {string}
+             */
+            type: "order_released" | "order_completed" | "order_cancelled" | "job_created" | "job_moved" | "step_started" | "step_finished" | "step_interrupted" | "resource_failed" | "resource_repaired" | "resource_shift" | "stock_changed" | "stock_out" | "day_snapshot" | "run_summary";
+            /** @description Type-specific payload object. */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        /** RunResult */
+        RunResult: {
+            /**
+             * @example completed
+             * @constant
+             */
+            status: "completed";
+            /**
+             * @description Provenance of `events`: `simulator` when emitted by the simulator
+             *     CLI, `demo` exactly when the API synthesized demo events because the
+             *     CLI emitted none. Demo events must never be presented as simulator
+             *     output.
+             * @example simulator
+             * @enum {string}
+             */
+            source: "simulator" | "demo";
+            /** @description Ordered simulation events from CLI stdout (exactly one trailing `run_summary` record last), or synthesized demo events when CLI output was empty (no `run_summary`, no day snapshots). */
+            events: components["schemas"]["SimulationEvent"][];
+        };
+        /** Diagnostic */
+        Diagnostic: {
+            /**
+             * @example error
+             * @enum {string}
+             */
+            severity: "error" | "warning" | "info";
+            /**
+             * @description JSON-path-style location, e.g. "$.blocks[1]"; "$" when no narrower path is known.
+             * @example $.blocks[1]
+             */
+            path: string;
+            /** @example Destination cannot be reached with its configured item. */
+            message: string;
+            /**
+             * @description Offending schematic block id, when known. Omitted (never null) otherwise.
+             * @example destination
+             */
+            blockId?: string;
+        };
+        /** VerificationResult */
+        VerificationResult: {
+            /** @example true */
+            valid: boolean;
+            /**
+             * @description Human-readable verdict on success.
+             * @example Schematic is valid.
+             */
+            message?: string;
+            /** @description Structured diagnostics on failure; `blockId` is present only when the producer knows the offending block. */
+            errors?: components["schemas"]["Diagnostic"][];
+        };
+        /** EstimateResult */
+        EstimateResult: {
+            /**
+             * @description Conservative upper-bound estimate of the run's NDJSON output bytes, using the same estimator as the run pre-flight check.
+             * @example 123456
+             */
+            estimatedBytes: number;
+            /**
+             * @description The 16 MiB output budget runs are judged against.
+             * @example 16777216
+             * @constant
+             */
+            budgetBytes: 16777216;
+        };
+        /**
+         * VerifySchematicRequest
+         * @description Verification is schematic-only: a `scenario` field may be present for
+         *     request-shape compatibility with runs but is ignored (neither validated
+         *     nor forwarded).
+         */
+        VerifySchematicRequest: {
+            schematic: components["schemas"]["Schematic"];
+            scenario?: components["schemas"]["Scenario"];
         };
     };
     responses: {
@@ -5863,6 +6183,111 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    runSchematic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSchematicRequest"];
+            };
+        };
+        responses: {
+            /** @description Simulation completed; events available for playback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ValidationFailed"];
+            /** @description The schematic or scenario failed verification; `errors` are structured diagnostics. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResult"];
+                };
+            };
+            503: components["responses"]["UnexpectedError"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    estimateSimulationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunSchematicRequest"];
+            };
+        };
+        responses: {
+            /** @description The pre-flight output-size estimate and the budget it is judged against. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    verifySchematic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifySchematicRequest"];
+            };
+        };
+        responses: {
+            /** @description The schematic passed verification. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResult"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The schematic failed verification (or the CLI reported structured parse diagnostics); `errors` are structured diagnostics. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResult"];
+                };
+            };
+            503: components["responses"]["UnexpectedError"];
             default: components["responses"]["UnexpectedError"];
         };
     };

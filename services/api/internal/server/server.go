@@ -15,6 +15,7 @@ import (
 	hrapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/hr/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/app"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oapi"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/simrunner"
 )
 
 type Server struct {
@@ -25,6 +26,7 @@ type Server struct {
 	hr           *hrapp.Service
 	cost         *costapp.Service
 	healthPinger Pinger
+	simRunner    *simrunner.CLIRunner
 }
 
 // Compile-time check that every operation in the spec is implemented.
@@ -43,6 +45,13 @@ type Option func(*Server)
 // database in production wiring) instead of answering unconditionally.
 func WithHealthPinger(p Pinger) Option {
 	return func(s *Server) { s.healthPinger = p }
+}
+
+// WithSimulationRunner enables the factory simulation endpoints backed
+// by the factory_cli binary at the runner's configured path. Without
+// it (or with an unconfigured runner) those endpoints answer 503.
+func WithSimulationRunner(r *simrunner.CLIRunner) Option {
+	return func(s *Server) { s.simRunner = r }
 }
 
 func New(members *app.MemberService, teams *app.TeamService, auth *app.AuthService, hr *hrapp.Service, cost *costapp.Service, opts ...Option) *Server {

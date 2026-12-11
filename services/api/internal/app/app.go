@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"time"
 
 	costapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/app"
 	costinfra "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/infra"
@@ -18,6 +20,7 @@ import (
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oam/infra"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/oapi"
 	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/server"
+	"github.com/Unified-Operations-Management-System/orbit/services/api/internal/simrunner"
 )
 
 // NewHandler returns the full API handler over an open, migrated database (see
@@ -82,7 +85,12 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		Permissions: infra.NewSQLitePermissionRepository(conn), Tx: costinfra.Tx{DB: conn}, Clock: clock, NewID: costinfra.NewID,
 	})
 
-	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, teamService, authService, hrService, costService, server.WithHealthPinger(conn)), nil, oapi.StrictHTTPServerOptions{
+	// Factory simulation (Process playground): the vendored factory_cli
+	// binary. Unset FACTORY_SIMULATOR_CLI leaves the simulation
+	// endpoints answering 503; the rest of the API is unaffected.
+	simCLI := simrunner.NewCLIRunner(os.Getenv("FACTORY_SIMULATOR_CLI"), 120*time.Second)
+
+	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, teamService, authService, hrService, costService, server.WithHealthPinger(conn), server.WithSimulationRunner(simCLI)), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},

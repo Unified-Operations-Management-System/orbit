@@ -4,7 +4,7 @@ import { DashboardPage, EmptyState, PageHeader } from "@/components/ui";
 export default function ProductionPage() {
   return (
     <DashboardPage header={<PageHeader eyebrow="Functional area" title="Process" />}>
-      <EmptyState area="production" title="Screens in progress" body="Workflow builder, process view and simulation screens for this area land here during Iteration 4." />
+      <EmptyState area="production" title="Screens in progress" body="Workflow builder and process view for this area land here during Iteration 4. The simulation playground lives under the Simulation tab." />
     </DashboardPage>
   );
 }

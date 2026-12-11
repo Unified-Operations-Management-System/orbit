@@ -1,0 +1,15 @@
+title: EstimateResult
+type: object
+additionalProperties: false
+required: [estimatedBytes, budgetBytes]
+properties:
+  estimatedBytes:
+    type: integer
+    minimum: 0
+    description: Conservative upper-bound estimate of the run's NDJSON output bytes, using the same estimator as the run pre-flight check.
+    examples: [123456]
+  budgetBytes:
+    type: integer
+    const: 16777216
+    description: The 16 MiB output budget runs are judged against.
+    examples: [16777216]

@@ -35,6 +35,8 @@ tags:
     description: Schedules, time and attendance and time corrections (HR Management).
   - name: cost
     description: Purchase orders, shipment charges and landed cost (Cost Analytics and Reporting).
+  - name: simulation
+    description: "Factory simulation playground: verify, estimate and run factory_core schematics (Process)."
 
 paths:
   /health:
@@ -171,6 +173,12 @@ paths:
     $ref: paths/cost/receiving.yaml
   /cost/analysis:
     $ref: paths/cost/analysis.yaml
+  /simulation/runs:
+    $ref: paths/simulation/runs.yaml
+  /simulation/runs/estimate:
+    $ref: paths/simulation/estimate.yaml
+  /simulation/verify:
+    $ref: paths/simulation/verify.yaml
 
 components:
   securitySchemes:

@@ -1,0 +1,124 @@
+title: Schematic
+description: |
+  Factory simulation grid schematic (schemaVersion "1.0"; ported from
+  factory_core's contract). 128x128 zero-based grid. Deeper rules (unique
+  ids, part fields per type, reachable sinks, positive delays) are enforced
+  by the API validator and the simulator CLI, not by this schema alone.
+  NOTE: block/connection shapes are inlined (not $ref'd) because the Go
+  OpenAPI validator's schema compiler fails to resolve deeply nested
+  component $refs (Schematic -> Block -> BlockConfig -> FactoryPart).
+type: object
+additionalProperties: false
+required: [schemaVersion, grid, blocks, connections]
+properties:
+  schemaVersion:
+    type: string
+    const: "1.0"
+    examples: ["1.0"]
+  grid:
+    type: object
+    additionalProperties: false
+    required: [columns, rows, coordinateSystem]
+    properties:
+      columns:
+        type: integer
+        const: 128
+        examples: [128]
+      rows:
+        type: integer
+        const: 128
+        examples: [128]
+      coordinateSystem:
+        type: string
+        const: zero-based
+        examples: [zero-based]
+  blocks:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, name, position, config]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: Block id, unique per schematic.
+          examples: ["assembler"]
+        name:
+          type: string
+          minLength: 1
+          examples: ["Assembler"]
+        position:
+          type: object
+          additionalProperties: false
+          required: [column, row]
+          properties:
+            column:
+              type: integer
+              minimum: 0
+              maximum: 127
+              examples: [1]
+            row:
+              type: integer
+              minimum: 0
+              maximum: 127
+              examples: [1]
+        config:
+          type: object
+          additionalProperties: false
+          required: [capacityPerMinute, enabled]
+          properties:
+            capacityPerMinute:
+              type: number
+              minimum: 0
+              description: Per-day capacity commands a block can process when enabled.
+              examples: [60]
+            enabled:
+              type: boolean
+              examples: [true]
+            parts:
+              type: array
+              description: |
+                Functional parts attached to this block; part types must be
+                unique. Fields beyond `type` are carried through verbatim
+                to the simulator CLI, which (with the API validator)
+                enforces them per type: source requires item,
+                quantityPerCycle, intervalTicks; processor requires
+                inputItem, outputItem, processingTicks, scrapPercent;
+                buffer requires item, capacity, initialStock; sink
+                requires item, quantityPerCycle.
+              items:
+                type: object
+                required: [type]
+                properties:
+                  type:
+                    type: string
+                    enum: [source, processor, buffer, sink]
+                    examples: ["processor"]
+                additionalProperties: true
+  connections:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, from, to]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          examples: ["wire-1"]
+        from:
+          type: string
+          minLength: 1
+          description: Source block id; material flows from source to destination.
+          examples: ["source"]
+        to:
+          type: string
+          minLength: 1
+          examples: ["assembler"]
+        delayTicks:
+          type: integer
+          minimum: 1
+          default: 1
+          description: Transport delay; omitted means 1.
+          examples: [2]

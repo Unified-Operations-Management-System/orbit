@@ -1,0 +1,29 @@
+post:
+  operationId: estimateSimulationRun
+  summary: Estimate a simulation run's output size
+  description: |
+    The same request validation as POST /simulation/runs but no CLI
+    execution and no 503 when the CLI is unconfigured. The numbers are
+    exactly the pre-flight estimate a run would be judged against.
+  tags: [simulation]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/simulation/RunSchematicRequest.yaml
+  responses:
+    "200":
+      description: The pre-flight output-size estimate and the budget it is judged against.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/simulation/EstimateResult.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "400":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml

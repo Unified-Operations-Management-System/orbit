@@ -1,0 +1,46 @@
+title: SimulationEvent
+description: |
+  One NDJSON record from the simulator CLI. `seq` strictly increases and
+  `time` (in days) is non-decreasing across a stream. Payload shapes are
+  type-specific and validated exactly (keys and value kinds) by the API
+  before a stream is returned; this schema intentionally leaves `payload`
+  as a free-form object because there are fifteen payload shapes (see
+  factory_core's simdomain eventPayloadKeys).
+type: object
+additionalProperties: false
+required: [seq, time, type, payload]
+properties:
+  seq:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    examples: [0]
+  time:
+    type: integer
+    minimum: -9007199254740991
+    maximum: 9007199254740991
+    description: Simulation time in scenario ticks (days for compiled models).
+    examples: [0]
+  type:
+    type: string
+    enum:
+      - order_released
+      - order_completed
+      - order_cancelled
+      - job_created
+      - job_moved
+      - step_started
+      - step_finished
+      - step_interrupted
+      - resource_failed
+      - resource_repaired
+      - resource_shift
+      - stock_changed
+      - stock_out
+      - day_snapshot
+      - run_summary
+    examples: [day_snapshot]
+  payload:
+    type: object
+    additionalProperties: true
+    description: Type-specific payload object.

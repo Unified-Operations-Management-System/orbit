@@ -1,0 +1,9 @@
+title: RunSchematicRequest
+type: object
+additionalProperties: false
+required: [schematic]
+properties:
+  schematic:
+    $ref: Schematic.yaml
+  scenario:
+    $ref: Scenario.yaml

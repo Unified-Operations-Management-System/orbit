@@ -1,0 +1,23 @@
+title: RunResult
+type: object
+additionalProperties: false
+required: [status, source, events]
+properties:
+  status:
+    type: string
+    const: completed
+    examples: [completed]
+  source:
+    type: string
+    enum: [simulator, demo]
+    description: |
+      Provenance of `events`: `simulator` when emitted by the simulator
+      CLI, `demo` exactly when the API synthesized demo events because the
+      CLI emitted none. Demo events must never be presented as simulator
+      output.
+    examples: [simulator]
+  events:
+    type: array
+    description: Ordered simulation events from CLI stdout (exactly one trailing `run_summary` record last), or synthesized demo events when CLI output was empty (no `run_summary`, no day snapshots).
+    items:
+      $ref: SimulationEvent.yaml

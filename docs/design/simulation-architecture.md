@@ -9,6 +9,16 @@ design→publish→run, or descope to kernel-only). This defines the architectur
 `api-spec/` (fold in, or delete/move with a note — plan U10). Nothing here
 selects Q9.
 
+**Decision record (2026-12-11):** The requester directed the build arm via
+factory_core instead of the FactoryDef adapter path defined below: the
+factory_core engine (C++) and simulation-view frontend are vendored into
+Orbit (`services/sim`, `packages/sim-view`, `packages/simulation-ui` @
+factory_core `f8c85c1`), exposed through `POST /simulation/{verify,runs,
+runs/estimate}` for authenticated owners, and mounted as the owner-only
+Simulation tab playground. OD-1…19 below remain open and unresolved for the
+FactoryDef path; this record does not decide them. The root `api-spec/`
+fold-in debt (plan U10) likewise remains open.
+
 **Conventions:** `DECISION` = recommended definition to adopt unless a reviewer
 records otherwise. `OPEN DECISION OD-n` = fork deferred to the team; options and
 blockers are listed, no choice is made. Repo-relative paths throughout.

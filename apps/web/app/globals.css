@@ -1,4 +1,9 @@
 @import "tailwindcss";
+@import "@orbit/simulation-ui/tokens.css";
+
+/* Simulation playground classes live in the vendored simulation-ui
+   package; Tailwind v4 must scan its sources (JIT src entry). */
+@source "../../../packages/simulation-ui/src";
 
 /* Orbit tokens. Values must match packages/design-tokens/src/index.ts
    (checked by `pnpm --filter @orbit/design-tokens test`). Light theme only for now. */

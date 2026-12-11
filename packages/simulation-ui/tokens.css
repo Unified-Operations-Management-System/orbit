@@ -1,0 +1,126 @@
+/*
+ * @orbit/simulation-ui design tokens.
+ *
+ * Package-owned theming (U2/R27): consumers import
+ * "@orbit/simulation-ui/tokens.css" once; components reference the
+ * variables below (e.g. `bg-[var(--sim-panel-bg)]`), so dark mode follows
+ * the `data-theme` attribute that SimulationFrame already sets instead of
+ * demo-app CSS overrides remapping Tailwind utility classes.
+ *
+ * Light values match the pre-token palette (Tailwind neutral/indigo) so
+ * default appearance is unchanged; dark values match the former
+ * globals.css dark override layer.
+ */
+:root {
+  color-scheme: light;
+
+  --sim-app-bg: #fafafa;
+  --sim-panel-bg: #ffffff;
+  --sim-panel-border: #e5e5e5;
+  --sim-panel-border-soft: #f5f5f5;
+  --sim-panel-border-strong: #d4d4d4;
+  --sim-surface-bg: #fafafa;
+  --sim-surface-hover: #f5f5f5;
+  --sim-surface-active: #e5e5e5;
+
+  --sim-text-primary: #171717;
+  --sim-text-secondary: #404040;
+  --sim-text-muted: #737373;
+  --sim-text-faint: #a3a3a3;
+
+  --sim-accent: #4f46e5;
+  --sim-accent-hover: #4338ca;
+  --sim-accent-text: #4338ca;
+  --sim-accent-soft: #eef2ff;
+  --sim-accent-ring: #e0e7ff;
+
+  --sim-status-idle: #737373;
+  --sim-status-idle-bg: #f5f5f5;
+  --sim-status-idle-text: #404040;
+  --sim-status-busy: #f59e0b;
+  --sim-status-busy-bg: #fcd34d;
+  --sim-status-busy-text: #451a03;
+  --sim-status-down: #dc2626;
+  --sim-status-down-bg: #fee2e2;
+  --sim-status-down-text: #7f1d1d;
+  --sim-status-off-shift: #737373;
+  --sim-status-off-shift-bg: #e5e5e5;
+  --sim-status-off-shift-text: #737373;
+  --sim-status-completed: #059669;
+  --sim-status-completed-bg: #d1fae5;
+  --sim-status-completed-text: #064e3b;
+  --sim-status-warning: #f59e0b;
+  --sim-status-warning-bg: #fffbeb;
+  --sim-status-warning-border: #fde68a;
+  --sim-status-warning-text: #92400e;
+  --sim-status-error: #dc2626;
+  --sim-status-error-bg: #fef2f2;
+  --sim-status-error-text: #991b1b;
+
+  --sim-chart-grid: #e5e5e5;
+  --sim-chart-axis: #737373;
+  --sim-chart-cursor: #4f46e5;
+  --sim-chart-capacity: #b91c1c;
+
+  --sim-overlay-bg: rgb(10 10 10 / 0.4);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sim-app-bg: #0a0a0a;
+  --sim-panel-bg: #171717;
+  --sim-panel-border: #404040;
+  --sim-panel-border-soft: #303030;
+  --sim-panel-border-strong: #525252;
+  --sim-surface-bg: #0a0a0a;
+  --sim-surface-hover: #262626;
+  --sim-surface-active: #404040;
+
+  --sim-text-primary: #f5f5f5;
+  --sim-text-secondary: #d4d4d4;
+  --sim-text-muted: #a3a3a3;
+  --sim-text-faint: #737373;
+
+  --sim-accent: #6366f1;
+  --sim-accent-hover: #818cf8;
+  --sim-accent-text: #a5b4fc;
+  --sim-accent-soft: #262626;
+  --sim-accent-ring: #3730a3;
+
+  --sim-status-idle: #a3a3a3;
+  --sim-status-idle-bg: #262626;
+  --sim-status-idle-text: #d4d4d4;
+  --sim-status-busy: #f59e0b;
+  --sim-status-busy-bg: #78350f;
+  --sim-status-busy-text: #fef3c7;
+  --sim-status-down: #ef4444;
+  --sim-status-down-bg: #450a0a;
+  --sim-status-down-text: #fecaca;
+  --sim-status-off-shift: #a3a3a3;
+  --sim-status-off-shift-bg: #262626;
+  --sim-status-off-shift-text: #a3a3a3;
+  --sim-status-completed: #10b981;
+  --sim-status-completed-bg: #022c22;
+  --sim-status-completed-text: #6ee7b7;
+  --sim-status-warning: #f59e0b;
+  --sim-status-warning-bg: #262626;
+  --sim-status-warning-border: #92400e;
+  --sim-status-warning-text: #fcd34d;
+  --sim-status-error: #ef4444;
+  --sim-status-error-bg: #262626;
+  --sim-status-error-text: #fca5a5;
+
+  --sim-chart-grid: #404040;
+  --sim-chart-axis: #a3a3a3;
+  --sim-chart-cursor: #a5b4fc;
+  --sim-chart-capacity: #fca5a5;
+
+  --sim-overlay-bg: rgb(0 0 0 / 0.6);
+}
+
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  color-scheme: dark;
+}

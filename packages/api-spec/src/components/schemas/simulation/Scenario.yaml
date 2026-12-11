@@ -1,0 +1,94 @@
+title: Scenario
+description: |
+  Optional run scenario. Every field is optional; omitted fields take
+  defaults (horizonDays 365, warmupDays 0, seed 1, orders [], calendars []).
+  Bounds and cross-references are enforced by the API validator (400).
+  NOTE: order/calendar shapes are inlined (not $ref'd) for the same
+  validator-compiler reason documented on Schematic.
+type: object
+additionalProperties: false
+properties:
+  horizonDays:
+    type: integer
+    minimum: 1
+    maximum: 9007199254740991
+    default: 365
+  warmupDays:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    default: 0
+    description: Must satisfy warmupDays < horizonDays.
+  seed:
+    type: integer
+    minimum: 0
+    maximum: 9007199254740991
+    default: 1
+  orders:
+    type: array
+    default: []
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, item, quantity, releaseDay]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          examples: ["order-1"]
+        item:
+          type: string
+          minLength: 1
+          examples: ["widget"]
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        releaseDay:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Must satisfy releaseDay < horizonDays.
+        dueDay:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Optional; must not be before releaseDay.
+        priority:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+          description: Optional; must fit in a signed 32-bit integer.
+  calendars:
+    type: array
+    default: []
+    items:
+      type: object
+      additionalProperties: false
+      required: [blockId, periodDays, windows]
+      properties:
+        blockId:
+          type: string
+          minLength: 1
+          description: Must reference a schematic block with an enabled processor part; blockIds must be unique.
+          examples: ["assembler"]
+        periodDays:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+        windows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [startDay, endDay]
+            properties:
+              startDay:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+              endDay:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Must satisfy 0 <= startDay < endDay <= periodDays.

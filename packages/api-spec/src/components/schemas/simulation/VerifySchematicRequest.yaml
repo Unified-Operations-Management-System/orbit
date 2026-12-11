@@ -1,0 +1,13 @@
+title: VerifySchematicRequest
+description: |
+  Verification is schematic-only: a `scenario` field may be present for
+  request-shape compatibility with runs but is ignored (neither validated
+  nor forwarded).
+type: object
+additionalProperties: false
+required: [schematic]
+properties:
+  schematic:
+    $ref: Schematic.yaml
+  scenario:
+    $ref: Scenario.yaml

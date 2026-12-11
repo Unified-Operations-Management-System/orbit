@@ -2,7 +2,9 @@
 # The SQLite file lives in the orbit-data volume; `pnpm docker:reset` deletes it.
 services:
   api:
-    build: ./services/api
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
     # Dev data by default; `ORBIT_ENV=prod pnpm docker:up` runs the main (professor) data set.
     environment:
       ORBIT_ENV: ${ORBIT_ENV:-dev}

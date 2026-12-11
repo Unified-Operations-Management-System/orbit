@@ -1,0 +1,23 @@
+title: Diagnostic
+type: object
+additionalProperties: false
+required: [severity, path, message]
+properties:
+  severity:
+    type: string
+    enum: [error, warning, info]
+    examples: [error]
+  path:
+    type: string
+    minLength: 1
+    description: JSON-path-style location, e.g. "$.blocks[1]"; "$" when no narrower path is known.
+    examples: ["$.blocks[1]"]
+  message:
+    type: string
+    minLength: 1
+    examples: ["Destination cannot be reached with its configured item."]
+  blockId:
+    type: string
+    minLength: 1
+    description: Offending schematic block id, when known. Omitted (never null) otherwise.
+    examples: ["destination"]

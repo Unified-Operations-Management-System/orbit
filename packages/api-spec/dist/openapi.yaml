@@ -34,6 +34,8 @@ tags:
     description: Schedules, time and attendance and time corrections (HR Management).
   - name: cost
     description: Purchase orders, shipment charges and landed cost (Cost Analytics and Reporting).
+  - name: simulation
+    description: 'Factory simulation playground: verify, estimate and run factory_core schematics (Process).'
 paths:
   /health:
     get:
@@ -2651,6 +2653,123 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /simulation/runs:
+    post:
+      operationId: runSchematic
+      summary: Run a factory schematic
+      description: |
+        Validates the schematic (and scenario, when present), estimates the
+        output size, launches the simulator CLI with --layout-stdin, and
+        returns the ordered simulation events for playback. A scenario is
+        forwarded to the CLI as the envelope {"schematic": ..., "scenario":
+        ...}; without one the CLI applies its defaults (horizonDays 365,
+        warmupDays 0, seed 1). Runs whose estimated or actual output exceeds
+        the 16 MiB budget are rejected with 413 without (or while) executing.
+        When the CLI emits no events at all, deterministic demo events are
+        synthesized and labeled `source: demo`.
+      tags:
+        - simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunSchematicRequest'
+      responses:
+        '200':
+          description: Simulation completed; events available for playback.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          description: The schematic or scenario failed verification; `errors` are structured diagnostics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationResult'
+        '503':
+          $ref: '#/components/responses/UnexpectedError'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /simulation/runs/estimate:
+    post:
+      operationId: estimateSimulationRun
+      summary: Estimate a simulation run's output size
+      description: |
+        The same request validation as POST /simulation/runs but no CLI
+        execution and no 503 when the CLI is unconfigured. The numbers are
+        exactly the pre-flight estimate a run would be judged against.
+      tags:
+        - simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunSchematicRequest'
+      responses:
+        '200':
+          description: The pre-flight output-size estimate and the budget it is judged against.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstimateResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        default:
+          $ref: '#/components/responses/UnexpectedError'
+  /simulation/verify:
+    post:
+      operationId: verifySchematic
+      summary: Verify a factory schematic
+      description: |
+        Runs the simulator CLI with --verify and returns material-flow
+        diagnostics. Verification is schematic-only: a `scenario` field may
+        be present but is ignored (neither validated nor forwarded).
+      tags:
+        - simulation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifySchematicRequest'
+      responses:
+        '200':
+          description: The schematic passed verification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationResult'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: The schematic failed verification (or the CLI reported structured parse diagnostics); `errors` are structured diagnostics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationResult'
+        '503':
+          $ref: '#/components/responses/UnexpectedError'
         default:
           $ref: '#/components/responses/UnexpectedError'
 components:
@@ -5360,6 +5479,462 @@ components:
           description: One row per item and supplier, highest uplift first.
           items:
             $ref: '#/components/schemas/ItemLandedCost'
+    Schematic:
+      title: Schematic
+      description: |
+        Factory simulation grid schematic (schemaVersion "1.0"; ported from
+        factory_core's contract). 128x128 zero-based grid. Deeper rules (unique
+        ids, part fields per type, reachable sinks, positive delays) are enforced
+        by the API validator and the simulator CLI, not by this schema alone.
+        NOTE: block/connection shapes are inlined (not $ref'd) because the Go
+        OpenAPI validator's schema compiler fails to resolve deeply nested
+        component $refs (Schematic -> Block -> BlockConfig -> FactoryPart).
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - grid
+        - blocks
+        - connections
+      properties:
+        schemaVersion:
+          type: string
+          const: '1.0'
+          examples:
+            - '1.0'
+        grid:
+          type: object
+          additionalProperties: false
+          required:
+            - columns
+            - rows
+            - coordinateSystem
+          properties:
+            columns:
+              type: integer
+              const: 128
+              examples:
+                - 128
+            rows:
+              type: integer
+              const: 128
+              examples:
+                - 128
+            coordinateSystem:
+              type: string
+              const: zero-based
+              examples:
+                - zero-based
+        blocks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - position
+              - config
+            properties:
+              id:
+                type: string
+                minLength: 1
+                description: Block id, unique per schematic.
+                examples:
+                  - assembler
+              name:
+                type: string
+                minLength: 1
+                examples:
+                  - Assembler
+              position:
+                type: object
+                additionalProperties: false
+                required:
+                  - column
+                  - row
+                properties:
+                  column:
+                    type: integer
+                    minimum: 0
+                    maximum: 127
+                    examples:
+                      - 1
+                  row:
+                    type: integer
+                    minimum: 0
+                    maximum: 127
+                    examples:
+                      - 1
+              config:
+                type: object
+                additionalProperties: false
+                required:
+                  - capacityPerMinute
+                  - enabled
+                properties:
+                  capacityPerMinute:
+                    type: number
+                    minimum: 0
+                    description: Per-day capacity commands a block can process when enabled.
+                    examples:
+                      - 60
+                  enabled:
+                    type: boolean
+                    examples:
+                      - true
+                  parts:
+                    type: array
+                    description: |
+                      Functional parts attached to this block; part types must be
+                      unique. Fields beyond `type` are carried through verbatim
+                      to the simulator CLI, which (with the API validator)
+                      enforces them per type: source requires item,
+                      quantityPerCycle, intervalTicks; processor requires
+                      inputItem, outputItem, processingTicks, scrapPercent;
+                      buffer requires item, capacity, initialStock; sink
+                      requires item, quantityPerCycle.
+                    items:
+                      type: object
+                      required:
+                        - type
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - source
+                            - processor
+                            - buffer
+                            - sink
+                          examples:
+                            - processor
+                      additionalProperties: true
+        connections:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - from
+              - to
+            properties:
+              id:
+                type: string
+                minLength: 1
+                examples:
+                  - wire-1
+              from:
+                type: string
+                minLength: 1
+                description: Source block id; material flows from source to destination.
+                examples:
+                  - source
+              to:
+                type: string
+                minLength: 1
+                examples:
+                  - assembler
+              delayTicks:
+                type: integer
+                minimum: 1
+                default: 1
+                description: Transport delay; omitted means 1.
+                examples:
+                  - 2
+    Scenario:
+      title: Scenario
+      description: |
+        Optional run scenario. Every field is optional; omitted fields take
+        defaults (horizonDays 365, warmupDays 0, seed 1, orders [], calendars []).
+        Bounds and cross-references are enforced by the API validator (400).
+        NOTE: order/calendar shapes are inlined (not $ref'd) for the same
+        validator-compiler reason documented on Schematic.
+      type: object
+      additionalProperties: false
+      properties:
+        horizonDays:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          default: 365
+        warmupDays:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          default: 0
+          description: Must satisfy warmupDays < horizonDays.
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          default: 1
+        orders:
+          type: array
+          default: []
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - item
+              - quantity
+              - releaseDay
+            properties:
+              id:
+                type: string
+                minLength: 1
+                examples:
+                  - order-1
+              item:
+                type: string
+                minLength: 1
+                examples:
+                  - widget
+              quantity:
+                type: integer
+                minimum: 1
+                maximum: 9007199254740991
+              releaseDay:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Must satisfy releaseDay < horizonDays.
+              dueDay:
+                type: integer
+                minimum: 0
+                maximum: 9007199254740991
+                description: Optional; must not be before releaseDay.
+              priority:
+                type: integer
+                minimum: -2147483648
+                maximum: 2147483647
+                description: Optional; must fit in a signed 32-bit integer.
+        calendars:
+          type: array
+          default: []
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - blockId
+              - periodDays
+              - windows
+            properties:
+              blockId:
+                type: string
+                minLength: 1
+                description: Must reference a schematic block with an enabled processor part; blockIds must be unique.
+                examples:
+                  - assembler
+              periodDays:
+                type: integer
+                minimum: 1
+                maximum: 9007199254740991
+              windows:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - startDay
+                    - endDay
+                  properties:
+                    startDay:
+                      type: integer
+                      minimum: 0
+                      maximum: 9007199254740991
+                    endDay:
+                      type: integer
+                      minimum: 0
+                      maximum: 9007199254740991
+                      description: Must satisfy 0 <= startDay < endDay <= periodDays.
+    RunSchematicRequest:
+      title: RunSchematicRequest
+      type: object
+      additionalProperties: false
+      required:
+        - schematic
+      properties:
+        schematic:
+          $ref: '#/components/schemas/Schematic'
+        scenario:
+          $ref: '#/components/schemas/Scenario'
+    SimulationEvent:
+      title: SimulationEvent
+      description: |
+        One NDJSON record from the simulator CLI. `seq` strictly increases and
+        `time` (in days) is non-decreasing across a stream. Payload shapes are
+        type-specific and validated exactly (keys and value kinds) by the API
+        before a stream is returned; this schema intentionally leaves `payload`
+        as a free-form object because there are fifteen payload shapes (see
+        factory_core's simdomain eventPayloadKeys).
+      type: object
+      additionalProperties: false
+      required:
+        - seq
+        - time
+        - type
+        - payload
+      properties:
+        seq:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          examples:
+            - 0
+        time:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Simulation time in scenario ticks (days for compiled models).
+          examples:
+            - 0
+        type:
+          type: string
+          enum:
+            - order_released
+            - order_completed
+            - order_cancelled
+            - job_created
+            - job_moved
+            - step_started
+            - step_finished
+            - step_interrupted
+            - resource_failed
+            - resource_repaired
+            - resource_shift
+            - stock_changed
+            - stock_out
+            - day_snapshot
+            - run_summary
+          examples:
+            - day_snapshot
+        payload:
+          type: object
+          additionalProperties: true
+          description: Type-specific payload object.
+    RunResult:
+      title: RunResult
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - source
+        - events
+      properties:
+        status:
+          type: string
+          const: completed
+          examples:
+            - completed
+        source:
+          type: string
+          enum:
+            - simulator
+            - demo
+          description: |
+            Provenance of `events`: `simulator` when emitted by the simulator
+            CLI, `demo` exactly when the API synthesized demo events because the
+            CLI emitted none. Demo events must never be presented as simulator
+            output.
+          examples:
+            - simulator
+        events:
+          type: array
+          description: Ordered simulation events from CLI stdout (exactly one trailing `run_summary` record last), or synthesized demo events when CLI output was empty (no `run_summary`, no day snapshots).
+          items:
+            $ref: '#/components/schemas/SimulationEvent'
+    Diagnostic:
+      title: Diagnostic
+      type: object
+      additionalProperties: false
+      required:
+        - severity
+        - path
+        - message
+      properties:
+        severity:
+          type: string
+          enum:
+            - error
+            - warning
+            - info
+          examples:
+            - error
+        path:
+          type: string
+          minLength: 1
+          description: JSON-path-style location, e.g. "$.blocks[1]"; "$" when no narrower path is known.
+          examples:
+            - $.blocks[1]
+        message:
+          type: string
+          minLength: 1
+          examples:
+            - Destination cannot be reached with its configured item.
+        blockId:
+          type: string
+          minLength: 1
+          description: Offending schematic block id, when known. Omitted (never null) otherwise.
+          examples:
+            - destination
+    VerificationResult:
+      title: VerificationResult
+      type: object
+      additionalProperties: false
+      required:
+        - valid
+      properties:
+        valid:
+          type: boolean
+          examples:
+            - true
+        message:
+          type: string
+          description: Human-readable verdict on success.
+          examples:
+            - Schematic is valid.
+        errors:
+          type: array
+          description: Structured diagnostics on failure; `blockId` is present only when the producer knows the offending block.
+          items:
+            $ref: '#/components/schemas/Diagnostic'
+    EstimateResult:
+      title: EstimateResult
+      type: object
+      additionalProperties: false
+      required:
+        - estimatedBytes
+        - budgetBytes
+      properties:
+        estimatedBytes:
+          type: integer
+          minimum: 0
+          description: Conservative upper-bound estimate of the run's NDJSON output bytes, using the same estimator as the run pre-flight check.
+          examples:
+            - 123456
+        budgetBytes:
+          type: integer
+          const: 16777216
+          description: The 16 MiB output budget runs are judged against.
+          examples:
+            - 16777216
+    VerifySchematicRequest:
+      title: VerifySchematicRequest
+      description: |
+        Verification is schematic-only: a `scenario` field may be present for
+        request-shape compatibility with runs but is ignored (neither validated
+        nor forwarded).
+      type: object
+      additionalProperties: false
+      required:
+        - schematic
+      properties:
+        schematic:
+          $ref: '#/components/schemas/Schematic'
+        scenario:
+          $ref: '#/components/schemas/Scenario'
   responses:
     UnexpectedError:
       description: Unexpected error.

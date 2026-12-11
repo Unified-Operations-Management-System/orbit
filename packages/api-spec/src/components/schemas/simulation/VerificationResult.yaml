@@ -1,0 +1,17 @@
+title: VerificationResult
+type: object
+additionalProperties: false
+required: [valid]
+properties:
+  valid:
+    type: boolean
+    examples: [true]
+  message:
+    type: string
+    description: Human-readable verdict on success.
+    examples: ["Schematic is valid."]
+  errors:
+    type: array
+    description: Structured diagnostics on failure; `blockId` is present only when the producer knows the offending block.
+    items:
+      $ref: Diagnostic.yaml

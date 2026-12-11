@@ -1,0 +1,45 @@
+post:
+  operationId: runSchematic
+  summary: Run a factory schematic
+  description: |
+    Validates the schematic (and scenario, when present), estimates the
+    output size, launches the simulator CLI with --layout-stdin, and
+    returns the ordered simulation events for playback. A scenario is
+    forwarded to the CLI as the envelope {"schematic": ..., "scenario":
+    ...}; without one the CLI applies its defaults (horizonDays 365,
+    warmupDays 0, seed 1). Runs whose estimated or actual output exceeds
+    the 16 MiB budget are rejected with 413 without (or while) executing.
+    When the CLI emits no events at all, deterministic demo events are
+    synthesized and labeled `source: demo`.
+  tags: [simulation]
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../../components/schemas/simulation/RunSchematicRequest.yaml
+  responses:
+    "200":
+      description: Simulation completed; events available for playback.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/simulation/RunResult.yaml
+    "401":
+      $ref: ../../components/responses/Unauthorized.yaml
+    "403":
+      $ref: ../../components/responses/Forbidden.yaml
+    "400":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    "413":
+      $ref: ../../components/responses/ValidationFailed.yaml
+    "422":
+      description: The schematic or scenario failed verification; `errors` are structured diagnostics.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/schemas/simulation/VerificationResult.yaml
+    "503":
+      $ref: ../../components/responses/UnexpectedError.yaml
+    default:
+      $ref: ../../components/responses/UnexpectedError.yaml
