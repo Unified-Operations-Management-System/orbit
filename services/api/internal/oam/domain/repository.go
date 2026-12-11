@@ -40,6 +40,10 @@ type SessionStore interface {
 	GetByTokenHash(ctx context.Context, hash []byte) (Session, error)
 	// Revoke records that the session ended at at. Unknown IDs are a no-op.
 	Revoke(ctx context.Context, id SessionID, at time.Time) error
+	// RevokeByMember records that every live session of member ended at at.
+	// Unknown members are a no-op, and sessions already ended keep their
+	// first revocation time.
+	RevokeByMember(ctx context.Context, member MemberID, at time.Time) error
 }
 
 // PolicyStore persists each organization's sign-in policy. Get returns

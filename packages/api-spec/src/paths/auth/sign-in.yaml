@@ -24,6 +24,8 @@ post:
             $ref: ../../components/schemas/auth/SignInResponse.yaml
     "401":
       $ref: ../../components/responses/Unauthorized.yaml
+    "429":
+      $ref: ../../components/responses/TooManyRequests.yaml
     "422":
       $ref: ../../components/responses/ValidationFailed.yaml
     default:

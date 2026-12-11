@@ -67,3 +67,32 @@ jobs:
           revision: HEAD:packages/api-spec/dist/openapi.yaml
           fail-on: ERR
           github-token: ${{ github.token }}
+
+  # Proof that both production images build. Builds only (push: false);
+  # nothing is published. API first so it fails fast before the larger web build.
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: services/api
+          file: services/api/Dockerfile
+          push: false
+          tags: orbit-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          tags: orbit-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

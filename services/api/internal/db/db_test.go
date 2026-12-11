@@ -52,6 +52,32 @@ func TestMigrateSeedAndRestart(t *testing.T) {
 	}
 }
 
+func TestSeedRefusesOtherEnv(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := area(map[string]string{
+		"migrations/202611110900_demo_init.sql": "CREATE TABLE demo_things (id INTEGER PRIMARY KEY, name TEXT NOT NULL);",
+		"seed/dev/202611111001_demo_rows.sql":   "INSERT INTO demo_things (name) VALUES ('a');",
+	})
+	if _, err := db.Migrate(ctx, conn, src); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Seed(ctx, conn, db.Dev, src); err != nil {
+		t.Fatal(err)
+	}
+	// The same file under prod must refuse, not silently keep dev-seeded users.
+	if _, err := db.Seed(ctx, conn, db.Prod, src); err == nil || !strings.Contains(err.Error(), "seeded as \"dev\"") {
+		t.Fatalf("seed as prod over a dev-seeded db: want env-mismatch error, got %v", err)
+	}
+	// Re-seeding for the env it was seeded as stays a no-op.
+	if _, err := db.Seed(ctx, conn, db.Dev, src); err != nil {
+		t.Fatalf("re-seed as dev: %v", err)
+	}
+}
+
 func TestBadFileNamesAreRejected(t *testing.T) {
 	ctx := context.Background()
 	conn, _ := db.Open(ctx, ":memory:")

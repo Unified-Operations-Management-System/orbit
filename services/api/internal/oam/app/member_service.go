@@ -32,6 +32,7 @@ type MemberService struct {
 	invites     domain.InviteRepository
 	newToken    InviteTokenGenerator
 	credentials CredentialSetter
+	sessions    domain.SessionStore
 }
 
 // Deps are MemberService's collaborators.
@@ -46,12 +47,13 @@ type Deps struct {
 	Invites     domain.InviteRepository
 	NewToken    InviteTokenGenerator
 	Credentials CredentialSetter
+	Sessions    domain.SessionStore
 }
 
 // NewMemberService wires a MemberService from its collaborators.
 func NewMemberService(d Deps) *MemberService {
 	return &MemberService{repo: d.Members, perms: d.Permissions, audit: d.Audit, tx: d.Tx, mailer: d.Mailer,
-		clock: d.Clock, newID: d.NewID, invites: d.Invites, newToken: d.NewToken, credentials: d.Credentials}
+		clock: d.Clock, newID: d.NewID, invites: d.Invites, newToken: d.NewToken, credentials: d.Credentials, sessions: d.Sessions}
 }
 
 // can checks p against the company's current permission matrix.
@@ -67,6 +69,21 @@ func (s *MemberService) can(ctx context.Context, p Principal, a domain.Action) e
 func (s *MemberService) saveAndRecord(ctx context.Context, p Principal, m domain.Member, action domain.AuditAction, summary string) error {
 	return s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.repo.Save(ctx, m); err != nil {
+			return err
+		}
+		return s.record(ctx, p, action, summary)
+	})
+}
+
+// saveAndRecordRevokingSessions saves m, revokes m's existing sessions and
+// records its audit entry in one transaction, so a failed revocation rolls
+// the member change and the audit entry back with it.
+func (s *MemberService) saveAndRecordRevokingSessions(ctx context.Context, p Principal, m domain.Member, action domain.AuditAction, summary string) error {
+	return s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.Save(ctx, m); err != nil {
+			return err
+		}
+		if err := s.sessions.RevokeByMember(ctx, m.ID, s.clock.Now()); err != nil {
 			return err
 		}
 		return s.record(ctx, p, action, summary)
@@ -380,8 +397,8 @@ func (s *MemberService) ApproveMember(ctx context.Context, p Principal, id domai
 	return m, nil
 }
 
-// DeactivateMember deactivates a member of the caller's organization. The
-// optional reason is kept in the audit history.
+// DeactivateMember deactivates a member of the caller's organization and ends
+// their existing sessions. The optional reason is kept in the audit history.
 func (s *MemberService) DeactivateMember(ctx context.Context, p Principal, id domain.MemberID, reason string) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionDeactivateMember); err != nil {
 		return domain.Member{}, err
@@ -401,14 +418,16 @@ func (s *MemberService) DeactivateMember(ctx context.Context, p Principal, id do
 	if reason != "" {
 		summary = fmt.Sprintf("Deactivated %s — %s", m.Name, reason)
 	}
-	if err := s.saveAndRecord(ctx, p, m, domain.AuditMemberDeactivated, summary); err != nil {
+	if err := s.saveAndRecordRevokingSessions(ctx, p, m, domain.AuditMemberDeactivated, summary); err != nil {
 		return domain.Member{}, err
 	}
 	return m, nil
 }
 
-// ChangeRole gives a member a new role (UC-OAM-06). Who may do it comes from the
-// company's matrix; nobody becomes Owner and the owner's role can't change.
+// ChangeRole gives a member a new role (UC-OAM-06) and ends their existing
+// sessions, so a token issued under the old role stops authenticating. Who may
+// do it comes from the company's matrix; nobody becomes Owner and the owner's
+// role can't change.
 func (s *MemberService) ChangeRole(ctx context.Context, p Principal, id domain.MemberID, role string) (domain.Member, error) {
 	if err := s.can(ctx, p, domain.ActionAssignRoles); err != nil {
 		return domain.Member{}, err
@@ -425,7 +444,7 @@ func (s *MemberService) ChangeRole(ctx context.Context, p Principal, id domain.M
 	if err := m.ChangeRole(r); err != nil {
 		return domain.Member{}, err
 	}
-	if err := s.saveAndRecord(ctx, p, m, domain.AuditRoleChanged, fmt.Sprintf("Changed %s's role from %s to %s", m.Name, old, m.Role)); err != nil {
+	if err := s.saveAndRecordRevokingSessions(ctx, p, m, domain.AuditRoleChanged, fmt.Sprintf("Changed %s's role from %s to %s", m.Name, old, m.Role)); err != nil {
 		return domain.Member{}, err
 	}
 	return m, nil

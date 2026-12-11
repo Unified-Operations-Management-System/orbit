@@ -18,7 +18,7 @@
     "gen": "turbo run generate",
     "api:breaking": "pnpm --filter @orbit/api-spec run breaking",
     "api:changelog": "pnpm --filter @orbit/api-spec run changelog",
-    "generate": "pnpm --filter @orbit/api-client generate && cd services/api && go generate ./...",
+    "generate": "turbo run generate",
     "start:prod": "pnpm --filter api dev:prod",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",

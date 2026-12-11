@@ -90,6 +90,19 @@ func (s *SQLiteSessionStore) Revoke(ctx context.Context, id domain.SessionID, at
 	return nil
 }
 
+// RevokeByMember records the end of every live session of a member. Sessions
+// already ended keep their first revocation time; an unknown member matches
+// no rows and is a no-op.
+func (s *SQLiteSessionStore) RevokeByMember(ctx context.Context, member domain.MemberID, at time.Time) error {
+	_, err := db.Q(ctx, s.db).ExecContext(ctx,
+		`UPDATE oam_sessions SET revoked_at = ? WHERE member_id = ? AND revoked_at IS NULL`,
+		formatTime(at), string(member))
+	if err != nil {
+		return fmt.Errorf("revoke sessions for member %s: %w", member, err)
+	}
+	return nil
+}
+
 func oneSession(row *sql.Row) (domain.Session, error) {
 	var (
 		session              domain.Session

@@ -1,0 +1,9 @@
+# Build context is services/api itself, so the repo-root .dockerignore does not
+# apply here. Keep local databases, build output and secrets out of the context.
+data/
+bin/
+.env
+.env.*
+*.db
+*.db-shm
+*.db-wal

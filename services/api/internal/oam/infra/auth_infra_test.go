@@ -159,6 +159,44 @@ func authStoreContract(t *testing.T, newStores func(*testing.T) (domain.Credenti
 		t.Fatalf("revoked session = %+v, %v", got, err)
 	}
 
+	// RevokeByMember ends every live session of one member, keeps the first
+	// revocation time of sessions already ended, leaves other members alone,
+	// and is a no-op for an unknown member.
+	for _, s := range []domain.Session{
+		sessionFor("m-2", "member-token-a", now),
+		sessionFor("m-2", "member-token-b", now),
+		sessionFor("m-3", "other-token", now),
+	} {
+		if err := sessions.Create(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := sessions.RevokeByMember(ctx, "m-missing", now.Add(2*time.Minute)); err != nil {
+		t.Fatalf("RevokeByMember for unknown member: %v", err)
+	}
+	if err := sessions.RevokeByMember(ctx, "m-2", now.Add(2*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	revokedAt := func(token string) time.Time {
+		t.Helper()
+		got, err := sessions.GetByTokenHash(ctx, domain.HashToken(token))
+		if err != nil {
+			t.Fatalf("GetByTokenHash %s: %v", token, err)
+		}
+		return got.RevokedAt
+	}
+	for _, token := range []string{"member-token-a", "member-token-b"} {
+		if got := revokedAt(token); !got.Equal(now.Add(2 * time.Minute)) {
+			t.Fatalf("%s revoked at %v, want %v", token, got, now.Add(2*time.Minute))
+		}
+	}
+	if got := revokedAt("token"); !got.Equal(now.Add(time.Minute)) {
+		t.Fatalf("already-revoked session changed to %v, want first revocation %v", got, now.Add(time.Minute))
+	}
+	if got := revokedAt("other-token"); !got.IsZero() {
+		t.Fatalf("other member's session revoked at %v, want live", got)
+	}
+
 	if policy, err := policies.Get(ctx, infra.DemoOrg); err != nil || !policy.Allowed(domain.RoleOwner, domain.AuthMethodPassword) {
 		t.Fatalf("default policy = %+v, %v", policy, err)
 	}

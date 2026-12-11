@@ -11,5 +11,6 @@ properties:
     examples: [Casey Brown]
   password:
     type: string
-    description: Sign-in password to set on accepting; sent only where password sign-in is used.
+    minLength: 8
+    description: Sign-in password to set on accepting (at least 8 characters); sent only where password sign-in is used.
     examples: [correct-horse-battery-staple]

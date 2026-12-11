@@ -61,6 +61,7 @@ func newTestAPI(t *testing.T) *testAPI {
 		Invites:     infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
 		NewToken:    infra.NewInviteTokenGenerator(),
 		Credentials: app.NoopCredentialSetter{},
+		Sessions:    infra.NewMemorySessionStore(),
 	})
 	authSvc := app.NewAuthService(app.AuthDeps{
 		Members:     members,

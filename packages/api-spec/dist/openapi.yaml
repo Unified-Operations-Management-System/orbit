@@ -39,7 +39,7 @@ paths:
     get:
       operationId: getHealth
       summary: Health check
-      description: Returns `ok` when the API process is up.
+      description: Returns `ok` when the API process is up and its database is reachable.
       tags:
         - system
       responses:
@@ -49,6 +49,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+        '503':
+          description: The API process is up but its database is unreachable, so it is not ready to serve traffic.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: database unavailable
         default:
           $ref: '#/components/responses/UnexpectedError'
   /todos:
@@ -196,6 +206,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /auth/sign-out:
@@ -3140,7 +3152,8 @@ components:
             - Casey Brown
         password:
           type: string
-          description: Sign-in password to set on accepting; sent only where password sign-in is used.
+          minLength: 8
+          description: Sign-in password to set on accepting (at least 8 characters); sent only where password sign-in is used.
           examples:
             - correct-horse-battery-staple
     ChangeRoleRequest:
@@ -5391,6 +5404,22 @@ components:
             title: Unauthorized
             status: 401
             detail: not signed in
+    TooManyRequests:
+      description: Too many attempts; wait the interval in Retry-After before trying again.
+      headers:
+        Retry-After:
+          description: Seconds until the attempt window opens again.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Too Many Requests
+            status: 429
+            detail: too many sign-in attempts
     Forbidden:
       description: Signed in, but your role may not do this.
       content:

@@ -4,3 +4,11 @@
 **/bin
 **/tmp
 .git
+# Local secrets and databases must never enter a build context.
+**/.env
+**/.env.*
+**/data
+*.db
+*.db-shm
+*.db-wal
+**/build

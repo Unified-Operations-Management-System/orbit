@@ -1,0 +1,15 @@
+description: Too many attempts; wait the interval in Retry-After before trying again.
+headers:
+  Retry-After:
+    description: Seconds until the attempt window opens again.
+    schema:
+      type: integer
+      minimum: 1
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/common/Problem.yaml
+    example:
+      title: Too Many Requests
+      status: 429
+      detail: too many sign-in attempts

@@ -83,8 +83,16 @@ const readToken = (): string | null => {
   }
 };
 
-/** Authorization header for the signed-in member: the session token when there is one, else the dev role. */
-export const authHeaders = (role: Role) => ({ Authorization: `Bearer ${readToken() ?? `dev:${role}`}` });
+/**
+ * Authorization header for the signed-in member: the session token when there is
+ * one. The dev:<role> fallback exists only so the non-production demo sign-in
+ * works; production builds never mint one (the API rejects dev tokens in prod
+ * anyway, and an empty Bearer is ignored).
+ */
+export const authHeaders = (role: Role) => {
+  const token = readToken() ?? (process.env.NODE_ENV === "production" ? "" : `dev:${role}`);
+  return { Authorization: token ? `Bearer ${token}` : "" };
+};
 
 export function useRole(): RoleState {
   const ctx = useContext(RoleContext);

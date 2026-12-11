@@ -1,5 +1,5 @@
-// Package app assembles the HTTP stack: CORS → contract validation → generated
-// router → handlers.
+// Package app assembles the HTTP stack: CORS → body limit → contract
+// validation → generated router → handlers.
 package app
 
 import (
@@ -62,6 +62,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		Invites:     infra.NewSQLiteInviteRepository(conn),
 		NewToken:    infra.NewInviteTokenGenerator(),
 		Credentials: authService,
+		Sessions:    sessions,
 	})
 	teamService := oam.NewTeamService(infra.NewSQLiteTeamRepository(conn), members)
 
@@ -81,7 +82,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 		Permissions: infra.NewSQLitePermissionRepository(conn), Tx: costinfra.Tx{DB: conn}, Clock: clock, NewID: costinfra.NewID,
 	})
 
-	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, teamService, authService, hrService, costService), nil, oapi.StrictHTTPServerOptions{
+	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, teamService, authService, hrService, costService, server.WithHealthPinger(conn)), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
 		},
@@ -113,5 +114,7 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 	mux.Handle("GET /docs", httpx.DocsHandler())
 	mux.Handle("/", httpx.RequestValidator(validationSpec)(server.Authenticate(auth)(api)))
 
-	return httpx.CORS(allowedOrigins, mux), nil
+	// The body limit sits inside CORS (so preflights still short-circuit there)
+	// but ahead of the validator, covering unauthenticated endpoints too.
+	return httpx.CORS(allowedOrigins, httpx.LimitBody(mux)), nil
 }

@@ -75,9 +75,41 @@ func fixture(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *
 			}
 			return domain.MemberID("m-new-" + strconv.Itoa(n))
 		},
-		Invites: invites, NewToken: infra.NewInviteTokenGenerator(),
+		Invites: invites, NewToken: infra.NewInviteTokenGenerator(), Sessions: infra.NewMemorySessionStore(),
 	})
 	return svc, repo, mailer, clock, invites
+}
+
+// fixtureWithSessions is fixture plus the session store the service was wired
+// with, so revocation tests can seed pre-existing sessions and authenticate
+// against the same store.
+func fixtureWithSessions(t *testing.T) (*app.MemberService, *infra.MemoryMemberRepository, *fakeClock, *infra.MemorySessionStore) {
+	t.Helper()
+	now := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
+	repo := infra.NewMemoryMemberRepository(infra.DemoMembers(now)...)
+	clock := &fakeClock{now: now}
+	sessions := infra.NewMemorySessionStore()
+	svc := app.NewMemberService(app.Deps{
+		Members: repo, Permissions: infra.NewMemoryPermissionRepository(), Audit: &infra.MemoryAuditLog{},
+		Tx: app.NoTx{}, Mailer: &recordingMailer{}, Clock: clock,
+		NewID:    func() domain.MemberID { return "m-new" },
+		Invites:  infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
+		NewToken: infra.NewInviteTokenGenerator(),
+		Sessions: sessions,
+	})
+	return svc, repo, clock, sessions
+}
+
+// seedSession stores a live session for member behind token, as a sign-in would.
+func seedSession(t *testing.T, sessions *infra.MemorySessionStore, clock *fakeClock, member domain.MemberID, token string) {
+	t.Helper()
+	session := domain.Session{
+		ID: domain.SessionID("s-" + token), TokenHash: domain.HashToken(token), MemberID: member,
+		Method: domain.AuthMethodPassword, CreatedAt: clock.now, ExpiresAt: clock.now.Add(time.Hour),
+	}
+	if err := sessions.Create(context.Background(), session); err != nil {
+		t.Fatalf("seeding session for %s: %v", member, err)
+	}
 }
 
 func principalFor(t *testing.T, repo domain.MemberRepository, id domain.MemberID) app.Principal {
@@ -223,6 +255,7 @@ func TestInviteMember(t *testing.T) {
 			Clock:   &fakeClock{now: time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)},
 			NewID:   func() domain.MemberID { return "m-new" },
 			Invites: infra.NewSQLiteInviteRepository(conn), NewToken: infra.NewInviteTokenGenerator(),
+			Sessions: infra.NewSQLiteSessionStore(conn),
 		})
 		owner := app.Principal{MemberID: "m-1", OrgID: infra.DemoOrg, Role: domain.RoleOwner, Email: "riley@example.com", Name: "Riley Chen"}
 
@@ -400,6 +433,7 @@ func TestResendInvite(t *testing.T) {
 			Tx: app.NoTx{}, Mailer: failingMailer{err: errors.New("smtp down")}, Clock: &fakeClock{now: now},
 			NewID:   func() domain.MemberID { return "m-new" },
 			Invites: invites, NewToken: infra.NewInviteTokenGenerator(), Credentials: app.NoopCredentialSetter{},
+			Sessions: infra.NewMemorySessionStore(),
 		})
 		owner := app.Principal{MemberID: "m-1", OrgID: infra.DemoOrg, Role: domain.RoleOwner, Email: "alex@example.com", Name: "Alex Morgan"}
 
@@ -559,6 +593,93 @@ func TestDeactivateMember(t *testing.T) {
 	})
 }
 
+// Deactivating a member must end every session they already hold, however the
+// session was issued. Other members' sessions are unaffected. Authenticate
+// alone would also reject a deactivated member, so the stored session's
+// RevokedAt is checked too: it proves the revocation ran.
+func TestDeactivateMemberRevokesExistingSessions(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, clock, sessions := fixtureWithSessions(t)
+	auth := infra.NewSessionAuthenticator(sessions, repo, infra.DemoOrg, clock)
+
+	seedSession(t, sessions, clock, "m-3", "sam-token")
+	seedSession(t, sessions, clock, "m-2", "other-token")
+	if _, err := auth.Authenticate(ctx, "sam-token"); err != nil {
+		t.Fatalf("pre-existing session does not authenticate: %v", err)
+	}
+	hr := principalFor(t, repo, "m-4")
+	if _, err := svc.DeactivateMember(ctx, hr, "m-3", ""); err != nil {
+		t.Fatalf("DeactivateMember: %v", err)
+	}
+	if _, err := auth.Authenticate(ctx, "sam-token"); !errors.Is(err, app.ErrUnauthenticated) {
+		t.Fatalf("session after DeactivateMember: got %v, want ErrUnauthenticated", err)
+	}
+	stored, err := sessions.GetByTokenHash(ctx, domain.HashToken("sam-token"))
+	if err != nil {
+		t.Fatalf("stored session: %v", err)
+	}
+	if stored.RevokedAt.IsZero() {
+		t.Fatal("stored session was not revoked by DeactivateMember")
+	}
+	other, err := sessions.GetByTokenHash(ctx, domain.HashToken("other-token"))
+	if err != nil {
+		t.Fatalf("other member's stored session: %v", err)
+	}
+	if !other.RevokedAt.IsZero() {
+		t.Fatal("other member's session was revoked")
+	}
+	if p, err := auth.Authenticate(ctx, "other-token"); err != nil || p.MemberID != "m-2" {
+		t.Fatalf("other member's session: got %+v, %v; want m-2", p, err)
+	}
+}
+
+// Changing a member's role must end every session they already hold, so a
+// token issued under the old role stops authenticating. The member stays
+// active, other members' sessions are unaffected, and a session started after
+// the change authenticates with the new role.
+func TestChangeRoleRevokesExistingSessions(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, clock, sessions := fixtureWithSessions(t)
+	auth := infra.NewSessionAuthenticator(sessions, repo, infra.DemoOrg, clock)
+
+	seedSession(t, sessions, clock, "m-3", "sam-token-1")
+	seedSession(t, sessions, clock, "m-3", "sam-token-2")
+	seedSession(t, sessions, clock, "m-2", "other-token")
+	for _, token := range []string{"sam-token-1", "sam-token-2"} {
+		if _, err := auth.Authenticate(ctx, token); err != nil {
+			t.Fatalf("pre-existing session %q does not authenticate: %v", token, err)
+		}
+	}
+	owner := principalFor(t, repo, "m-1")
+	m, err := svc.ChangeRole(ctx, owner, "m-3", "Supervisor")
+	if err != nil {
+		t.Fatalf("ChangeRole: %v", err)
+	}
+	if m.Role != domain.RoleSupervisor || m.Status != domain.StatusActive {
+		t.Fatalf("member = %+v, want an active Supervisor", m)
+	}
+	for _, token := range []string{"sam-token-1", "sam-token-2"} {
+		if _, err := auth.Authenticate(ctx, token); !errors.Is(err, app.ErrUnauthenticated) {
+			t.Fatalf("session %q after ChangeRole: got %v, want ErrUnauthenticated", token, err)
+		}
+		stored, err := sessions.GetByTokenHash(ctx, domain.HashToken(token))
+		if err != nil {
+			t.Fatalf("stored session %q: %v", token, err)
+		}
+		if stored.RevokedAt.IsZero() {
+			t.Fatalf("stored session %q was not revoked by ChangeRole", token)
+		}
+	}
+	if p, err := auth.Authenticate(ctx, "other-token"); err != nil || p.MemberID != "m-2" {
+		t.Fatalf("other member's session: got %+v, %v; want m-2", p, err)
+	}
+	// A session started after the change authenticates with the new role.
+	seedSession(t, sessions, clock, "m-3", "sam-new-token")
+	if p, err := auth.Authenticate(ctx, "sam-new-token"); err != nil || p.MemberID != "m-3" || p.Role != domain.RoleSupervisor {
+		t.Fatalf("new session: got %+v, %v; want m-3 as Supervisor", p, err)
+	}
+}
+
 func TestSession(t *testing.T) {
 	ctx := context.Background()
 
@@ -673,6 +794,7 @@ func serviceWithCredentials(t *testing.T, creds *recordingCredentials) (*app.Mem
 		NewID:    func() domain.MemberID { return "m-new" },
 		Invites:  infra.NewMemoryInviteRepository(map[domain.OrgID]string{infra.DemoOrg: "INVEX Foods (demo)"}),
 		NewToken: infra.NewInviteTokenGenerator(), Credentials: creds,
+		Sessions: infra.NewMemorySessionStore(),
 	})
 	return svc, repo, mailer, clock
 }

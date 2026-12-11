@@ -371,7 +371,10 @@ and `production` (store builds, then `npx eas-cli@latest submit`).
 | Variable | App | Default | Notes |
 |---|---|---|---|
 | `PORT` | api | `8080` | |
-| `ALLOWED_ORIGINS` | api | `http://localhost:8081` | Browser origins allowed cross-origin (Expo web). Set `""` in production to disable. |
+| `ORBIT_ENV` | api | **required — no default (unset exits at startup)** | `dev` (demo seed, dev authenticator) or `prod` (real sessions only). The API Docker image defaults to `prod`; Compose defaults to `dev` unless you set `ORBIT_ENV=prod`. |
+| `DB_PATH` | api | `data/orbit-dev.db` (dev) / `data/orbit.db` (prod) | SQLite file. Compose sets `/data/orbit-${ORBIT_ENV}.db` on the `orbit-data` volume; the API image sets `/data/orbit.db` — mount a volume at `/data` or the data is ephemeral. |
+| `ALLOWED_ORIGINS` | api | `http://localhost:8081` | Browser origins allowed cross-origin (Expo web). Set `""` in production to disable (the API Docker image does). |
+| `ORBIT_TRUSTED_PROXY_HOPS` + `ORBIT_TRUSTED_PROXY_CIDRS` | api | unset (`X-Forwarded-For` ignored) | Set **both** only behind a known reverse proxy: hop count, and the proxies' source CIDRs (comma-separated). Without them the client IP used for sign-in rate limiting and site policy is the proxy's address. |
 | `API_URL` | web | `http://localhost:8080` | Needed at **build time and runtime**; Next.js bakes the rewrite into the build. |
 | `EXPO_PUBLIC_API_URL` | mobile | unset in dev | Set per EAS profile for deployed APIs. Inlined into the app bundle, so **never put secrets in `EXPO_PUBLIC_*`**. |
 | `EXPO_PUBLIC_API_PORT` | mobile | `8080` | Dev only. Set `4010` to use the mock server. |
@@ -433,6 +436,10 @@ Work is "done" when it is merged into the main branch and covered by tests.
   and `apps/web/Dockerfile` and runs them together.
 - **API + web:** the same two images run on any container platform. The target is
   Kubernetes, with the SQLite file on a persistent volume (hosting and auth are decided next term).
+- **Request size:** the API rejects request bodies over **1 MiB** with `413`
+  (`application/problem+json`) before validation or authentication, including on
+  unauthenticated endpoints. The cap is fixed in code (`httpx.MaxRequestBodyBytes`),
+  not an environment variable; raise the constant if a future payload needs more.
 - **Mobile:** EAS Build and Submit (see [Mobile development](#mobile-development)).
   Production builds must use an **https** API URL; iOS and Android block plain http.
 

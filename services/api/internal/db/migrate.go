@@ -150,7 +150,13 @@ func Seed(ctx context.Context, conn *sql.DB, env Env, sources ...Source) (loaded
 	var seededAs string
 	switch err := conn.QueryRowContext(ctx, `SELECT value FROM orbit_meta WHERE key = 'seeded'`).Scan(&seededAs); {
 	case err == nil:
-		return nil, nil // seeded before
+		if seededAs != string(env) {
+			// A dev-seeded file pointed at prod (shared volume, wrong DB_PATH)
+			// would silently keep demo users the prod authenticator accepts.
+			// Fail closed, like ParseEnv: use a fresh file for this env.
+			return nil, fmt.Errorf("database was seeded as %q, but ORBIT_ENV is %q: refusing to run against another env's data (use a fresh DB_PATH for %s, or reset this file)", seededAs, env, env)
+		}
+		return nil, nil // seeded before, for this env
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, err
 	}

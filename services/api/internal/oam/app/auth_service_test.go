@@ -628,6 +628,106 @@ func TestSetPassword(t *testing.T) {
 	}
 }
 
+// A credential change must end every session the member already holds: a token
+// issued under the old password must not keep authenticating. Other members'
+// sessions are unaffected, and a refused change revokes nothing.
+func TestSetPasswordRevokesExistingSessions(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+	auth := infra.NewSessionAuthenticator(f.sessions, f.members, infra.DemoOrg, f.clock)
+
+	signIn := func(email, password string) string {
+		t.Helper()
+		token, _, _, err := f.svc.SignIn(ctx, passwordSignIn(email, password))
+		if err != nil {
+			t.Fatalf("SignIn %s: %v", email, err)
+		}
+		return token
+	}
+	mustAuth := func(token string, want domain.MemberID) {
+		t.Helper()
+		p, err := auth.Authenticate(ctx, token)
+		if err != nil || p.MemberID != want {
+			t.Fatalf("Authenticate = %+v, %v; want %s", p, err, want)
+		}
+	}
+	mustReject := func(token string) {
+		t.Helper()
+		if _, err := auth.Authenticate(ctx, token); !errors.Is(err, app.ErrUnauthenticated) {
+			t.Fatalf("Authenticate: got %v, want ErrUnauthenticated", err)
+		}
+	}
+
+	alexToken1 := signIn("alex@example.com", infra.DemoPassword)
+	alexToken2 := signIn("alex@example.com", infra.DemoPassword)
+	samToken := signIn("sam@example.com", infra.DemoPassword)
+
+	// A refused change revokes nothing.
+	if err := f.svc.SetPassword(ctx, "m-1", "short"); err == nil {
+		t.Fatal("SetPassword accepted a 5-character password")
+	}
+	mustAuth(alexToken1, "m-1")
+
+	if err := f.svc.SetPassword(ctx, "m-1", "correct-horse-battery"); err != nil {
+		t.Fatalf("SetPassword: %v", err)
+	}
+	mustReject(alexToken1)
+	mustReject(alexToken2)
+	mustAuth(samToken, "m-3")
+
+	// A session started with the new password authenticates.
+	mustAuth(signIn("alex@example.com", "correct-horse-battery"), "m-1")
+}
+
+// Revoking a badge must end every session the member already holds, however
+// they signed in. Other members' sessions are unaffected.
+func TestRevokeBadgeRevokesExistingSessions(t *testing.T) {
+	ctx := context.Background()
+	f := newAuthFixture(t)
+	auth := infra.NewSessionAuthenticator(f.sessions, f.members, infra.DemoOrg, f.clock)
+	owner := principalFor(t, f.members, "m-1")
+
+	badge, err := f.svc.IssueBadge(ctx, owner, "m-3", "1234")
+	if err != nil {
+		t.Fatalf("IssueBadge: %v", err)
+	}
+	device, err := f.svc.RegisterKioskDevice(ctx, owner, "Line 1 tablet")
+	if err != nil {
+		t.Fatalf("RegisterKioskDevice: %v", err)
+	}
+	badgeToken, _, member, err := f.svc.SignIn(ctx, app.SignInInput{
+		Method: "badge_qr", BadgeCode: badge.Code, PIN: "1234", KioskDevice: device.Token,
+	})
+	if err != nil || member.ID != "m-3" {
+		t.Fatalf("badge SignIn = %+v, %v; want m-3", member, err)
+	}
+	passwordToken, _, _, err := f.svc.SignIn(ctx, passwordSignIn("sam@example.com", infra.DemoPassword))
+	if err != nil {
+		t.Fatalf("password SignIn: %v", err)
+	}
+	alexToken, _, _, err := f.svc.SignIn(ctx, passwordSignIn("alex@example.com", infra.DemoPassword))
+	if err != nil {
+		t.Fatalf("SignIn alex@example.com: %v", err)
+	}
+	for _, token := range []string{badgeToken, passwordToken, alexToken} {
+		if _, err := auth.Authenticate(ctx, token); err != nil {
+			t.Fatalf("pre-existing session does not authenticate: %v", err)
+		}
+	}
+
+	if _, err := f.svc.RevokeBadge(ctx, owner, "m-3"); err != nil {
+		t.Fatalf("RevokeBadge: %v", err)
+	}
+	for _, token := range []string{badgeToken, passwordToken} {
+		if _, err := auth.Authenticate(ctx, token); !errors.Is(err, app.ErrUnauthenticated) {
+			t.Fatalf("session after RevokeBadge: got %v, want ErrUnauthenticated", err)
+		}
+	}
+	if p, err := auth.Authenticate(ctx, alexToken); err != nil || p.MemberID != "m-1" {
+		t.Fatalf("other member's session: got %+v, %v; want m-1", p, err)
+	}
+}
+
 // An unknown email must pay the same bcrypt cost as a known one with a wrong
 // password, so the response time cannot reveal whether the email exists. The
 // spy hasher proves Verify ran against the dummy hash.

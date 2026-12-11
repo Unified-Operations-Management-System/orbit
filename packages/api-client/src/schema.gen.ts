@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Health check
-         * @description Returns `ok` when the API process is up.
+         * @description Returns `ok` when the API process is up and its database is reachable.
          */
         get: operations["getHealth"];
         put?: never;
@@ -2028,7 +2028,7 @@ export interface components {
              */
             name: string;
             /**
-             * @description Sign-in password to set on accepting; sent only where password sign-in is used.
+             * @description Sign-in password to set on accepting (at least 8 characters); sent only where password sign-in is used.
              * @example correct-horse-battery-staple
              */
             password?: string;
@@ -3331,6 +3331,24 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Too many attempts; wait the interval in Retry-After before trying again. */
+        TooManyRequests: {
+            headers: {
+                /** @description Seconds until the attempt window opens again. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "title": "Too Many Requests",
+                 *       "status": 429,
+                 *       "detail": "too many sign-in attempts"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Signed in, but your role may not do this. */
         Forbidden: {
             headers: {
@@ -3442,6 +3460,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+            /** @description The API process is up but its database is unreachable, so it is not ready to serve traffic. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "title": "Service Unavailable",
+                     *       "status": 503,
+                     *       "detail": "database unavailable"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             default: components["responses"]["UnexpectedError"];
@@ -3619,6 +3653,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

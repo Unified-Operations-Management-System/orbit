@@ -29,7 +29,8 @@ func main() {
 	}
 
 	// The database is a file inside the API: opening it here is "starting" it.
-	// ORBIT_ENV=dev (default, the develop branch) or prod (main: data for the professor).
+	// ORBIT_ENV must be set explicitly: dev (develop branch) or prod (main: data
+	// for the professor). Unset fails closed — see db.ParseEnv.
 	env, err := db.ParseEnv(os.Getenv("ORBIT_ENV"))
 	if err != nil {
 		slog.Error("startup failed", "err", err)

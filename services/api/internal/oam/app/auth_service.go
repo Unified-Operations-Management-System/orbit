@@ -331,7 +331,8 @@ func (s *AuthService) dummyPasswordHash() string {
 
 // SetPassword hashes plain and stores it as the member's password. It backs
 // the CredentialSetter port, so accepting an invite with a password lets the
-// member sign in once approved.
+// member sign in once approved. A successful change ends the member's existing
+// sessions, so a token issued under the old password stops authenticating.
 func (s *AuthService) SetPassword(ctx context.Context, member domain.MemberID, plain string) error {
 	if len(plain) < MinPasswordLength {
 		return domain.ValidationError{Field: "password", Message: "must be at least 8 characters"}
@@ -340,7 +341,10 @@ func (s *AuthService) SetPassword(ctx context.Context, member domain.MemberID, p
 	if err != nil {
 		return err
 	}
-	return s.credentials.SetPasswordHash(ctx, member, hash)
+	if err := s.credentials.SetPasswordHash(ctx, member, hash); err != nil {
+		return err
+	}
+	return s.sessions.RevokeByMember(ctx, member, s.clock.Now())
 }
 
 // MinPasswordLength is the shortest password SetPassword accepts.
@@ -457,7 +461,8 @@ func (s *AuthService) IssueBadge(ctx context.Context, p Principal, memberID doma
 	return BadgeIssue{Code: code, Badge: badge}, nil
 }
 
-// RevokeBadge ends a member's badge. Its QR secret and NFC tag stop working.
+// RevokeBadge ends a member's badge. Its QR secret and NFC tag stop working,
+// and the member's existing sessions end with it.
 func (s *AuthService) RevokeBadge(ctx context.Context, p Principal, memberID domain.MemberID) (domain.Badge, error) {
 	if err := canManageBadges(p); err != nil {
 		return domain.Badge{}, err
@@ -473,9 +478,13 @@ func (s *AuthService) RevokeBadge(ctx context.Context, p Principal, memberID dom
 	if err != nil {
 		return domain.Badge{}, err
 	}
-	badge.Revoke(s.clock.Now())
+	now := s.clock.Now()
+	badge.Revoke(now)
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		if err := s.badges.Save(ctx, badge); err != nil {
+			return err
+		}
+		if err := s.sessions.RevokeByMember(ctx, memberID, now); err != nil {
 			return err
 		}
 		return s.record(ctx, p.MemberID, domain.AuditBadgeRevoked,

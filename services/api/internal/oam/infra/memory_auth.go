@@ -84,6 +84,18 @@ func (s *MemorySessionStore) Revoke(_ context.Context, id domain.SessionID, at t
 	return nil
 }
 
+func (s *MemorySessionStore) RevokeByMember(_ context.Context, member domain.MemberID, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, session := range s.sessions {
+		if session.MemberID == member {
+			session.Revoke(at)
+			s.sessions[id] = session
+		}
+	}
+	return nil
+}
+
 // MemoryPolicyStore keeps sign-in policies in memory, for unit tests.
 type MemoryPolicyStore struct {
 	mu       sync.Mutex
