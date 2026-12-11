@@ -2700,6 +2700,8 @@ paths:
                 $ref: '#/components/schemas/VerificationResult'
         '503':
           $ref: '#/components/responses/UnexpectedError'
+        '504':
+          $ref: '#/components/responses/UnexpectedError'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /simulation/runs/estimate:
@@ -2731,6 +2733,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/ValidationFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         default:
           $ref: '#/components/responses/UnexpectedError'
   /simulation/verify:
@@ -2762,6 +2768,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/ValidationFailed'
         '422':
           description: The schematic failed verification (or the CLI reported structured parse diagnostics); `errors` are structured diagnostics.
           content:
@@ -2769,6 +2777,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/VerificationResult'
         '503':
+          $ref: '#/components/responses/UnexpectedError'
+        '504':
           $ref: '#/components/responses/UnexpectedError'
         default:
           $ref: '#/components/responses/UnexpectedError'

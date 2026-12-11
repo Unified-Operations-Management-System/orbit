@@ -69,6 +69,44 @@ func TestCLIRunnerExecuteForwardsPayloadAndParsesEvents(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerBoundsConcurrency(t *testing.T) {
+	dir := t.TempDir()
+	cliPath := filepath.Join(dir, "sleep_cli.sh")
+	script := "#!/bin/sh\ncat > /dev/null\nsleep 2\n" +
+		`printf '%s\n' '{"seq":0,"time":0,"type":"order_released","payload":{"order":"o1","product":"widget","quantity":1}}'` + "\n"
+	if err := os.WriteFile(cliPath, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runner := NewCLIRunner(cliPath, 30*time.Second)
+	payload := []byte(`{"schematic":{}}`)
+
+	results := make(chan error, maxConcurrentRuns)
+	for i := 0; i < maxConcurrentRuns; i++ {
+		go func() {
+			_, _, err := runner.Execute(context.Background(), payload)
+			results <- err
+		}()
+	}
+	// Give the two slot-holding executions time to start.
+	time.Sleep(300 * time.Millisecond)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, _, err := runner.Execute(ctx, payload); err == nil {
+		t.Fatal("third concurrent Execute should block on the semaphore and fail with its context, not run")
+	}
+	if elapsed := time.Since(start); elapsed > 1500*time.Millisecond {
+		t.Fatalf("third Execute took %s to fail; semaphore wait did not honour context", elapsed)
+	}
+
+	for i := 0; i < maxConcurrentRuns; i++ {
+		if err := <-results; err != nil {
+			t.Fatalf("slot-holding Execute %d: %v", i, err)
+		}
+	}
+}
+
 func TestCLIRunnerUnconfigured(t *testing.T) {
 	if NewCLIRunner("", time.Second).Configured() {
 		t.Fatal("empty CLI path must be unconfigured")

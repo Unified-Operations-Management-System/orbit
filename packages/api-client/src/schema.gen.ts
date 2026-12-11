@@ -6222,6 +6222,7 @@ export interface operations {
                 };
             };
             503: components["responses"]["UnexpectedError"];
+            504: components["responses"]["UnexpectedError"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -6250,6 +6251,8 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["ValidationFailed"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -6278,6 +6281,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            413: components["responses"]["ValidationFailed"];
             /** @description The schematic failed verification (or the CLI reported structured parse diagnostics); `errors` are structured diagnostics. */
             422: {
                 headers: {
@@ -6288,6 +6292,7 @@ export interface operations {
                 };
             };
             503: components["responses"]["UnexpectedError"];
+            504: components["responses"]["UnexpectedError"];
             default: components["responses"]["UnexpectedError"];
         };
     };

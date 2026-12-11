@@ -39,6 +39,9 @@ func simulationAccess(ctx context.Context) int {
 	return 0
 }
 
+// maxSafeInteger bounds reportable estimates to the JS safe range.
+const maxSafeInteger = 1<<53 - 1
+
 func (s *Server) simConfigured() bool {
 	return s.simRunner != nil && s.simRunner.Configured()
 }
@@ -205,6 +208,9 @@ func (s *Server) RunSchematic(ctx context.Context, req oapi.RunSchematicRequestO
 
 	events, stderr, err := s.simRunner.Execute(ctx, payload)
 	if err != nil {
+		if errors.Is(err, simrunner.ErrTimeout) {
+			return oapi.RunSchematic504ApplicationProblemPlusJSONResponse(problem(http.StatusGatewayTimeout, errors.New("simulator CLI exceeded the run time limit"))), nil
+		}
 		if errors.Is(err, simrunner.ErrOutputTooLarge) {
 			return oapi.RunSchematic413ApplicationProblemPlusJSONResponse(problem(http.StatusRequestEntityTooLarge, errors.New("Simulator output exceeds the 16 MB limit."))), nil
 		}
@@ -250,8 +256,16 @@ func (s *Server) EstimateSimulationRun(ctx context.Context, req oapi.EstimateSim
 			ValidationFailedApplicationProblemPlusJSONResponse: oapi.ValidationFailedApplicationProblemPlusJSONResponse(problem(http.StatusBadRequest, errors.New(detail))),
 		}, nil
 	}
+	// The estimator saturates far beyond the JS safe-integer range;
+	// clamp the reported figure so clients that require safe integers
+	// still see an (over-budget) number instead of discarding it. The
+	// pre-flight 413 decision in RunSchematic uses the unclamped value.
+	estimated := simrunner.EstimateOutputBytes(model, scen)
+	if estimated > maxSafeInteger {
+		estimated = maxSafeInteger
+	}
 	return oapi.EstimateSimulationRun200JSONResponse{
-		EstimatedBytes: int(simrunner.EstimateOutputBytes(model, scen)),
+		EstimatedBytes: int(estimated),
 		BudgetBytes:    oapi.EstimateResultBudgetBytes(simrunner.MaxOutputBytes),
 	}, nil
 }
@@ -276,6 +290,12 @@ func (s *Server) VerifySchematic(ctx context.Context, req oapi.VerifySchematicRe
 	}
 	message, stderr, err := s.simRunner.ExecuteVerification(ctx, payload)
 	if err != nil {
+		if errors.Is(err, simrunner.ErrTimeout) {
+			return oapi.VerifySchematic504ApplicationProblemPlusJSONResponse(problem(http.StatusGatewayTimeout, errors.New("verifier CLI exceeded the run time limit"))), nil
+		}
+		if errors.Is(err, simrunner.ErrOutputTooLarge) {
+			return oapi.VerifySchematic413ApplicationProblemPlusJSONResponse(problem(http.StatusRequestEntityTooLarge, errors.New("Simulator output exceeds the 16 MB limit."))), nil
+		}
 		if result, ok := simCLIDiagnostics(err, stderr); ok {
 			return oapi.VerifySchematic422JSONResponse(result), nil
 		}

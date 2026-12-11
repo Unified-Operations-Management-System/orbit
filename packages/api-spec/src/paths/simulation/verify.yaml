@@ -25,6 +25,8 @@ post:
       $ref: ../../components/responses/Forbidden.yaml
     "400":
       $ref: ../../components/responses/ValidationFailed.yaml
+    "413":
+      $ref: ../../components/responses/ValidationFailed.yaml
     "422":
       description: The schematic failed verification (or the CLI reported structured parse diagnostics); `errors` are structured diagnostics.
       content:
@@ -32,6 +34,8 @@ post:
           schema:
             $ref: ../../components/schemas/simulation/VerificationResult.yaml
     "503":
+      $ref: ../../components/responses/UnexpectedError.yaml
+    "504":
       $ref: ../../components/responses/UnexpectedError.yaml
     default:
       $ref: ../../components/responses/UnexpectedError.yaml

@@ -79,6 +79,10 @@ func EstimateOutputBytes(model simdomain.Schematic, scen simdomain.Scenario) int
 		Item             string `json:"item"`
 		QuantityPerCycle int64  `json:"quantityPerCycle"`
 	}
+	type estimateProcessorPart struct {
+		InputItem  string `json:"inputItem"`
+		OutputItem string `json:"outputItem"`
+	}
 
 	var enabledBlocks, processorBlocks, explicitBuffers, sinkBlocks int64
 	var sourceUnitsPerDay, sinkUnitsPerDay int64
@@ -118,6 +122,19 @@ func EstimateOutputBytes(model simdomain.Schematic, scen simdomain.Scenario) int
 				}
 			case "processor":
 				processorBlocks = addSaturating(processorBlocks, 1)
+				// Snapshot/stock lines echo input and output item names
+				// per block per day; a long intermediate item name is
+				// emitted on every day's snapshot, so it must feed the
+				// per-entry item allowance like source/buffer/sink do.
+				var part estimateProcessorPart
+				if err := json.Unmarshal(rawPart, &part); err == nil {
+					if len(part.InputItem) > maxItemBytes {
+						maxItemBytes = len(part.InputItem)
+					}
+					if len(part.OutputItem) > maxItemBytes {
+						maxItemBytes = len(part.OutputItem)
+					}
+				}
 			case "buffer":
 				var part estimateBufferPart
 				if err := json.Unmarshal(rawPart, &part); err != nil {
@@ -146,6 +163,13 @@ func EstimateOutputBytes(model simdomain.Schematic, scen simdomain.Scenario) int
 	var orderUnitsTotal int64
 	for _, order := range scen.Orders {
 		orderUnitsTotal = addSaturating(orderUnitsTotal, nonNegative(order.Quantity))
+		// Order lifecycle events echo the order id and item name.
+		if len(order.ID) > maxIDBytes {
+			maxIDBytes = len(order.ID)
+		}
+		if len(order.Item) > maxItemBytes {
+			maxItemBytes = len(order.Item)
+		}
 	}
 	var calendarWindows int64
 	for _, calendar := range scen.Calendars {

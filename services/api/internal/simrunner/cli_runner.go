@@ -1,8 +1,8 @@
 // Package simrunner (cli_runner.go portion) executes the simulator CLI as a subprocess and
 // parses/validates its NDJSON event stream. It mirrors the rough shape
-// of Orbit's simrunner: an exported Runner constructed with the CLI path
+// of Orbit's simrunner: an exported CLIRunner constructed with the CLI path
 // and a timeout, owning the output caps and the (pure) pre-flight size
-// estimate, which budgets against the same output cap the Runner
+// estimate, which budgets against the same output cap the CLIRunner
 // enforces while streaming.
 package simrunner
 
@@ -20,10 +20,23 @@ import (
 // MaxOutputBytes caps simulator stdout (16 MiB).
 const MaxOutputBytes = 16 << 20
 
-const maxErrorBytes = 16 << 10
+// maxErrorBytes caps simulator stderr. Diagnostic lines can be long
+// (they embed schematic names/messages), and a truncated first line
+// would silently degrade structured diagnostics; 1 MiB per execution
+// is bounded by maxConcurrentRuns below.
+const maxErrorBytes = 1 << 20
+
+// maxConcurrentRuns bounds simultaneous CLI executions. Each run can
+// hold up to MaxOutputBytes of stdout (plus a parsed copy) for up to
+// the configured timeout, so unbounded parallelism from concurrent
+// request handlers could exhaust host CPU/memory.
+const maxConcurrentRuns = 2
 
 // ErrOutputTooLarge reports that simulator output exceeded MaxOutputBytes.
 var ErrOutputTooLarge = fmt.Errorf("simulator output exceeded the %d MiB limit", MaxOutputBytes>>20)
+
+// ErrTimeout reports that a CLI execution exceeded the runner timeout.
+var ErrTimeout = errors.New("simulator CLI exceeded the run time limit")
 
 // CLIRunner executes the simulator CLI (--layout-stdin for runs, plus
 // --verify for verification, and --diagnostics-json on both so stderr
@@ -32,12 +45,24 @@ var ErrOutputTooLarge = fmt.Errorf("simulator output exceeded the %d MiB limit",
 type CLIRunner struct {
 	cliPath string
 	timeout time.Duration
+	slots   chan struct{}
 }
 
-// NewCLIRunner constructs a Runner for the simulator CLI at cliPath.
-// An empty cliPath yields an unconfigured Runner (Configured() == false).
+// NewCLIRunner constructs a CLIRunner for the simulator CLI at cliPath.
+// An empty cliPath yields an unconfigured CLIRunner (Configured() == false).
 func NewCLIRunner(cliPath string, timeout time.Duration) *CLIRunner {
-	return &CLIRunner{cliPath: cliPath, timeout: timeout}
+	return &CLIRunner{cliPath: cliPath, timeout: timeout, slots: make(chan struct{}, maxConcurrentRuns)}
+}
+
+// acquire takes a concurrency slot, blocking until one frees or the
+// caller's context is done (client disconnect cancels the wait).
+func (r *CLIRunner) acquire(ctx context.Context) (func(), error) {
+	select {
+	case r.slots <- struct{}{}:
+		return func() { <-r.slots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // Configured reports whether a CLI path was supplied.
@@ -73,6 +98,12 @@ func (b *cappedBuffer) Write(data []byte) (int, error) {
 }
 
 func (r *CLIRunner) Execute(parent context.Context, payload []byte) ([]json.RawMessage, string, error) {
+	release, err := r.acquire(parent)
+	if err != nil {
+		return nil, "", err
+	}
+	defer release()
+
 	ctx, cancel := context.WithTimeout(parent, r.timeout)
 	defer cancel()
 
@@ -82,14 +113,14 @@ func (r *CLIRunner) Execute(parent context.Context, payload []byte) ([]json.RawM
 	stderr := &cappedBuffer{limit: maxErrorBytes}
 	cmd.Stdout = output
 	cmd.Stderr = stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	errorOutput := strings.TrimSpace(stderr.buffer.String())
 
 	if output.exceeded {
 		return nil, errorOutput, ErrOutputTooLarge
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return nil, errorOutput, errors.New("simulator CLI exceeded the 120 second run limit")
+		return nil, errorOutput, fmt.Errorf("%w: simulator CLI exceeded the %s run limit", ErrTimeout, r.timeout)
 	}
 	if err != nil {
 		return nil, errorOutput, err
@@ -103,6 +134,12 @@ func (r *CLIRunner) Execute(parent context.Context, payload []byte) ([]json.RawM
 }
 
 func (r *CLIRunner) ExecuteVerification(parent context.Context, payload []byte) (string, string, error) {
+	release, err := r.acquire(parent)
+	if err != nil {
+		return "", "", err
+	}
+	defer release()
+
 	ctx, cancel := context.WithTimeout(parent, r.timeout)
 	defer cancel()
 
@@ -112,14 +149,14 @@ func (r *CLIRunner) ExecuteVerification(parent context.Context, payload []byte) 
 	stderr := &cappedBuffer{limit: maxErrorBytes}
 	cmd.Stdout = output
 	cmd.Stderr = stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	errorOutput := strings.TrimSpace(stderr.buffer.String())
 
 	if output.exceeded {
-		return "", errorOutput, fmt.Errorf("verification output exceeded the %d MiB limit", MaxOutputBytes>>20)
+		return "", errorOutput, fmt.Errorf("%w: verification output exceeded the %d MiB limit", ErrOutputTooLarge, MaxOutputBytes>>20)
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return "", errorOutput, errors.New("verifier CLI exceeded the 120 second verification limit")
+		return "", errorOutput, fmt.Errorf("%w: verifier CLI exceeded the %s verification limit", ErrTimeout, r.timeout)
 	}
 	if err != nil {
 		return "", errorOutput, err

@@ -86,4 +86,3 @@ func TestHrPayrollFollowsContract(t *testing.T) {
 		t.Fatalf("tax summary: %d %s", code, raw)
 	}
 }
-

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	costapp "github.com/Unified-Operations-Management-System/orbit/services/api/internal/cost/app"
@@ -88,11 +89,17 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 	// Factory simulation (Process playground): the vendored factory_cli
 	// binary. Unset FACTORY_SIMULATOR_CLI leaves the simulation
 	// endpoints answering 503; the rest of the API is unaffected.
-	simCLI := simrunner.NewCLIRunner(os.Getenv("FACTORY_SIMULATOR_CLI"), 120*time.Second)
+	simCLI := simulationRunner()
 
 	strict := oapi.NewStrictHandlerWithOptions(server.New(memberService, teamService, authService, hrService, costService, server.WithHealthPinger(conn), server.WithSimulationRunner(simCLI)), nil, oapi.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			httpx.WriteProblem(w, http.StatusUnprocessableEntity, err.Error(), nil)
+			detail := err.Error()
+			// Raw encoding/json type errors leak Go struct field names
+			// (e.g. float32 decode failures); answer generically.
+			if strings.Contains(detail, "cannot unmarshal") {
+				detail = "invalid request body"
+			}
+			httpx.WriteProblem(w, http.StatusUnprocessableEntity, detail, nil)
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			slog.ErrorContext(r.Context(), "handler error", "err", err, "path", r.URL.Path)
@@ -125,4 +132,25 @@ func NewHandler(allowedOrigins string, conn *sql.DB, env db.Env) (http.Handler, 
 	// The body limit sits inside CORS (so preflights still short-circuit there)
 	// but ahead of the validator, covering unauthenticated endpoints too.
 	return httpx.CORS(allowedOrigins, httpx.LimitBody(mux)), nil
+}
+
+// simulationRunner builds the factory_cli runner from
+// FACTORY_SIMULATOR_CLI. A set-but-unresolvable path (missing, a
+// directory, or not executable) logs a warning and yields an
+// unconfigured runner, so simulation endpoints answer the documented
+// 503 instead of failing per-request at exec time.
+func simulationRunner() *simrunner.CLIRunner {
+	cliPath := os.Getenv("FACTORY_SIMULATOR_CLI")
+	if cliPath != "" {
+		info, err := os.Stat(cliPath)
+		switch {
+		case err != nil:
+			slog.Warn("FACTORY_SIMULATOR_CLI is not resolvable; simulation endpoints disabled", "path", cliPath, "err", err)
+			cliPath = ""
+		case info.IsDir() || info.Mode()&0o111 == 0:
+			slog.Warn("FACTORY_SIMULATOR_CLI is not an executable file; simulation endpoints disabled", "path", cliPath)
+			cliPath = ""
+		}
+	}
+	return simrunner.NewCLIRunner(cliPath, 120*time.Second)
 }

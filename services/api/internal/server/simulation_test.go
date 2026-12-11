@@ -55,6 +55,11 @@ func fakeSimCLI(t *testing.T, mode string) (cliPath, stdinFile string) {
 	case "run":
 		script = "#!/bin/sh\ncat > " + stdinFile + "\n" +
 			`printf '%s\n' '{"seq":0,"time":0,"type":"order_released","payload":{"order":"o1","product":"plate","quantity":1}}'` + "\n"
+	case "empty":
+		script = "#!/bin/sh\ncat > " + stdinFile + "\n"
+	case "sleep":
+		script = "#!/bin/sh\ncat > /dev/null\nsleep 2\n" +
+			`printf '%s\n' '{"seq":0,"time":0,"type":"order_released","payload":{"order":"o1","product":"plate","quantity":1}}'` + "\n"
 	case "verify-fail":
 		script = "#!/bin/sh\ncat > /dev/null\n" +
 			`printf '%s\n' '{"severity":"error","path":"$.blocks[2]","message":"Destination cannot be reached.","blockId":"destination"}' >&2` + "\n" +
@@ -173,6 +178,114 @@ func TestRunSchematicRequiresAuthenticatedOwner(t *testing.T) {
 	}
 	if _, is403 := resp.(oapi.RunSchematic403ApplicationProblemPlusJSONResponse); !is403 {
 		t.Fatalf("employee response type = %T, want RunSchematic403…", resp)
+	}
+}
+
+func TestSimulationHandlersRequireOwnerAllOps(t *testing.T) {
+	cliPath, _ := fakeSimCLI(t, "run")
+	s := simServer(cliPath)
+
+	var verifyReq oapi.VerifySchematicRequest
+	if err := json.Unmarshal([]byte(`{"schematic":`+testSchematicJSON+`}`), &verifyReq); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := s.VerifySchematic(context.Background(), oapi.VerifySchematicRequestObject{Body: &verifyReq})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is401 := resp.(oapi.VerifySchematic401ApplicationProblemPlusJSONResponse); !is401 {
+		t.Fatalf("verify anonymous type = %T, want VerifySchematic401…", resp)
+	}
+	resp, err = s.VerifySchematic(simCtx(oamdomain.RoleSupervisor), oapi.VerifySchematicRequestObject{Body: &verifyReq})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is403 := resp.(oapi.VerifySchematic403ApplicationProblemPlusJSONResponse); !is403 {
+		t.Fatalf("verify supervisor type = %T, want VerifySchematic403…", resp)
+	}
+
+	estResp, err := s.EstimateSimulationRun(context.Background(), oapi.EstimateSimulationRunRequestObject{Body: decodeRunRequest(t, false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is401 := estResp.(oapi.EstimateSimulationRun401ApplicationProblemPlusJSONResponse); !is401 {
+		t.Fatalf("estimate anonymous type = %T, want EstimateSimulationRun401…", estResp)
+	}
+	estResp, err = s.EstimateSimulationRun(simCtx(oamdomain.RoleEmployee), oapi.EstimateSimulationRunRequestObject{Body: decodeRunRequest(t, false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is403 := estResp.(oapi.EstimateSimulationRun403ApplicationProblemPlusJSONResponse); !is403 {
+		t.Fatalf("estimate employee type = %T, want EstimateSimulationRun403…", estResp)
+	}
+}
+
+func TestVerifySchematicUnconfiguredReturns503(t *testing.T) {
+	s := simServer("")
+	var req oapi.VerifySchematicRequest
+	if err := json.Unmarshal([]byte(`{"schematic":`+testSchematicJSON+`}`), &req); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := s.VerifySchematic(simCtx(oamdomain.RoleOwner), oapi.VerifySchematicRequestObject{Body: &req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is503 := resp.(oapi.VerifySchematic503ApplicationProblemPlusJSONResponse); !is503 {
+		t.Fatalf("response type = %T, want VerifySchematic503…", resp)
+	}
+}
+
+func TestRunSchematicDemoFallbackLabelsSource(t *testing.T) {
+	cliPath, _ := fakeSimCLI(t, "empty")
+	s := simServer(cliPath)
+
+	resp, err := s.RunSchematic(simCtx(oamdomain.RoleOwner), oapi.RunSchematicRequestObject{Body: decodeRunRequest(t, false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, isOK := resp.(oapi.RunSchematic200JSONResponse)
+	if !isOK {
+		t.Fatalf("response type = %T, want RunSchematic200JSONResponse", resp)
+	}
+	if ok.Source != oapi.Demo {
+		t.Fatalf("source = %q, want demo (CLI emitted nothing)", ok.Source)
+	}
+	if len(ok.Events) == 0 {
+		t.Fatal("demo fallback returned no events")
+	}
+}
+
+func TestRunSchematicPreflight413SkipsCLI(t *testing.T) {
+	cliPath, stdinFile := fakeSimCLI(t, "run")
+	s := simServer(cliPath)
+
+	body := `{"schematic":` + testSchematicJSON + `,"scenario":{"horizonDays":10000000,"seed":1}}`
+	var req oapi.RunSchematicRequest
+	if err := json.Unmarshal([]byte(body), &req); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := s.RunSchematic(simCtx(oamdomain.RoleOwner), oapi.RunSchematicRequestObject{Body: &req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is413 := resp.(oapi.RunSchematic413ApplicationProblemPlusJSONResponse); !is413 {
+		t.Fatalf("response type = %T, want RunSchematic413…", resp)
+	}
+	if _, err := os.Stat(stdinFile); !os.IsNotExist(err) {
+		t.Fatalf("CLI stdin file should not exist on pre-flight rejection (stat err = %v)", err)
+	}
+}
+
+func TestRunSchematicTimeoutReturns504(t *testing.T) {
+	cliPath, _ := fakeSimCLI(t, "sleep")
+	s := New(nil, nil, nil, nil, nil, WithSimulationRunner(simrunner.NewCLIRunner(cliPath, 150*time.Millisecond)))
+
+	resp, err := s.RunSchematic(simCtx(oamdomain.RoleOwner), oapi.RunSchematicRequestObject{Body: decodeRunRequest(t, false)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, is504 := resp.(oapi.RunSchematic504ApplicationProblemPlusJSONResponse); !is504 {
+		t.Fatalf("response type = %T, want RunSchematic504…", resp)
 	}
 }
 
